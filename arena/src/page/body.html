@@ -39,9 +39,9 @@
       <button type="button" class="item" id="itHerb"><img class="ic" data-icon="herb" alt="Herbs"><b>0</b></button>
       <button type="button" class="item" id="itElixir"><img class="ic" data-icon="elixir" alt="Elixir"><b>0</b></button>
       <button type="button" class="item key spell" id="itSpell" hidden></button>
-      <button type="button" class="item" id="itFire" hidden><img class="ic" data-icon="fire" alt="Firebomb"><b>0</b><kbd>G</kbd></button>
-      <button type="button" class="item key" id="itBuild"><img class="ic" data-icon="build" alt=""><span><kbd>B</kbd> Build</span></button>
-      <button type="button" class="item key ship" id="itShip"><img class="ic" data-icon="coins" alt=""><span><kbd>T</kbd> Shipment</span><b id="shipCost">120</b></button>
+      <button type="button" class="item" id="itFire" hidden><img class="ic" data-icon="fire" alt="Firebomb"><b>0</b><kbd data-key="fire">G</kbd></button>
+      <button type="button" class="item key" id="itBuild"><img class="ic" data-icon="build" alt=""><span><kbd data-key="build">B</kbd> Build</span></button>
+      <button type="button" class="item key ship" id="itShip"><img class="ic" data-icon="coins" alt=""><span><kbd data-key="call">T</kbd> Shipment</span><b id="shipCost">120</b></button>
     </div>
   </div>
   <div id="buildBar" hidden>
@@ -103,7 +103,7 @@
     <aside class="lobby-side">
       <div class="card" id="welcome" hidden>
         <b class="cap">Welcome to Hearthenfell</b>
-        <p>Three colours, three forts. Each team guards its <b>Hearth</b>.</p>
+        <p>Three colors, three forts. Each team guards its <b>Hearth</b>.</p>
         <p>Chop trees, wall in your Hearth, then raid the others and put their fire out. First to 100 points wins.</p>
         <p class="hint">Press Play: your first match shows you how, one step at a time.</p>
       </div>
@@ -139,7 +139,6 @@
       <div class="tab" id="tab-friends" hidden><div id="friends"></div></div>
       <div class="tab" id="tab-playtest" hidden><p class="hint">Change the match to find what's fun. Saved on this device.</p><div id="ptRows"></div><button type="button" id="ptReset" class="small">Back to normal</button></div>
       <div class="tab" id="tab-howto" hidden><div id="howto"></div></div>
-      <div class="tab" id="tab-settings" hidden><div id="settingsPanel"></div></div>
       <div class="tab" id="tab-progress" hidden></div>
     </aside>
   </div>
@@ -181,8 +180,8 @@
     <div class="pause-grid">
       <div class="col">
         <button type="button" id="pResume" class="big">Resume</button>
-        <div class="pair"><button type="button" id="pSound"></button><button type="button" id="pMusic"></button></div>
-        <button type="button" id="pControls">Controls</button>
+        <button type="button" id="pSettings">Settings</button>
+        <button type="button" id="pControls">How to play</button>
         <button type="button" id="pFull" class="fsonly">Full screen</button>
         <button type="button" id="pRestart">Restart match</button>
         <button type="button" id="pMenu">Leave match</button>
@@ -205,6 +204,11 @@
   <canvas id="acBrand" aria-label="InspiraPixel"></canvas><p class="ac-sub">One account for every InspiraPixel game</p>
   <div class="ac-card" id="acBox"></div>
   <button type="button" class="ac-link" id="acSkip">Close</button>
+</div></div>
+<div id="setBox" role="dialog" aria-modal="true" aria-label="Settings" hidden><div class="set">
+  <header><b>Settings</b><button type="button" id="setX">Done</button></header>
+  <div id="setTabs" role="tablist"></div>
+  <div id="setBody"></div>
 </div></div>
 <div id="veil" hidden></div>
 <div id="startScreen" hidden>

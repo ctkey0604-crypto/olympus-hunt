@@ -6,12 +6,10 @@ import { skinTabs, skinTab, skinTiles, skinsShown, anyNewSkin, newHead, wear } f
 import { CUSTOM, DEFAULT_LOOK, lookFrom, unlockLevel, UNLOCKS, RARITY } from '../shared/data.js';
 import { LEVEL_XP } from '../shared/progress.js';
 import { myLevel, topLevel, Dev } from './menus.js';
-import { guideOn, resetGuide } from './guide.js';
+import { drawSettings } from './settings.js';
 import { PLAYTEST } from '../shared/config.js';
 import { bodyFrames, place } from './body.js';
 import { ellipse, INK, makeSprite, PAL } from './art.js';
-import { setMuted, isMuted, volume, setVolume } from './audio.js';
-import { setMusic, isMusicOn } from './music.js';
 import { chatMode, setChatMode, showPartyChat, partySounds } from './chatbox.js';
 import { Land } from './land.js';
 import { ITCH, HOME, APP, SELF, GUEST, copyText } from './itch.js';
@@ -28,7 +26,7 @@ export const lookChoices = () => Object.assign({}, DEFAULT_LOOK, L.settings.look
 // settings: the saved settings object (gets .look and .name); save(): writes it.
 export function initLobby(settings, save) {
   L.settings = settings; L.save = save;
-  document.body.classList.toggle('noperf', settings.perf === false);
+  L.startOver = () => { settings.look = null; settings.name = ''; save(); drawLocker(); showName(); }; L.plainRules = () => { settings.pt = {}; save(); if (settings.redrawPlaytest) settings.redrawPlaytest(); drawModes(); drawParty(); };   // (Settings' buttons)
   document.body.classList.add('lookB');            // the finished lobby look Connor picked (16 Dec): calm backdrop, firelight, one menu bar
   $('meCanvas').addEventListener('click', () => { L.dir = VIEWS[(VIEWS.indexOf(L.dir) + 1) % VIEWS.length]; L.turnT = 6; L.walkT = 0; });
   $('meName').addEventListener('click', () => { if ($('meName').classList.contains('pick')) setTimeout(() => { const i = $('lkName'); if (i) i.focus(); }, 60); });
@@ -49,31 +47,9 @@ export function initLobby(settings, save) {
       box.hidden = !names.length;
     }, 180);
   });
-  Acct.on.change = () => { showName(); if (!document.querySelector('#settingsPanel :is(.sure, details[open])')) drawSettings(); if (!document.activeElement || document.activeElement.id !== 'frName') drawFriends(); };
-  $('settingsPanel').addEventListener('click', e => {
-    const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.act === 'vol') {                   // a volume step (0 is off)
-      const k = b.dataset.k, v = +b.dataset.v;
-      if (k === 'fx') { setVolume('fx', v || 1); setMuted(!v); }
-      else { if (v) setVolume('music', v); setMusic(!!v); }
-    }
-    else if (b.dataset.act === 'shake') { settings.shake = settings.shake === false; save(); }
-    else if (b.dataset.act === 'buzz') { settings.buzz = settings.buzz === false; save(); if (settings.buzz) navigator.vibrate(25); }
-    else if (b.dataset.act === 'guide') resetGuide();
-    else if (b.dataset.act === 'chat') { setChatMode(b.dataset.v); showRoom(); }
-    else if (b.dataset.act === 'perf') { settings.perf = settings.perf === false; save(); document.body.classList.toggle('noperf', settings.perf === false); }
-    else if (b.dataset.act === 'look') { settings.look = null; settings.name = ''; save(); drawLocker(); showName(); }
-    else if (b.dataset.act === 'wipe') {        // two taps: the first asks, the second deletes everything this game saved here
-      if (!b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = Acct.name ? 'Tap again: delete what’s on this device' : 'Tap again: delete your look, level and records'; return; }
-      Cloud.off = true;
-      try { for (const k of Object.keys(localStorage)) if (k.startsWith('arena.') && k !== 'arena.itch.v1') localStorage.removeItem(k); } catch (e) { /* storage off: nothing saved */ }
-      location.reload(); return;
-    }
-    else if (b.dataset.act === 'playtest') { settings.pt = {}; save(); if (settings.redrawPlaytest) settings.redrawPlaytest(); drawModes(); drawParty(); }
-    drawSettings();
-  });
+  Acct.on.change = () => { showName(); drawSettings(true); if (!document.activeElement || document.activeElement.id !== 'frName') drawFriends(); };
   document.addEventListener('cratesleft', () => drawLocker());      // (one was opened: its skin is here now)
-  document.addEventListener('cloud', e => { if (!document.querySelector('#settingsPanel :is(.sure, details[open])')) drawSettings(); if (e.detail === 'new') { drawLocker(); showName(); } });   // (your account's save came in)
+  document.addEventListener('cloud', e => { drawSettings(true); if (e.detail === 'new') { drawLocker(); showName(); } });   // (your account's save came in)
   settings.onPlaytest = () => { drawModes(); drawParty(); };
   // Team size, Fortnite style: Duos, Squads or Sixes (three teams by default; bots fill every empty seat).
   $('modePick').addEventListener('click', e => {
@@ -311,28 +287,14 @@ function nextTip() {
   el.textContent = 'Tip: ' + TIPS[tipI++ % TIPS.length]; el.classList.add('show');
   setTimeout(nextTip, 7000);
 }
-function drawSettings() {
-  $('settingsPanel').innerHTML = `
-    ${HOME || Net.ok === false ? '' : `<div class="lk"><span>Account</span><div class="lkopts"><button type="button" class="word${Acct.name ? '' : ' on'}" data-account="login">${Acct.name ? esc(Acct.name) + ': email, log out' : 'Log in'}</button></div></div>`}
-    ${[['fx', 'Effects'], ['music', 'Music']].map(([k, label]) => { const on = k === 'fx' ? !isMuted() : isMusicOn(), cur = on ? volume(k) : 0;
-      return `<div class="lk"><span>${label}</span><div class="lkopts vol">${[[0, 'Off'], [0.25, '25%'], [0.5, '50%'], [0.75, '75%'], [1, '100%']].map(([v, n]) => `<button type="button" class="word${Math.abs(cur - v) < 0.01 ? ' on' : ''}" data-act="vol" data-k="${k}" data-v="${v}">${n}</button>`).join('')}</div></div>`; }).join('')}
-    <div class="lk"><span>Screen shake</span><div class="lkopts"><button type="button" class="word${L.settings.shake !== false ? ' on' : ''}" data-act="shake">${L.settings.shake !== false ? 'On' : 'Off'}</button></div></div>
-    ${navigator.vibrate && matchMedia('(pointer: coarse)').matches ? `<div class="lk"><span>Vibration</span><div class="lkopts"><button type="button" class="word${L.settings.buzz !== false ? ' on' : ''}" data-act="buzz">${L.settings.buzz !== false ? 'On' : 'Off'}</button></div></div>` : ''}
-    <div class="lk"><span>Chat</span><div class="lkopts">${[['on', 'Everyone'], ['team', 'My team only'], ['off', 'Off']].map(([v, n]) => `<button type="button" class="word${chatMode() === v ? ' on' : ''}" data-act="chat" data-v="${v}">${n}</button>`).join('')}</div></div>
-    <div class="lk"><span>FPS and ping</span><div class="lkopts"><button type="button" class="word${L.settings.perf !== false ? ' on' : ''}" data-act="perf">${L.settings.perf !== false ? 'Shown' : 'Hidden'}</button></div></div>
-    <div class="lk"><span>Tutorial</span><div class="lkopts"><button type="button" class="word${guideOn() ? ' on' : ''}" data-act="guide" ${guideOn() ? 'disabled' : ''}>${guideOn() ? 'On' : 'Show it again'}</button></div></div>
-    <div class="lk"><span>Your look</span><div class="lkopts"><button type="button" class="word" data-act="look">Start over</button></div></div>
-    ${Dev.on ? `<div class="lk"><span>Playtest</span><div class="lkopts"><button type="button" class="word" data-act="playtest">Back to normal</button></div></div>` : ''}
-    <div class="lk"><span>Saved data</span><div class="lkopts"><button type="button" class="word danger" data-act="wipe">Delete saved data</button></div></div>
-    <p class="hint">${cloudLine()}${Acct.name ? ' Delete saved data clears this device; your account’s copy goes with Delete my online profile, in Friends.' : ''}</p>
-    <details class="about"><summary>Privacy and credits</summary>${$('aboutTpl').innerHTML}</details>`;
-}
 // Your name under your fighter; with none yet (not signed in, none picked), an invitation to pick one (opens Customize).
 const showName = () => {
   const n = (L.settings.name || '').trim() || Acct.name, el = $('meName');
   el.textContent = n || 'Pick a name'; el.classList.toggle('pick', !n);
   if (n) delete el.dataset.panel; else el.dataset.panel = 'locker';
 };
+export const startOver = () => L.startOver();
+export const plainRules = () => L.plainRules();
 export const playerName = () => (L.settings.name || '').trim() || Acct.name || GUEST;   // signed in: your account name, unless you picked one
 
 // Customize's pictures: you, head and shoulders, wearing one choice (cached).

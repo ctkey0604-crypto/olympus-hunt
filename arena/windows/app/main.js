@@ -7,12 +7,14 @@ import { openChip, openScreen } from './chip.js';
 import { makeGL } from './gl.js';
 import { openPaint, paintPage, showPage, Ui, under_ } from './paint.js';
 import { Fonts } from './type.js';
+import { borrowed } from './sysfont.js';
 import { Doc, step, PageEvent, fire, again } from './page.js';
 import { Media, setMedia, State } from './css.js';
 import { furnish, openPage, openStore, Frames, askAgain } from './browser.js';
 import { mouse, keyboard, lookUnder, pointerFor, H } from './hands.js';
 import { UA } from './ua.js';
 import { Ready } from './compile.js';
+import { lib } from './win.js';
 import { choose, keepUp, itWorks, Update } from './update.js';
 import { Sound, NativeAudio, NativeOffline, NativeSoundBuffer } from './sound.js';
 
@@ -33,14 +35,14 @@ const C = openChip(), S = openScreen(C, W.hwnd, W.w || 1, W.h || 1);
 try { const kept = path.join(folder, 'bin', 'chip.bin'); if (sea.isSea()) unpack(asset('chip')); else if (fs.existsSync(kept)) unpack(fs.readFileSync(kept)); } catch (e) { /* they're made again */ }
 function unpack(b) { let p = 0; while (p < b.length) { const k = b.toString('latin1', p, p + 24), n = b.readUInt32LE(p + 24); const m = Buffer.from(new ArrayBuffer(n)); b.copy(m, 0, p + 28, p + 28 + n); Ready.map.set(k, m); p += 28 + n; } }
 const pack = () => Buffer.concat([...Ready.map].flatMap(([k, v]) => { const h = Buffer.alloc(28); h.write(k, 'latin1'); h.writeUInt32LE(v.length, 24); return [h, v]; }));
-Fonts.list = JSON.parse(asset('fonts', path.join(HERE, 'fonts.json')).toString()); openPaint(C);
+Fonts.list = JSON.parse(asset('fonts', path.join(HERE, 'fonts.json')).toString()); Fonts.system = borrowed; openPaint(C);
 
 const store = openStore(path.join(folder, 'save.json')); let quit = false, up = null; const again_ = path.join(folder, 'again.json');
 const session = new Map(); if (args.includes('--again')) { try { for (const [k, v] of JSON.parse(fs.readFileSync(again_, 'utf8'))) session.set(k, v); fs.rmSync(again_); } catch (e) { /* from the start, then */ } }   // (begun again by itself: where you were)
 // The newest game is here now, and nobody's in the middle of anything: the program begins again with it, and this one goes when that one's window is up.
 function beginAgain() { if (up) up.stop(); store.now(); try { fs.writeFileSync(again_, JSON.stringify([...session])); } catch (e) { /* fine */ } const more = args.filter(a => a !== '--again'); const child = process.getBuiltinModule('node:child_process').spawn(process.execPath, [...(sea.isSea() ? [] : ['--no-warnings', process.argv[1]]), ...more, '--again'], { detached: true, stdio: 'ignore' }); child.unref(); App.next = child.pid; setTimeout(() => { quit = true; }, 1400); }
 const env = { url: site, agent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) HearthenfellApp/3.0', store, focus: () => W.focus, hidden: () => W.small, out: openOutside, session: { getItem: k => session.get(k) ?? null, setItem: (k, v) => { session.set(k, String(v)); }, removeItem: k => { session.delete(k); }, clear: () => session.clear() }, reload: beginAgain, app: m => { if (m === 'quit') quit = true; else if (m === 'full') W.setFull(!W.full); } };
-globalThis.HF_NATIVE = true; furnish(env);
+let cap = 0; globalThis.HF_NATIVE = { chipMs: () => C.ms, full: on => W.setFull(on), isFull: () => W.full, cap: n => { cap = n; } }; furnish(env);   // (what Settings can change here. cap: 0 as fast as the screen, -1 no limit, or so many a second)
 Sound.silent = !!opt('test', ''); const { Worker } = process.getBuiltinModule('node:worker_threads'); Sound.start = (data, move) => { const w = sea.isSea() ? new Worker(asset('speaker').toString(), { eval: true, workerData: data, transferList: move }) : new Worker(new URL('./speaker.js', import.meta.url), { workerData: data, transferList: move, execArgv: ['--no-warnings'] }); w.on('error', e => note('sound:', e)); w.unref(); return w; };
 globalThis.AudioContext = NativeAudio; globalThis.OfflineAudioContext = NativeOffline; globalThis.AudioBuffer = NativeSoundBuffer; Doc.hooks.gl = el => makeGL(C, el); Doc.hooks.pics = texs => texs;
 const fit = () => { Ui.dpr = W.dpr; Media.w = W.w / W.dpr; Media.h = W.h / W.dpr; Media.calm = calmWanted(); setMedia(); if (W.w && W.h) S.size(W.w, W.h); }; fit();
@@ -61,11 +63,11 @@ export function frame(ts) {
   if (W.focus !== focus) { focus = W.focus; if (!focus) { H.buttons = 0; State.active = null; } fire(globalThis, new PageEvent(focus ? 'focus' : 'blur')); } if (W.small !== small) { small = W.small; fire(document, new PageEvent('visibilitychange', { bubbles: true })); }
   step(ts / 1000); const list = [...Frames.list.values()]; Frames.list.clear(); for (const f of list) try { f(ts); } catch (e) { note(e); } const t1 = performance.now(); if (Doc.focus && Doc.focus.sel) Doc.needPaint = true; if (paintPage()) lookUnder(); pointerFor(W); showPage(S, W.w, W.h); return t1;
 }
-const T = App.times; let last = 0;
+const T = App.times, nap = new Int32Array(new SharedArrayBuffer(4)); let last = 0, due = 0; try { lib('winmm.dll', { timeBeginPeriod: ['uint32', 'uint32'] }).timeBeginPeriod(1); } catch (e) { /* only for even waits */ }
 async function run() {
   while (!quit && !W.gone) {
     W.events(told); if (quit || W.gone) break; if (W.small || !W.w) { await rest(50); frame(performance.now()); continue; }
-    if (!S.ready(50)) { await breathe(); continue; } const ts = performance.now(); C.begin(); const t1 = frame(ts), t2 = performance.now(); C.end(); const seen = S.show(1); App.frames++; T.push([ts - last, t1 - ts, t2 - t1, performance.now() - t2]); if (T.length > 600) T.shift(); last = ts; if (seen === 0x087a0001) await rest(8); await breathe(); if (C.lost()) { note('the graphics chip was lost'); break; }
+    if (!S.ready(50)) { await breathe(); continue; } const ts = performance.now(); C.begin(); const t1 = frame(ts), t2 = performance.now(); C.end(); const seen = S.show(cap === 0 ? 1 : 0); App.frames++; if (cap > 0) { due = Math.max(due + 1000 / cap, performance.now() - 4); for (let left; (left = due - performance.now()) > 0.2;) if (left > 1.6) Atomics.wait(nap, 0, 0, left - 1.2); } T.push([ts - last, t1 - ts, t2 - t1, performance.now() - t2]); if (T.length > 600) T.shift(); last = ts; if (seen === 0x087a0001) await rest(8); await breathe(); if (C.lost()) { note('the graphics chip was lost'); break; }
   }
   store.now(); W.close(); process.exit(0);
 }

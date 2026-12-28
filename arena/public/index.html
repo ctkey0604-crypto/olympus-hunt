@@ -738,7 +738,7 @@ body.chatting #guide{visibility:hidden}
 #lobbyMsg{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:7;padding:7px 14px;background:#130d0bf0;color:var(--bone);font:13px/1.3 var(--ui);box-shadow:0 0 0 2px #000,inset 0 0 0 1px var(--line);border-radius:3px;pointer-events:none;animation:guideIn .25s ease-out;max-width:90vw;text-align:center}
 
 /* frames a second and ping: small and dim under the minimap (Settings can hide it) */
-#perf{position:relative;pointer-events:auto;touch-action:manipulation;border:0;background:none;padding:0;text-shadow:inherit;font:10px/1 var(--ui);color:var(--bone-mute);opacity:.75;letter-spacing:.02em;margin-top:-4px;white-space:nowrap}
+#perf{position:relative;pointer-events:auto;touch-action:manipulation;border:0;background:none;padding:0;text-shadow:inherit;font:12px/1 var(--ui);color:var(--bone-dim);letter-spacing:.02em;margin-top:-4px;white-space:nowrap}
 #perf::after{content:'';position:absolute;inset:-9px -6px -16px -16px}   /* a finger's size to tap, without taking any more room */
 /* tapped: what takes the time (perf.js) */
 #perfBox{position:absolute;right:calc(var(--rgt) + clamp(92px,calc(var(--u)*24),140px) + 8px);top:calc(var(--top) + 18px);z-index:4;width:264px;padding:7px 9px;pointer-events:auto;background:#130d0bee;box-shadow:0 0 0 2px #000,0 0 0 3px var(--line);font:11px/1.35 var(--ui);color:var(--bone-dim);text-shadow:none}
@@ -749,7 +749,7 @@ body.chatting #guide{visibility:hidden}
 #perfBox dl{display:grid;grid-template-columns:auto 1fr;gap:0 9px;margin:0}
 #perfBox dt{white-space:nowrap}
 #perfBox dd{margin:0;color:var(--bone);overflow-wrap:anywhere}
-#perf b{font-weight:400;color:var(--bone-dim)}
+#perf b{font-weight:400;color:var(--bone)}
 #perf .weak{color:#e8874a}
 #perf .bad{color:#ff7a5c}
 body.noperf :is(#perf,#perfBox){display:none}
@@ -1164,7 +1164,6 @@ body.touch #hud.down #feed>div{max-width:min(170px,calc(23vw - 16px - var(--lft)
 .itch #menu{scrollbar-width:none}.itch #menu::-webkit-scrollbar{display:none}
 .itch .lobby{width:100%;max-width:calc(205vh / var(--z,1));height:100%;--u:calc(min(1vh,1.9vw) / var(--z,1))}
 .itch .lobby-side{width:260px;top:calc(var(--u)*21)}
-.itch #perf{display:none}
 .itch .ss-title h1{font-size:clamp(44px,min(13vw,calc(var(--u)*17)),360px);text-shadow:0 .05em 0 #000,0 0 .3em #0009}
 .itch .ss-title .sub{font-size:clamp(12px,calc(var(--u)*2.2),46px)}
 .itch .ss-tap{font-size:clamp(16px,calc(var(--u)*3),64px)}
@@ -1224,6 +1223,55 @@ button.inline{background:none;border:0;padding:0;color:var(--gold);text-decorati
 @media (prefers-reduced-motion:reduce){.ac-in{animation:none}}
 html:not(.app) #quitBtn{display:none}
 
+/* ---- Settings: one screen over everything, from the lobby or from pause (src/client/settings.js) ---- */
+#setBox{position:fixed;inset:0;z-index:28;display:grid;place-items:center;padding:12px;background:#0b0706cc;animation:fadeIn .14s ease-out}
+#setBox[hidden]{display:none}
+.set{width:min(800px,100%);height:min(540px,calc(100vh / var(--z,1) - 24px));display:grid;grid-template-columns:172px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);background:#130d0bf7;box-shadow:0 0 0 2px #000,0 0 0 3px var(--line),0 20px 60px #000c;border-radius:4px;overflow:hidden;animation:popIn .18s ease-out}
+.set header{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;padding:12px 14px 10px 20px;border-bottom:1px solid var(--line)}
+.set header b{font-family:var(--display);font-weight:400;font-size:30px;line-height:1;color:var(--bone)}
+#setX{background:var(--glaze-3);border:0;border-radius:2px;padding:9px 18px;font-size:14px;color:var(--bone);box-shadow:inset 0 0 0 1px var(--line)}
+#setX:hover{box-shadow:inset 0 0 0 1px var(--gold);color:var(--gold)}
+#setTabs{display:grid;align-content:start;gap:2px;padding:12px 8px;background:#0c0807}
+#setTabs button{text-align:left;background:none;border:0;border-radius:2px;padding:10px 12px;font-size:15px;color:var(--bone-dim)}
+#setTabs button:hover{color:var(--bone);background:#ffffff08}
+#setTabs button.on{color:var(--bone);background:#2a1e19;box-shadow:inset 3px 0 0 var(--clay)}
+#setBody{overflow:auto;padding:8px 22px 20px;touch-action:pan-y}
+.sline{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:16px;align-items:center;min-height:52px;padding:7px 0;border-bottom:1px solid #2a1e1999}
+.sline>span{font-size:15px;color:var(--bone)}
+.sline>span small{display:block;margin-top:2px;font-size:12px;line-height:1.3;color:var(--bone-mute)}
+.sline>div{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:flex-end}
+.sline em{font-style:normal;font-size:13px;color:var(--bone-mute)}
+.sline output{width:58px;flex:none;text-align:right;font-size:14px;color:var(--bone)}
+.snote{margin:10px 0 2px;font-size:13px;line-height:1.45;color:var(--bone-dim)}
+.spick{display:flex;flex-wrap:wrap;gap:2px;padding:2px;background:#0b0806;border-radius:3px;box-shadow:inset 0 0 0 1px var(--line)}
+.spick button{background:none;border:0;border-radius:2px;padding:8px 13px;font-size:13px;color:var(--bone-dim);white-space:nowrap}
+.spick button:hover{color:var(--bone)}
+.spick button.on{background:var(--clay);color:#fff8ec}
+.slide{position:relative;flex:1;min-width:120px;height:32px;cursor:pointer;touch-action:none;outline-offset:3px;border-radius:3px}
+.slide u,.slide i{position:absolute;left:0;top:13px;height:6px;border-radius:3px;pointer-events:none}
+.slide u{right:0;background:#0b0806;box-shadow:inset 0 0 0 1px var(--line)}
+.slide i{background:var(--clay)}
+.slide s{position:absolute;top:14px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:#5a463a;pointer-events:none}
+.slide b{position:absolute;top:7px;width:14px;height:18px;margin-left:-7px;border-radius:2px;background:var(--bone);box-shadow:0 0 0 2px #000;pointer-events:none}
+.slide:hover b,.slide.held b{background:#fff}
+.keys{display:grid;grid-template-columns:1fr 1fr;gap:0 28px}
+.kline{display:flex;align-items:center;gap:6px;min-height:44px;border-bottom:1px solid #2a1e1999}
+.kline span{flex:1;font-size:14px;color:var(--bone)}
+.kcap{min-width:56px;padding:7px 8px;border:0;border-radius:3px;background:var(--glaze-3);color:var(--bone);font-size:13px;box-shadow:inset 0 0 0 1px var(--line),inset 0 -3px 0 #0005;white-space:nowrap}
+.kcap:hover{box-shadow:inset 0 0 0 1px var(--gold),inset 0 -3px 0 #0005}
+.kcap.none{color:var(--bone-mute);background:none}
+.kcap.wait{background:var(--gold);color:#1a1208;box-shadow:none}
+.sfoot{margin-top:14px}
+.sabout h3{font-size:16px;color:var(--gold);margin:16px 0 4px}.sabout p{margin:4px 0;font-size:13px;line-height:1.5;color:var(--bone-dim)}.sabout b{color:var(--bone);font-weight:600}.sabout a{color:var(--gold)}
+@media (max-width:640px),(max-height:500px){.set{grid-template-columns:104px minmax(0,1fr)}.set header{padding:6px 8px 6px 12px}.set header b{font-size:22px}#setTabs{padding:6px 4px}#setTabs button{padding:8px 8px;font-size:13px}#setBody{padding:2px 12px 12px}.sline{grid-template-columns:1fr;gap:2px;min-height:0}.sline>div{justify-content:flex-start}.keys{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){#setBox,.set{animation:none}}
+.itch #perf{display:block}   /* (Settings shows or hides it) */
+/* keys on the screen, in the clear letters: in the text font B looks like G, and T like an arrow */
+kbd,.kcap{font-family:var(--display);font-weight:400;letter-spacing:.02em}
+kbd{font-size:1.12em;line-height:1.05;padding:0 .4em}
+.kcap{font-size:19px;line-height:1;padding:6px 8px 7px}.kcap.wait{font-size:16px}
+.item.key kbd{font-size:17px}.bp kbd{font-size:13px;padding:0 4px}#prompt kbd{font-size:18px}
+
 </style>
 </head>
 <body>
@@ -1268,9 +1316,9 @@ html:not(.app) #quitBtn{display:none}
       <button type="button" class="item" id="itHerb"><img class="ic" data-icon="herb" alt="Herbs"><b>0</b></button>
       <button type="button" class="item" id="itElixir"><img class="ic" data-icon="elixir" alt="Elixir"><b>0</b></button>
       <button type="button" class="item key spell" id="itSpell" hidden></button>
-      <button type="button" class="item" id="itFire" hidden><img class="ic" data-icon="fire" alt="Firebomb"><b>0</b><kbd>G</kbd></button>
-      <button type="button" class="item key" id="itBuild"><img class="ic" data-icon="build" alt=""><span><kbd>B</kbd> Build</span></button>
-      <button type="button" class="item key ship" id="itShip"><img class="ic" data-icon="coins" alt=""><span><kbd>T</kbd> Shipment</span><b id="shipCost">120</b></button>
+      <button type="button" class="item" id="itFire" hidden><img class="ic" data-icon="fire" alt="Firebomb"><b>0</b><kbd data-key="fire">G</kbd></button>
+      <button type="button" class="item key" id="itBuild"><img class="ic" data-icon="build" alt=""><span><kbd data-key="build">B</kbd> Build</span></button>
+      <button type="button" class="item key ship" id="itShip"><img class="ic" data-icon="coins" alt=""><span><kbd data-key="call">T</kbd> Shipment</span><b id="shipCost">120</b></button>
     </div>
   </div>
   <div id="buildBar" hidden>
@@ -1332,7 +1380,7 @@ html:not(.app) #quitBtn{display:none}
     <aside class="lobby-side">
       <div class="card" id="welcome" hidden>
         <b class="cap">Welcome to Hearthenfell</b>
-        <p>Three colours, three forts. Each team guards its <b>Hearth</b>.</p>
+        <p>Three colors, three forts. Each team guards its <b>Hearth</b>.</p>
         <p>Chop trees, wall in your Hearth, then raid the others and put their fire out. First to 100 points wins.</p>
         <p class="hint">Press Play: your first match shows you how, one step at a time.</p>
       </div>
@@ -1368,7 +1416,6 @@ html:not(.app) #quitBtn{display:none}
       <div class="tab" id="tab-friends" hidden><div id="friends"></div></div>
       <div class="tab" id="tab-playtest" hidden><p class="hint">Change the match to find what's fun. Saved on this device.</p><div id="ptRows"></div><button type="button" id="ptReset" class="small">Back to normal</button></div>
       <div class="tab" id="tab-howto" hidden><div id="howto"></div></div>
-      <div class="tab" id="tab-settings" hidden><div id="settingsPanel"></div></div>
       <div class="tab" id="tab-progress" hidden></div>
     </aside>
   </div>
@@ -1410,8 +1457,8 @@ html:not(.app) #quitBtn{display:none}
     <div class="pause-grid">
       <div class="col">
         <button type="button" id="pResume" class="big">Resume</button>
-        <div class="pair"><button type="button" id="pSound"></button><button type="button" id="pMusic"></button></div>
-        <button type="button" id="pControls">Controls</button>
+        <button type="button" id="pSettings">Settings</button>
+        <button type="button" id="pControls">How to play</button>
         <button type="button" id="pFull" class="fsonly">Full screen</button>
         <button type="button" id="pRestart">Restart match</button>
         <button type="button" id="pMenu">Leave match</button>
@@ -1434,6 +1481,11 @@ html:not(.app) #quitBtn{display:none}
   <canvas id="acBrand" aria-label="InspiraPixel"></canvas><p class="ac-sub">One account for every InspiraPixel game</p>
   <div class="ac-card" id="acBox"></div>
   <button type="button" class="ac-link" id="acSkip">Close</button>
+</div></div>
+<div id="setBox" role="dialog" aria-modal="true" aria-label="Settings" hidden><div class="set">
+  <header><b>Settings</b><button type="button" id="setX">Done</button></header>
+  <div id="setTabs" role="tablist"></div>
+  <div id="setBody"></div>
 </div></div>
 <div id="veil" hidden></div>
 <div id="startScreen" hidden>
@@ -10027,6 +10079,38 @@ function autoSpots(m, f, kind, face, want = 6) {
 return { autoSpot, autoSpots };
 })();
 
+// ---- client/keys.js ----
+const __client_keys_js = (() => {
+
+// WHICH KEY DOES WHAT. Two keys for each thing at most; Settings can change them, and every hint on the screen asks here what to say.
+
+const PLAIN = {
+  up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'],
+  sprint: ['ShiftLeft', 'ShiftRight'], roll: ['Space', 'KeyK'], atk: ['KeyJ'], use: ['KeyE', 'KeyF'], swap: ['KeyQ', 'KeyL'], heal: ['KeyH', 'KeyC'],
+  build: ['KeyB'], cast: ['KeyR'], fire: ['KeyG'], call: ['KeyT'], upgrade: ['KeyU'], board: ['Tab'], mute: ['KeyM'],
+};
+const KEY_NAMES = { up: 'Up', down: 'Down', left: 'Left', right: 'Right', sprint: 'Sprint', roll: 'Roll', atk: 'Attack without the mouse', use: 'Open, take, use', swap: 'Swap weapons', heal: 'Heal', build: 'Build', cast: 'Cast a spell', fire: 'Throw a firebomb', call: 'Call a shipment', upgrade: 'Upgrade a weapon', board: 'Scoreboard', mute: 'Sound on and off' };
+const FIXED = new Set(['Escape', 'Enter', 'NumpadEnter', 'F11', 'F12', 'F5', 'MetaLeft', 'MetaRight', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9', 'Digit0', 'Minus']);   // (pause, chat, full screen, and the numbers for weapons and pieces stay as they are)
+const SAVED = 'arena.keys.v1', own = (() => { try { return JSON.parse(localStorage.getItem(SAVED) || '{}') || {}; } catch (e) { return {}; } })();
+const Keys = { by: {}, n: 0 };                        // by: a key's code -> what it does. n goes up when they change
+function learn() { Keys.by = {}; for (const a in PLAIN) for (const c of keysOf(a)) if (!(c in Keys.by)) Keys.by[c] = a; Keys.n++; for (const el of typeof document === 'undefined' ? [] : document.querySelectorAll('[data-key]')) el.textContent = cap(el.dataset.key); }
+function keysOf(a) { const o = own[a]; return Array.isArray(o) && o.every(c => typeof c === 'string') ? o : PLAIN[a]; }
+const keyChanged = () => Object.keys(own).length > 0;
+// Puts a key on something (place: 0 or 1). Whatever had it gives it up. Returns what lost it, or false when that key is taken for good.
+function setKey(a, place, code) {
+  if (FIXED.has(code)) return false; let lost = null; for (const b in PLAIN) { const l = keysOf(b); if (!l.includes(code)) continue; if (b === a && l.indexOf(code) === place) return a; own[b] = l.filter(c => c !== code); if (b !== a) lost = b; }
+  const l = keysOf(a).slice(); l[Math.min(place, l.length)] = code; own[a] = l; keep(); return lost || a;
+}
+function plainKeys() { for (const k in own) delete own[k]; keep(); }
+const keep = () => { try { if (Object.keys(own).length) localStorage.setItem(SAVED, JSON.stringify(own)); else localStorage.removeItem(SAVED); } catch (e) { /* storage off: for now only */ } learn(); };
+const SAY = { Space: 'Space', ShiftLeft: 'Shift', ShiftRight: 'Shift', ControlLeft: 'Ctrl', ControlRight: 'Ctrl', AltLeft: 'Alt', AltRight: 'Alt', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Tab: 'Tab', CapsLock: 'Caps', Backquote: '`', Equal: '=', BracketLeft: '[', BracketRight: ']', Backslash: '\\', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backspace: 'Back', Delete: 'Del', Insert: 'Ins', PageUp: 'PgUp', PageDown: 'PgDn' };
+const capOf = c => (!c ? '–' : SAY[c] || c.replace(/^Key|^Digit/, '').replace(/^Numpad/, 'Num '));
+const cap = a => capOf(keysOf(a)[0]);                 // what a hint says
+learn();
+
+return { KEY_NAMES, Keys, keysOf, keyChanged, setKey, plainKeys, capOf, cap };
+})();
+
 // ---- client/input.js ----
 const __client_input_js = (() => {
 const { WEAPONS, BUILD_MENU, BUILDINGS, SPELLS } = __shared_data_js;
@@ -10037,6 +10121,7 @@ const { autoSpots } = __shared_autobuild_js;
 const { clamp } = __shared_util_js;
 const { T } = __shared_map_js;
 const { lineClear, bodies } = __shared_physics_js;
+const { Keys, keysOf } = __client_keys_js;
 // CONTROLS, turned into the same buttons a bot presses:
 //   { mx, my, aim, atk, roll, sprint, use, swap, heal, call, fire, build }
 //
@@ -10065,13 +10150,7 @@ const { lineClear, bodies } = __shared_physics_js;
 
 
 
-const KEYS = {
-  up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'],
-  atk: ['KeyJ'], roll: ['Space', 'KeyK'], sprint: ['ShiftLeft', 'ShiftRight'], use: ['KeyE', 'KeyF'], swap: ['KeyQ', 'KeyL'],
-  heal: ['KeyH', 'KeyC'], call: ['KeyT'], fire: ['KeyG'], upgrade: ['KeyU'], cast: ['KeyR'],
-};
-const CODE_ACTION = {};
-for (const [a, codes] of Object.entries(KEYS)) for (const c of codes) CODE_ACTION[c] = a;
+
 const PRESS = new Set(['roll', 'swap', 'heal', 'call', 'use', 'atk', 'fire', 'upgrade', 'cast']);
 
 const Input = {
@@ -10107,8 +10186,8 @@ function bindInput(canvas, ui) {
   addEventListener('keydown', e => {
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
     if (I.onKey && I.onKey(e)) { e.preventDefault(); return; }
-    const a = CODE_ACTION[e.code];
-    if (!a || !I.enabled) return;
+    const a = Keys.by[e.code];
+    if (!a || !I.enabled || a === 'build' || a === 'board' || a === 'mute') return;
     e.preventDefault();
     if (!I.down.has(e.code) && PRESS.has(a)) I.press(a);
     I.down.add(e.code);
@@ -10486,7 +10565,7 @@ function buildTile(m, me, toWorld, size = 1) {
 function sample(m, me, toWorld) {
   const I = Input, b = { mx: 0, my: 0, aim: me.aim, atk: false, roll: false, sprint: false, use: false, swap: false, heal: false, call: false, fire: false, build: null, pick: I.pick };
   if (!I.enabled) { I.latch = {}; return b; }
-  const k = a => KEYS[a].some(c => I.down.has(c));
+  const k = a => keysOf(a).some(c => I.down.has(c));
   let mx = (k('right') ? 1 : 0) - (k('left') ? 1 : 0), my = (k('down') ? 1 : 0) - (k('up') ? 1 : 0);
   let sprint = k('sprint');
   if (I.stick.id !== null) {
@@ -10877,10 +10956,12 @@ const { weaponOf, spellOf } = __shared_combat_js;
 const { useTarget, shipCost, ownDrop, timeLeft } = __shared_match_js;
 const { buildCheck, countOf, sizeOf, pieceAt } = __shared_build_js;
 const { ITCH } = __client_itch_js;
+const { cap } = __client_keys_js;
 const { iconURL, palisadeSprite, wallSprite, doorSprite, buildingSprite, removeIcon, pixelsOf } = __client_art_js;
 // THE HUD: the scoreboard and clock, health, armor and stamina, weapons, heals, coins, wood and stone, the build bar,
 // the card while you're down (who got you, the countdown, your pick for when you're back), the minimap, the kill feed, banners and the "use" prompt.
 // It only touches the page when a value actually changes.
+
 
 
 
@@ -10902,7 +10983,7 @@ function sizeHud() {
     const lz = innerHeight <= 500 ? 1 : Math.max(1, Math.min(3.4, innerHeight / 640, innerWidth / 1160));
     for (const el of [document.querySelector('.lobby'), $('mmBox'), $('lobbyMsg'), $('partyChat'), $('inviteBox')]) if (el) { el.style.zoom = lz; el.style.setProperty('--z', lz); }
   }
-  { const el = $('account'), az = innerHeight <= 500 ? 1 : Math.max(1, Math.min(ITCH ? 3 : 1.6, innerHeight / 720, innerWidth / 900)); if (el) { el.firstElementChild.style.zoom = az; el.style.setProperty('--z', az); } }
+  for (const id of ['account', 'setBox']) { const el = $(id), az = innerHeight <= 500 ? 1 : Math.max(1, Math.min(ITCH ? 3 : 1.6, innerHeight / 720, innerWidth / 900)); if (el) { el.firstElementChild.style.zoom = az; el.style.setProperty('--z', az); } }
   return z;
 }
 // (what the HUD is really drawn at: on touch screens it stays 1, so it lines up with the thumb buttons, which aren't zoomed)
@@ -11030,7 +11111,7 @@ function updateHud(m, me, o) {
   set('itHerb', 'html', `<img class="ic" src="${iconURL('herb')}" alt="Herbs"><b>${me.items.herb}</b>`);
   set('itElixir', 'html', `<img class="ic" src="${iconURL('elixir')}" alt="Elixir"><b>${me.items.elixir}</b>`);
   cls('itHerb', 'zero', !me.items.herb); cls('itElixir', 'zero', !me.items.elixir);
-  set('itFire', 'html', `<img class="ic" src="${iconURL('fire')}" alt="Firebomb"><b>${me.items.fire}</b><kbd>G</kbd>`);
+  set('itFire', 'html', `<img class="ic" src="${iconURL('fire')}" alt="Firebomb"><b>${me.items.fire}</b><kbd>${cap('fire')}</kbd>`);
   set('itFire', 'hidden', !me.items.fire); set('tFire', 'hidden', !me.items.fire || !me.alive);
   // phones: what you carry shows on its button (no row of items there)
   if (o.touch) {
@@ -11046,7 +11127,7 @@ function updateHud(m, me, o) {
   // the spell scroll you carry (one at a time): R, or the Spell button. At a mortar: its own trigger (click, or the big button), with the seconds until it's loaded.
   const gun = me.alive && me.act && me.act.type === 'man' ? me.act : null; cls('hud', 'gun', !!gun); cls('touch', 'gun', !!gun);
   const sp = gun ? 'gun' : spellOf(me), S = gun ? { short: 'Mortar' } : sp && SPELLS[sp], wait = gun ? Math.max(0, Math.ceil(gun.ready - m.time)) : ME ? Math.max(0, Math.ceil(ME.boltT - m.time)) : 0, pic = gun ? 'mortar' : 'spell_' + sp;
-  set('itSpell', 'html', S ? `<img class="ic" src="${iconURL(pic)}" alt=""><span><kbd>${gun ? 'Click' : 'R'}</kbd> ${S.short}${wait ? ' ' + wait : ''}</span>` : '');
+  set('itSpell', 'html', S ? `<img class="ic" src="${iconURL(pic)}" alt=""><span><kbd>${gun ? 'Click' : cap('cast')}</kbd> ${S.short}${wait ? ' ' + wait : ''}</span>` : '');
   set('itSpell', 'hidden', !S); set('tSpell', 'hidden', !S || !me.alive);
   if (S) set('tSpell', 'html', `<img class="bi" src="${iconURL(pic)}" alt=""><small>${wait || (gun ? 'Drag to aim' : S.short)}</small>`);
   cls('tSpell', 'off', wait > 0);
@@ -11123,7 +11204,7 @@ function updateHud(m, me, o) {
   // what "use" would do
   let p = '', useLabel = '', upLabel = '', atArmory = null;
   if (me.alive && m.phase === 'live' && !o.building) {
-    const t = useTarget(m, me), key = o.touch ? '' : '<kbd>E</kbd> ';
+    const t = useTarget(m, me), key = o.touch ? '' : `<kbd>${cap('use')}</kbd> `;
     if (gun) { p = `${key}Get off · <span class="dim">${wait ? `loading ${wait}` : 'click to fire'}</span>`; useLabel = 'Leave'; }
     else if (me.act && me.act.type === 'open') { p = `${key}<span class="dim">Opening…</span>`; useLabel = 'Open'; }
     else if (t && t.kind === 'loot') {
@@ -11143,7 +11224,7 @@ function updateHud(m, me, o) {
       atArmory = t;
       useLabel = 'Take'; upLabel = L ? (can ? 'Upgrade' : '') : '';
     }
-    else if (t && t.kind === 'drop') { p = t.busy ? '<span class="dim">Someone is opening this. Hit them to stop it!</span>' : `${o.touch ? 'Hold' : 'Hold <kbd>E</kbd>'} to open the shipment (3 s)`; useLabel = t.busy ? '' : 'Hold'; }
+    else if (t && t.kind === 'drop') { p = t.busy ? '<span class="dim">Someone is opening this. Hit them to stop it!</span>' : `${o.touch ? 'Hold' : `Hold <kbd>${cap('use')}</kbd>`} to open the shipment (3 s)`; useLabel = t.busy ? '' : 'Hold'; }
   }
   set('prompt', 'html', p); set('prompt', 'hidden', !p);
   set('tUse', 'text', useLabel); set('tUse', 'hidden', !useLabel); cls('tUse', 'long', useLabel.length > 7);
@@ -11780,8 +11861,10 @@ const { cratesFor, CRATE_WINS, winsPaid, matchXP, levelOf, lossXP, settleXP, qui
 const { esc, fmtTime } = __client_hud_js;
 const { bodyFrames } = __client_body_js;
 const { play } = __client_audio_js;
+const { cap } = __client_keys_js;
 // MENUS: the title screen (Playtest settings, how to play), the results after a match, and pause.
 // Choices and records are kept in this browser (localStorage), and the game works without them. Signed in, cloud.js shares them with your account.
+
 
 
 
@@ -11916,9 +11999,10 @@ function drawBrand() { drawWordmark($('brand'), 2); }
 function buildMenu(onPlay) {
   drawBrand();
   // The lobby's panels: Customize, Friends, Playtest, How to play. One at a time, over the right side.
-  const TITLES = { locker: 'Customize', friends: 'Friends', playtest: 'Playtest', howto: 'How to play', settings: 'Settings', progress: 'Your progress', crates: 'Crates' };
+  const TITLES = { locker: 'Customize', friends: 'Friends', playtest: 'Playtest', howto: 'How to play', progress: 'Your progress', crates: 'Crates' };
   let closing = 0;
   const open = name => {
+    if (name === 'settings') { document.dispatchEvent(new CustomEvent('opensettings')); return; }
     const panel = $('lobbyPanel'), same = !panel.hidden && !panel.classList.contains('closing') && panel.dataset.open === name;
     clearTimeout(closing); panel.classList.remove('closing');
     // Closing: it fades out just as it is, and only then is it emptied. (Its name went at once before, and with it its width: a wide menu shrank to half as it left.)
@@ -11968,6 +12052,7 @@ function showRecords() {
 }
 
 function howtoHTML(touch) {
+  const K = a => `<kbd>${cap(a)}</kbd>`;
   const rows = touch ? [
     ['Move', 'Left thumb. Push past the ring to sprint'],
     ['Attack', 'Tap or hold the red button. Drag it to aim by hand'],
@@ -11981,19 +12066,19 @@ function howtoHTML(touch) {
     ['Shipment', 'Ship button, when you have the coins'],
     ['Scoreboard', 'Tap the scores at the top'],
   ] : [
-    ['Move', '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows · <kbd>Shift</kbd> sprint'],
-    ['Attack', 'Click, or <kbd>J</kbd> to auto-aim. Hold to keep swinging or draw a bow'],
-    ['Roll', '<kbd>Space</kbd>, right click or <kbd>K</kbd>. Dodges anything for a moment. Costs stamina'],
-    ['Build', '<kbd>B</kbd>, then <kbd>1</kbd>-<kbd>9</kbd>, <kbd>0</kbd> or <kbd>-</kbd> for a piece. Click to place, drag for a line, or press its number again. Right-click one of yours to upgrade or remove it'],
-    ['Open · take', '<kbd>E</kbd>. Hold it on a supply crate. <kbd>U</kbd> upgrades a weapon at your armory'],
-    ['Heal · swap', '<kbd>H</kbd> · <kbd>Q</kbd>, the mouse wheel, or <kbd>1</kbd> <kbd>2</kbd>'],
-    ['Firebomb', '<kbd>G</kbd>. Burns wooden walls'],
-    ['Spells', '<kbd>R</kbd>. One use each: Mending heals, Fireball smashes stone, Blink jumps you through walls, Ward halves damage, Frost slows'],
-    ['The Mortar', '<kbd>E</kbd> to get on, aim and click. It hits anything where its shell lands, over walls, but not right beside it'],
+    ['Move', `${K('up')}${K('left')}${K('down')}${K('right')} or arrows · ${K('sprint')} sprint`],
+    ['Attack', `Click, or ${K('atk')} to auto-aim. Hold to keep swinging or draw a bow`],
+    ['Roll', `${K('roll')} or right click. Dodges anything for a moment. Costs stamina`],
+    ['Build', `${K('build')}, then <kbd>1</kbd>-<kbd>9</kbd>, <kbd>0</kbd> or <kbd>-</kbd> for a piece. Click to place, drag for a line, or press its number again. Right-click one of yours to upgrade or remove it`],
+    ['Open · take', `${K('use')}. Hold it on a supply crate. ${K('upgrade')} upgrades a weapon at your armory`],
+    ['Heal · swap', `${K('heal')} · ${K('swap')}, the mouse wheel, or <kbd>1</kbd> <kbd>2</kbd>`],
+    ['Firebomb', `${K('fire')}. Burns wooden walls`],
+    ['Spells', `${K('cast')}. One use each: Mending heals, Fireball smashes stone, Blink jumps you through walls, Ward halves damage, Frost slows`],
+    ['The Mortar', `${K('use')} to get on, aim and click. It hits anything where its shell lands, over walls, but not right beside it`],
     ['The Golem', 'A stone giant you drive. Buy it from Build, then get in. Slow and very tough: to stop one, build Turrets and hit the crystal on its back'],
-    ['Shipment', '<kbd>T</kbd> (costs coins)'],
-    ['Scoreboard', 'Hold <kbd>Tab</kbd>'],
-    ['Pause', '<kbd>Esc</kbd> · <kbd>M</kbd> mutes'],
+    ['Shipment', `${K('call')} (costs coins)`],
+    ['Scoreboard', `Hold ${K('board')}`],
+    ['Pause', `<kbd>Esc</kbd> · ${K('mute')} mutes`],
   ];
   return rows.map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join('') +
     `<p>Win on points: 1 a takedown, a few for wrecking a building, and a lot for putting out an enemy Hearth. For the first two minutes no Hearth can be hurt, so chop trees, wall in your Hearth and build an armory (weapons for your team), a lumber mill and a quarry. Weapons break when you fall. While your Hearth burns you come back somewhere in your territory (or at an outpost you pick: build one anywhere, even near an enemy fort, for a raid); if it's out, at the camp behind your fort until it lights again. Every match earns XP toward new looks.</p>`;
@@ -12331,58 +12416,6 @@ function resultCrates() { const n = Records.crates || 0, b = $('rCrate'); b.hidd
 return { KINDS, pickSkin, wear, drawSkin, drawCrates, anyNewSkin, newHead, skinTabs, skinTab, skinTiles, skinsShown, openCrate, initCrates, resultCrates };
 })();
 
-// ---- client/guide.js ----
-const __client_guide_js = (() => {
-const { Records, saveRecords } = __client_menus_js;
-const { play } = __client_audio_js;
-// THE FIRST-MATCH GUIDE: for someone new, one small step at a time in the corner of the screen (wood, walls, an
-// armory, a weapon, a takedown), each ticked off as it happens. Once all are done it doesn't show again (Settings
-// can bring it back). Where you got to is saved with your records.
-
-
-
-
-const $ = id => document.getElementById(id);
-const hasArmory = (m, team) => Object.values(m.builds).some(b => b.team === team && b.kind === 'armory');
-// Each step: what to do, how far along you are (val), and the goal.
-const STEPS = [
-  { text: () => 'Punch trees for wood', goal: 20, val: (m, me) => me.wood + me.built * 20 },
-  { text: t => t ? 'Tap Build, then tap the ground to wall in your Hearth' : 'Press B, then 1 again and again to wall in your Hearth', goal: 3, val: (m, me) => me.built },
-  { text: () => 'Build an Armory: your team gets weapons', goal: 1, val: (m, me) => (hasArmory(m, me.team) ? 1 : 0) },
-  { text: t => `Take a weapon at your Armory${t ? '' : ' (E)'}`, goal: 1, val: (m, me) => (me.weapons.some(w => w) ? 1 : 0) },
-  { text: () => 'Take down an enemy', goal: 1, val: (m, me) => me.kills },
-];
-const G = { doneT: 0, last: -1 };
-const guideOn = () => (Records.guide || 0) < STEPS.length;
-function resetGuide() { Records.guide = 0; saveRecords(); }
-
-function updateGuide(m, me, touch, now) {
-  const el = $('guide');
-  const i = Records.guide || 0;
-  if (!me || m.phase !== 'live' || i >= STEPS.length + 1) { if (!el.hidden) el.hidden = true; return; }
-  if (i === STEPS.length) {                          // all done: a last word, then gone for good
-    el.hidden = false;
-    if (G.last !== i) { G.last = i; G.doneT = now; el.className = 'done'; el.innerHTML = `<small>FIRST MATCH</small><b>You've got it!</b><span>Win on points: takedowns, wrecked buildings and enemy Hearths.</span>`; }
-    if (now - G.doneT > 7) { Records.guide = STEPS.length + 1; saveRecords(); el.hidden = true; }
-    return;
-  }
-  const S = STEPS[i], v = Math.min(S.goal, S.val(m, me));
-  if (el.hidden === (me.alive && !me.mech)) el.hidden = !(me.alive && !me.mech);
-  if (G.last !== i) { G.last = i; G.doneT = 0; el.className = ''; }
-  const key = i + ':' + v + ':' + touch;
-  if (el.dataset.key !== key) {
-    el.dataset.key = key;
-    el.innerHTML = `<small>FIRST MATCH · ${i + 1} of ${STEPS.length}</small><b>${S.text(touch)}</b>` + (S.goal > 1 ? `<i style="--p:${Math.round((v / S.goal) * 100)}%"></i><span>${v} / ${S.goal}</span>` : '');
-  }
-  if (v >= S.goal) {                                 // ticked: a moment to see it, then the next step
-    if (!G.doneT) { G.doneT = now; el.classList.add('tick'); play('favor', 0.8); }
-    else if (now - G.doneT > 1.2) { Records.guide = i + 1; saveRecords(); }
-  }
-}
-
-return { guideOn, resetGuide, updateGuide };
-})();
-
 // ---- client/music.js ----
 const __client_music_js = (() => {
 const { A, soundOn, onSound, hit, pluck, flute } = __client_audio_js;
@@ -12672,69 +12705,58 @@ function setChatMode(v) { Settings.chat = v; saveSettings(); if (v === 'off') { 
 return { Chat, chatMode, initChat, openChat, closeChat, resetChat, chatEvent, initPartyChat, showPartyChat, partyLine, partySounds, setChatMode };
 })();
 
-// ---- shared/save.js ----
-const __shared_save_js = (() => {
-const { SKINS, SKIN_KINDS, CUSTOM } = __shared_data_js;
-const { levelOf, cratesFor, CRATE_WINS, winsPaid } = __shared_progress_js;
-// YOUR SAVE: what an account keeps (level, crates, skins, records, challenges, the look you wear), and how two copies of it become one.
-// Every device plays from its own copy and remembers the last one it shared with the server (its "base"). What it did since then is added to
-// whatever the server has by now, so a phone and a laptop never overwrite each other or count anything twice. No screen, no storage: the page and
-// the server both use this.
+// ---- client/guide.js ----
+const __client_guide_js = (() => {
+const { Records, saveRecords } = __client_menus_js;
+const { play } = __client_audio_js;
+const { cap } = __client_keys_js;
+// THE FIRST-MATCH GUIDE: for someone new, one small step at a time in the corner of the screen (wood, walls, an
+// armory, a weapon, a takedown), each ticked off as it happens. Once all are done it doesn't show again (Settings
+// can bring it back). Where you got to is saved with your records.
 
 
 
 
-const SAVE_SUMS = ['matches', 'wins', 'kills', 'built', 'xp', 'days'], SAVE_TOPS = ['bestKills', 'top', 'crated', 'cratedWins'];
-const SAVE_SKINS = SKIN_KINDS.flatMap(k => SKINS[k].map((s, i) => k + ':' + i).slice(1));
-const whole = (v, max = 1e8) => (Number.isFinite(v) ? Math.max(0, Math.min(max, Math.round(v))) : 0);
-const isDay = d => (typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d) ? d : '');
-const sameSave = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-// Only what a save should hold, in range and always in the same order (whatever a page sends).
-function cleanSave(o) {
-  o = o && typeof o === 'object' ? o : {};
-  const out = {}, list = v => { const s = new Set(Array.isArray(v) ? v : []); return SAVE_SKINS.filter(k => s.has(k)); };
-  for (const k of [...SAVE_SUMS, 'bestKills']) out[k] = whole(o[k]);
-  out.crated = whole(o.crated, 9999); out.cratedWins = Math.min(out.wins, whole(o.cratedWins)); out.top = Math.max(whole(o.top, 9999), levelOf(out.xp).level);
-  out.skins = list(o.skins); out.skinsSeen = list(o.skinsSeen);
-  out.crates = whole(o.crates, SAVE_SKINS.length - out.skins.length); out.guide = whole(o.guide, 99); out.winDay = isDay(o.winDay);
-  const d = o.daily, three = (v, f) => [0, 1, 2].map(i => f(Array.isArray(v) ? v[i] : 0));
-  out.daily = d && isDay(d.day) ? { day: d.day, prog: three(d.prog, v => whole(v, 1e6)), done: three(d.done, v => v === true), crate: d.crate === true } : null;
-  const L = o.look && typeof o.look === 'object' ? o.look : null, look = {};
-  if (L) { for (const k of Object.keys(CUSTOM)) if (Number.isInteger(L[k]) && L[k] >= 0 && L[k] < CUSTOM[k].options.length) look[k] = L[k]; for (const k of SKIN_KINDS) if (Number.isInteger(L[k]) && L[k] > 0 && L[k] < SKINS[k].length) look[k] = L[k]; }
-  out.look = Object.keys(look).length ? look : null;
-  return out;
+const $ = id => document.getElementById(id);
+const hasArmory = (m, team) => Object.values(m.builds).some(b => b.team === team && b.kind === 'armory');
+// Each step: what to do, how far along you are (val), and the goal.
+const STEPS = [
+  { text: () => 'Punch trees for wood', goal: 20, val: (m, me) => me.wood + me.built * 20 },
+  { text: t => t ? 'Tap Build, then tap the ground to wall in your Hearth' : `Press ${cap('build')}, then 1 again and again to wall in your Hearth`, goal: 3, val: (m, me) => me.built },
+  { text: () => 'Build an Armory: your team gets weapons', goal: 1, val: (m, me) => (hasArmory(m, me.team) ? 1 : 0) },
+  { text: t => `Take a weapon at your Armory${t ? '' : ` (${cap('use')})`}`, goal: 1, val: (m, me) => (me.weapons.some(w => w) ? 1 : 0) },
+  { text: () => 'Take down an enemy', goal: 1, val: (m, me) => me.kills },
+];
+const G = { doneT: 0, last: -1 };
+const guideOn = () => (Records.guide || 0) < STEPS.length;
+function resetGuide() { Records.guide = 0; saveRecords(); }
+
+function updateGuide(m, me, touch, now) {
+  const el = $('guide');
+  const i = Records.guide || 0;
+  if (!me || m.phase !== 'live' || i >= STEPS.length + 1) { if (!el.hidden) el.hidden = true; return; }
+  if (i === STEPS.length) {                          // all done: a last word, then gone for good
+    el.hidden = false;
+    if (G.last !== i) { G.last = i; G.doneT = now; el.className = 'done'; el.innerHTML = `<small>FIRST MATCH</small><b>You've got it!</b><span>Win on points: takedowns, wrecked buildings and enemy Hearths.</span>`; }
+    if (now - G.doneT > 7) { Records.guide = STEPS.length + 1; saveRecords(); el.hidden = true; }
+    return;
+  }
+  const S = STEPS[i], v = Math.min(S.goal, S.val(m, me));
+  if (el.hidden === (me.alive && !me.mech)) el.hidden = !(me.alive && !me.mech);
+  if (G.last !== i) { G.last = i; G.doneT = 0; el.className = ''; }
+  const key = i + ':' + v + ':' + touch;
+  if (el.dataset.key !== key) {
+    el.dataset.key = key;
+    el.innerHTML = `<small>FIRST MATCH · ${i + 1} of ${STEPS.length}</small><b>${S.text(touch)}</b>` + (S.goal > 1 ? `<i style="--p:${Math.round((v / S.goal) * 100)}%"></i><span>${v} / ${S.goal}</span>` : '');
+  }
+  if (v >= S.goal) {                                 // ticked: a moment to see it, then the next step
+    if (!G.doneT) { G.doneT = now; el.classList.add('tick'); play('favor', 0.8); }
+    else if (now - G.doneT > 1.2) { Records.guide = i + 1; saveRecords(); }
+  }
 }
 
-const paidWins = s => s.cratedWins || winsPaid(s.wins);
-// What the server keeps of a save that a page sends: skins never go away, so the ones it had stay (a page from before a skin existed leaves it out).
-function keepSkins(sent, had) {
-  const S = cleanSave(sent); if (!had) return S;
-  const H = cleanSave(had); return cleanSave({ ...S, skins: [...S.skins, ...H.skins], skinsSeen: [...S.skinsSeen, ...H.skinsSeen], cratedWins: Math.max(S.cratedWins, H.cratedWins) });
-}
-
-// base: what this device and the server last agreed on (null: never, so this device's progress joins an account that may have its own).
-function mergeSave(base, mine, theirs) {
-  const M = cleanSave(mine), T = cleanSave(theirs), B = base ? cleanSave(base) : null, out = {};
-  for (const k of SAVE_SUMS) out[k] = B ? Math.max(0, T[k] + M[k] - B[k]) : Math.max(M[k], T[k]);
-  for (const k of SAVE_TOPS) out[k] = Math.max(M[k], T[k]);
-  out.skins = [...new Set([...T.skins, ...M.skins])]; out.skinsSeen = [...new Set([...T.skinsSeen, ...M.skinsSeen])];
-  if (B) {
-    const had = new Set(B.skins), theirsNew = new Set(T.skins.filter(k => !had.has(k))), twice = M.skins.filter(k => theirsNew.has(k)).length;   // (the same skin out of a crate on both: that crate back)
-    const both = (B.crated ? cratesFor(B.crated, Math.min(M.crated, T.crated)) : 0) + cratesFor(paidWins(B), Math.min(M.cratedWins, T.cratedWins), CRATE_WINS);   // (a level both gave a crate for, or a number of wins: once)
-    const day = M.daily && T.daily && M.daily.day === T.daily.day && M.daily.crate && T.daily.crate && !(B.daily && B.daily.day === M.daily.day && B.daily.crate) ? 1 : 0;   // (and a day both finished: once, and its crate)
-    out.days = Math.max(0, out.days - day);
-    out.crates = T.crates + M.crates - B.crates + twice - both - day;
-  } else out.crates = T.crates + Math.min(M.crates, cratesFor(T.crated, M.crated) + cratesFor(paidWins(T), M.cratedWins, CRATE_WINS));   // (never two lots for the same levels or wins)
-  out.guide = B && M.guide !== B.guide ? M.guide : B ? T.guide : Math.max(M.guide, T.guide);
-  out.winDay = M.winDay > T.winDay ? M.winDay : T.winDay;
-  const a = M.daily, b = T.daily;
-  out.daily = !a ? b : !b ? a : a.day !== b.day ? (a.day > b.day ? a : b) : { day: a.day, prog: a.prog.map((v, i) => Math.max(v, b.prog[i])), done: a.done.map((v, i) => v || b.done[i]), crate: a.crate || b.crate };
-  out.look = B ? (sameSave(M.look, B.look) ? T.look : M.look) : T.look || M.look;
-  return cleanSave(out);
-}
-
-return { sameSave, cleanSave, keepSkins, mergeSave };
+return { guideOn, resetGuide, updateGuide };
 })();
 
 // ---- client/online.js ----
@@ -12944,6 +12966,71 @@ if (typeof document !== 'undefined') document.addEventListener('visibilitychange
 return { Net, checkOnline, serverAnswers, newRoomCode, inviteLink, joinRoom, findMatch, cancelFind, finding, leaveRoom, send, inRoom, iLead, Acct, signedIn, keepSession, endSession, accountApi, startAccount, hubRoom, refreshFriends, searchNames, addFriend, answerFriend, removeFriend, forgetProfile, inviteFriend };
 })();
 
+// ---- shared/save.js ----
+const __shared_save_js = (() => {
+const { SKINS, SKIN_KINDS, CUSTOM } = __shared_data_js;
+const { levelOf, cratesFor, CRATE_WINS, winsPaid } = __shared_progress_js;
+// YOUR SAVE: what an account keeps (level, crates, skins, records, challenges, the look you wear), and how two copies of it become one.
+// Every device plays from its own copy and remembers the last one it shared with the server (its "base"). What it did since then is added to
+// whatever the server has by now, so a phone and a laptop never overwrite each other or count anything twice. No screen, no storage: the page and
+// the server both use this.
+
+
+
+
+const SAVE_SUMS = ['matches', 'wins', 'kills', 'built', 'xp', 'days'], SAVE_TOPS = ['bestKills', 'top', 'crated', 'cratedWins'];
+const SAVE_SKINS = SKIN_KINDS.flatMap(k => SKINS[k].map((s, i) => k + ':' + i).slice(1));
+const whole = (v, max = 1e8) => (Number.isFinite(v) ? Math.max(0, Math.min(max, Math.round(v))) : 0);
+const isDay = d => (typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d) ? d : '');
+const sameSave = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+// Only what a save should hold, in range and always in the same order (whatever a page sends).
+function cleanSave(o) {
+  o = o && typeof o === 'object' ? o : {};
+  const out = {}, list = v => { const s = new Set(Array.isArray(v) ? v : []); return SAVE_SKINS.filter(k => s.has(k)); };
+  for (const k of [...SAVE_SUMS, 'bestKills']) out[k] = whole(o[k]);
+  out.crated = whole(o.crated, 9999); out.cratedWins = Math.min(out.wins, whole(o.cratedWins)); out.top = Math.max(whole(o.top, 9999), levelOf(out.xp).level);
+  out.skins = list(o.skins); out.skinsSeen = list(o.skinsSeen);
+  out.crates = whole(o.crates, SAVE_SKINS.length - out.skins.length); out.guide = whole(o.guide, 99); out.winDay = isDay(o.winDay);
+  const d = o.daily, three = (v, f) => [0, 1, 2].map(i => f(Array.isArray(v) ? v[i] : 0));
+  out.daily = d && isDay(d.day) ? { day: d.day, prog: three(d.prog, v => whole(v, 1e6)), done: three(d.done, v => v === true), crate: d.crate === true } : null;
+  const L = o.look && typeof o.look === 'object' ? o.look : null, look = {};
+  if (L) { for (const k of Object.keys(CUSTOM)) if (Number.isInteger(L[k]) && L[k] >= 0 && L[k] < CUSTOM[k].options.length) look[k] = L[k]; for (const k of SKIN_KINDS) if (Number.isInteger(L[k]) && L[k] > 0 && L[k] < SKINS[k].length) look[k] = L[k]; }
+  out.look = Object.keys(look).length ? look : null;
+  return out;
+}
+
+const paidWins = s => s.cratedWins || winsPaid(s.wins);
+// What the server keeps of a save that a page sends: skins never go away, so the ones it had stay (a page from before a skin existed leaves it out).
+function keepSkins(sent, had) {
+  const S = cleanSave(sent); if (!had) return S;
+  const H = cleanSave(had); return cleanSave({ ...S, skins: [...S.skins, ...H.skins], skinsSeen: [...S.skinsSeen, ...H.skinsSeen], cratedWins: Math.max(S.cratedWins, H.cratedWins) });
+}
+
+// base: what this device and the server last agreed on (null: never, so this device's progress joins an account that may have its own).
+function mergeSave(base, mine, theirs) {
+  const M = cleanSave(mine), T = cleanSave(theirs), B = base ? cleanSave(base) : null, out = {};
+  for (const k of SAVE_SUMS) out[k] = B ? Math.max(0, T[k] + M[k] - B[k]) : Math.max(M[k], T[k]);
+  for (const k of SAVE_TOPS) out[k] = Math.max(M[k], T[k]);
+  out.skins = [...new Set([...T.skins, ...M.skins])]; out.skinsSeen = [...new Set([...T.skinsSeen, ...M.skinsSeen])];
+  if (B) {
+    const had = new Set(B.skins), theirsNew = new Set(T.skins.filter(k => !had.has(k))), twice = M.skins.filter(k => theirsNew.has(k)).length;   // (the same skin out of a crate on both: that crate back)
+    const both = (B.crated ? cratesFor(B.crated, Math.min(M.crated, T.crated)) : 0) + cratesFor(paidWins(B), Math.min(M.cratedWins, T.cratedWins), CRATE_WINS);   // (a level both gave a crate for, or a number of wins: once)
+    const day = M.daily && T.daily && M.daily.day === T.daily.day && M.daily.crate && T.daily.crate && !(B.daily && B.daily.day === M.daily.day && B.daily.crate) ? 1 : 0;   // (and a day both finished: once, and its crate)
+    out.days = Math.max(0, out.days - day);
+    out.crates = T.crates + M.crates - B.crates + twice - both - day;
+  } else out.crates = T.crates + Math.min(M.crates, cratesFor(T.crated, M.crated) + cratesFor(paidWins(T), M.cratedWins, CRATE_WINS));   // (never two lots for the same levels or wins)
+  out.guide = B && M.guide !== B.guide ? M.guide : B ? T.guide : Math.max(M.guide, T.guide);
+  out.winDay = M.winDay > T.winDay ? M.winDay : T.winDay;
+  const a = M.daily, b = T.daily;
+  out.daily = !a ? b : !b ? a : a.day !== b.day ? (a.day > b.day ? a : b) : { day: a.day, prog: a.prog.map((v, i) => Math.max(v, b.prog[i])), done: a.done.map((v, i) => v || b.done[i]), crate: a.crate || b.crate };
+  out.look = B ? (sameSave(M.look, B.look) ? T.look : M.look) : T.look || M.look;
+  return cleanSave(out);
+}
+
+return { sameSave, cleanSave, keepSkins, mergeSave };
+})();
+
 // ---- client/cloud.js ----
 const __client_cloud_js = (() => {
 const { Records, Settings, saveRecords, saveSettings, giveCrates, SaveHook, saveKeep, saveLoad } = __client_menus_js;
@@ -13047,18 +13134,107 @@ if (typeof document !== 'undefined') {
 return { Cloud, syncSave, carryOut, carryIn, cloudLine };
 })();
 
+// ---- client/settings.js ----
+const __client_settings_js = (() => {
+const { Settings, saveSettings, Dev } = __client_menus_js;
+const { volume, setVolume, isMuted, setMuted, play } = __client_audio_js;
+const { isMusicOn, setMusic } = __client_music_js;
+const { esc } = __client_hud_js;
+const { Keys, KEY_NAMES, keysOf, capOf, setKey, plainKeys, keyChanged } = __client_keys_js;
+const { chatMode, setChatMode } = __client_chatbox_js;
+const { guideOn, resetGuide } = __client_guide_js;
+const { Acct, Net } = __client_online_js;
+const { Cloud, cloudLine } = __client_cloud_js;
+const { HOME, ITCH } = __client_itch_js;
+// SETTINGS: one screen, opened from the lobby or from the pause menu. Every choice takes effect at once and is kept on this device.
+// What only the Windows game has (its graphics, its window, how fast it draws) shows only there: `box` says what there is to set.
+
+
+
+
+
+
+
+
+
+
+
+
+const $ = id => document.getElementById(id);
+const S = { tab: '', box: {}, ask: null, sure: false, note: '' };
+const settingsOpen = () => !$('setBox').hidden;
+const TABS = [['graphics', 'Graphics'], ['sound', 'Sound'], ['controls', 'Controls'], ['game', 'Game'], ['account', 'Account'], ['about', 'About']];
+const row = (name, inside, note = '') => `<div class="sline"><span>${name}${note ? `<small>${note}</small>` : ''}</span><div>${inside}</div></div>`;
+const pick = (act, now, list) => `<div class="spick" role="radiogroup">${list.map(([v, n]) => `<button type="button" role="radio" aria-checked="${v === now}" class="${v === now ? 'on' : ''}" data-act="${act}" data-v="${v}">${n}</button>`).join('')}</div>`;
+// A slider: act, where it is (0 to 100), and what it says beside it. stops: it goes from one to the next.
+const slider = (act, at, says, stops = 0, label = '') => `<div class="slide" role="slider" tabindex="0" data-slide="${act}" data-stops="${stops}" aria-label="${label}" aria-valuemin="0" aria-valuemax="${stops || 100}" aria-valuenow="${stops ? Math.round(at / 100 * stops) : Math.round(at)}" aria-valuetext="${says}"><u></u><i style="width:${at}%"></i>${stops ? [...Array(stops + 1)].map((_, i) => `<s style="left:${i / stops * 100}%"></s>`).join('') : ''}<b style="left:${at}%"></b></div><output>${says}</output>`;
+const FPS = [[0, 'Off'], [1, 'FPS'], [2, 'FPS and frame time']];
+const fpsMode = () => (Settings.fps !== undefined ? Settings.fps : ITCH || Settings.perf === false ? 0 : 1);
+
+const PAGES = {
+  graphics: () => {
+    const g = S.box.gfx, w = S.box.window; let out = '';
+    if (g) { const at = g.level(), L = g.steps[at]; out += row('Quality', slider('gfx', at / (g.steps.length - 1) * 100, L.name, g.steps.length - 1, 'Graphics quality')) + `<p class="snote">${esc(L.says)}</p>` + row('Choose for me', pick('auto', !!g.auto(), [[true, 'On'], [false, 'Off']]), 'Finds the best your PC runs smoothly'); }
+    if (w) out += row('Screen', pick('full', w.isFull(), [[true, 'Full screen'], [false, 'Window']]), 'F11 switches too') + row('Frame rate', pick('cap', w.cap(), [[0, 'Match my screen'], [60, '60'], [120, '120'], [-1, 'No limit']]));
+    out += row('Show', pick('fps', fpsMode(), FPS)); if (S.box.fullBtn) out += row('Screen', '<button type="button" class="word" data-act="web-full">Full screen</button>');
+    return out + (g ? '' : '<p class="snote">The Windows game has its own graphics: moving light and shadows, weather, and a slider for how much of it you want.</p>');
+  },
+  sound: () => [['fx', 'Effects'], ['music', 'Music']].map(([k, n]) => { const on = k === 'fx' ? !isMuted() : isMusicOn(), v = on ? Math.round(volume(k) * 100) : 0; return row(n, slider(k, v, v ? v + '%' : 'Off', 0, n)); }).join(''),
+  controls: () => { const touch = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches; if (touch) return '<p class="snote">On a touch screen: your left thumb walks, the big button attacks, and the rest sit round it. How to play has them all.</p>';
+    return `<div class="keys">${Object.entries(KEY_NAMES).map(([a, n]) => `<div class="kline"><span>${n}</span>${[0, 1].map(i => { const c = keysOf(a)[i], w = S.ask && S.ask.a === a && S.ask.i === i; return `<button type="button" class="kcap${w ? ' wait' : ''}${c ? '' : ' none'}" data-act="key" data-a="${a}" data-i="${i}">${w ? 'Press a key' : capOf(c)}</button>`; }).join('')}</div>`).join('')}</div><p class="snote">${S.note || 'The mouse aims, a click attacks, right click rolls. Esc pauses, Enter chats, 1 to 0 pick a weapon or a piece.'}</p>${keyChanged() ? '<div class="sfoot"><button type="button" class="word" data-act="keys-plain">Back to the usual keys</button></div>' : ''}`; },
+  game: () => row('Screen shake', pick('shake', Settings.shake !== false, [[true, 'On'], [false, 'Off']])) + (S.box.gfx ? row('Lightning flashes', pick('flash', Settings.flash !== false, [[true, 'On'], [false, 'Off']])) : '') + (navigator.vibrate && matchMedia('(pointer: coarse)').matches ? row('Vibration', pick('buzz', Settings.buzz !== false, [[true, 'On'], [false, 'Off']])) : '')
+    + row('Chat from', pick('chat', chatMode(), [['on', 'Everyone'], ['team', 'My team'], ['off', 'Nobody']])) + row('Tutorial', guideOn() ? '<em>It’s on: your next match shows you</em>' : '<button type="button" class="word" data-act="guide">Show it again</button>') + row('Your look', '<button type="button" class="word" data-act="look">Start over</button>') + (Dev.on ? row('Playtest', '<button type="button" class="word" data-act="playtest">Back to normal</button>') : ''),
+  account: () => (HOME || Net.ok === false ? '<p class="snote">There’s no connection right now, so accounts have to wait. Everything you earn is kept on this device.</p>' : row(Acct.name ? esc(Acct.name) : 'Not logged in', `<button type="button" class="word on" data-account="login">${Acct.name ? 'Email, log out' : 'Log in'}</button>`)) + `<p class="snote">${cloudLine()}</p>` + row('Saved data', `<button type="button" class="word danger${S.sure ? ' sure' : ''}" data-act="wipe">${S.sure ? (Acct.name ? 'Tap again: delete what’s on this device' : 'Tap again: delete your look, level and records') : 'Delete saved data'}</button>`) + (Acct.name ? '<p class="snote">That clears this device. Your account’s copy goes with Delete my online profile, in Friends.</p>' : ''),
+  about: () => `<div class="sabout">${$('aboutTpl').innerHTML}</div>`,
+};
+function drawSettings(quiet) {
+  if (!settingsOpen() || (quiet && (S.ask || S.sure))) return; const g = !!S.box.gfx, w = Math.round(($('setBody').scrollTop || 0));
+  $('setTabs').innerHTML = TABS.map(([k, n]) => `<button type="button" role="tab" aria-selected="${k === S.tab}" class="${k === S.tab ? 'on' : ''}" data-tab="${k}">${k === 'graphics' && !g ? 'Display' : n}</button>`).join('');
+  const had = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.slide : ''; $('setBody').innerHTML = PAGES[S.tab](); $('setBody').scrollTop = w; if (had) { const el = $('setBody').querySelector(`[data-slide="${had}"]`); if (el) el.focus(); }
+}
+function openSettings(tab) { S.tab = tab || S.tab || 'graphics'; S.ask = null; S.sure = false; S.note = ''; $('setBox').hidden = false; drawSettings(); $('setBody').scrollTop = 0; $('setX').focus(); $('setX').blur(); if (S.box.opened) S.box.opened(); }
+function closeSettings() { if (!settingsOpen()) return false; S.ask = null; $('setBox').hidden = true; if (S.box.closed) S.box.closed(); return true; }
+
+const put = { fx: v => { if (v) setVolume('fx', v / 100); setMuted(!v); }, music: v => { if (v) setVolume('music', v / 100); setMusic(v > 0); }, gfx: (v, stop) => { S.box.gfx.set(stop, true); } };
+// box: { gfx: { steps, level(), set(n, byHand), auto(), setAuto(on) }, window: { isFull(), full(on), cap(), setCap(n) }, fullBtn(), look(), playtest(), opened(), closed(), fps() }
+function initSettings(box) {
+  S.box = box; const el = $('setBox'), body = $('setBody'); $('setX').addEventListener('click', () => { play('click', 0.5); closeSettings(); }); el.addEventListener('click', e => { if (e.target === el) closeSettings(); });
+  $('setTabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (!b) return; S.tab = b.dataset.tab; S.ask = null; S.sure = false; S.note = ''; body.scrollTop = 0; play('click', 0.4); drawSettings(); });
+  // sliders: press anywhere on one and drag; or the arrow keys
+  let held = null; const to = (sl, x) => { const r = sl.getBoundingClientRect(), n = +sl.dataset.stops, k = Math.max(0, Math.min(1, (x - r.left) / r.width)), stop = n ? Math.round(k * n) : 0, v = n ? stop / n * 100 : Math.round(k * 20) * 5; if (sl.dataset.at === String(v)) return; sl.dataset.at = v; put[sl.dataset.slide](v, stop); show(sl, v); };
+  const show = (sl, v) => { sl.querySelector('i').style.width = v + '%'; sl.querySelector('b').style.left = v + '%'; const g = S.box.gfx, says = sl.dataset.slide === 'gfx' ? g.steps[g.level()].name : v ? v + '%' : 'Off'; sl.nextElementSibling.textContent = says; if (sl.dataset.slide === 'gfx') { const n = body.querySelector('.snote'); if (n) n.textContent = g.steps[g.level()].says; } };
+  body.addEventListener('pointerdown', e => { const sl = e.target.closest('.slide'); if (!sl) return; held = sl; sl.classList.add('held'); try { sl.setPointerCapture(e.pointerId); } catch (err) { /* fine */ } to(sl, e.clientX); }); addEventListener('pointermove', e => { if (held) to(held, e.clientX); }); const drop = () => { if (!held) return; const k = held.dataset.slide; held.classList.remove('held'); held = null; if (k !== 'music') play('click', 0.6); drawSettings(); }; addEventListener('pointerup', drop); addEventListener('pointercancel', drop);
+  body.addEventListener('keydown', e => { const sl = e.target.closest && e.target.closest('.slide'); if (!sl) return; const d = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key]; if (!d) return; e.preventDefault(); e.stopPropagation(); const n = +sl.dataset.stops, now = +sl.getAttribute('aria-valuenow'), stop = Math.max(0, Math.min(n, now + d)), v = n ? stop / n * 100 : Math.max(0, Math.min(100, now + d * 5)); put[sl.dataset.slide](v, stop); drawSettings(); });
+  addEventListener('keydown', e => {                       // choosing a key; Esc goes back
+    if (!settingsOpen()) return; if (S.ask) { e.preventDefault(); e.stopImmediatePropagation(); if (e.repeat) return; if (e.code !== 'Escape') { const { a, i } = S.ask, r = setKey(a, i, e.code); if (r === false) { S.note = `${esc(capOf(e.code))} can’t be changed: the game needs it. Press another, or Esc.`; drawSettings(); return; } S.note = r !== a ? `${KEY_NAMES[r]} had that key, and has none there now.` : ''; play('click', 0.6); } S.ask = null; drawSettings(); return; }
+    if (e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closeSettings(); }
+  }, true);
+  body.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b || !b.dataset.act) return; const v = b.dataset.v, on = v === 'true'; let quiet = false;
+    switch (b.dataset.act) {
+      case 'auto': box.gfx.setAuto(on); break; case 'full': box.window.full(on); break; case 'cap': box.window.setCap(+v); break; case 'fps': Settings.fps = +v; saveSettings(); if (box.fps) box.fps(); break; case 'web-full': box.fullBtn(); break;
+      case 'key': S.ask = { a: b.dataset.a, i: +b.dataset.i }; S.note = 'Esc keeps it as it was.'; break; case 'keys-plain': plainKeys(); S.note = ''; break;
+      case 'shake': Settings.shake = on; saveSettings(); break; case 'flash': Settings.flash = on; saveSettings(); break; case 'buzz': Settings.buzz = on; saveSettings(); if (on) navigator.vibrate(25); break;
+      case 'chat': setChatMode(v); break; case 'guide': resetGuide(); break; case 'look': box.look(); break; case 'playtest': box.playtest(); break;
+      case 'wipe': if (!S.sure) { S.sure = true; quiet = true; break; } Cloud.off = true; try { for (const k of [...Array(localStorage.length)].map((_, i) => localStorage.key(i))) if (k && k.startsWith('arena.') && k !== 'arena.itch.v1') localStorage.removeItem(k); } catch (err) { /* storage off: nothing saved */ } location.reload(); return;
+      default: return;
+    } if (!quiet) play('click', 0.5); drawSettings();
+  });
+}
+
+return { settingsOpen, fpsMode, drawSettings, openSettings, closeSettings, initSettings };
+})();
+
 // ---- client/lobby.js ----
 const __client_lobby_js = (() => {
 const { skinTabs, skinTab, skinTiles, skinsShown, anyNewSkin, newHead, wear } = __client_crates_js;
 const { CUSTOM, DEFAULT_LOOK, lookFrom, unlockLevel, UNLOCKS, RARITY } = __shared_data_js;
 const { LEVEL_XP } = __shared_progress_js;
 const { myLevel, topLevel, Dev } = __client_menus_js;
-const { guideOn, resetGuide } = __client_guide_js;
+const { drawSettings } = __client_settings_js;
 const { PLAYTEST } = __shared_config_js;
 const { bodyFrames, place } = __client_body_js;
 const { ellipse, INK, makeSprite, PAL } = __client_art_js;
-const { setMuted, isMuted, volume, setVolume } = __client_audio_js;
-const { setMusic, isMusicOn } = __client_music_js;
 const { chatMode, setChatMode, showPartyChat, partySounds } = __client_chatbox_js;
 const { Land } = __client_land_js;
 const { ITCH, HOME, APP, SELF, GUEST, copyText } = __client_itch_js;
@@ -13067,8 +13243,6 @@ const { Net, Acct, checkOnline, newRoomCode, joinRoom, leaveRoom, send, iLead, s
 // THE LOBBY: your fighter on show in the middle of the title screen (with room for friends beside you), the
 // Customize panel where you make your look, and the Friends panel. Your look and name are saved on this device for
 // now; once online play arrives they go with your InspiraPixel account (see PLAN.md, "Online play").
-
-
 
 
 
@@ -13094,7 +13268,7 @@ const lookChoices = () => Object.assign({}, DEFAULT_LOOK, L.settings.look || {})
 // settings: the saved settings object (gets .look and .name); save(): writes it.
 function initLobby(settings, save) {
   L.settings = settings; L.save = save;
-  document.body.classList.toggle('noperf', settings.perf === false);
+  L.startOver = () => { settings.look = null; settings.name = ''; save(); drawLocker(); showName(); }; L.plainRules = () => { settings.pt = {}; save(); if (settings.redrawPlaytest) settings.redrawPlaytest(); drawModes(); drawParty(); };   // (Settings' buttons)
   document.body.classList.add('lookB');            // the finished lobby look Connor picked (16 Dec): calm backdrop, firelight, one menu bar
   $('meCanvas').addEventListener('click', () => { L.dir = VIEWS[(VIEWS.indexOf(L.dir) + 1) % VIEWS.length]; L.turnT = 6; L.walkT = 0; });
   $('meName').addEventListener('click', () => { if ($('meName').classList.contains('pick')) setTimeout(() => { const i = $('lkName'); if (i) i.focus(); }, 60); });
@@ -13115,31 +13289,9 @@ function initLobby(settings, save) {
       box.hidden = !names.length;
     }, 180);
   });
-  Acct.on.change = () => { showName(); if (!document.querySelector('#settingsPanel :is(.sure, details[open])')) drawSettings(); if (!document.activeElement || document.activeElement.id !== 'frName') drawFriends(); };
-  $('settingsPanel').addEventListener('click', e => {
-    const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.act === 'vol') {                   // a volume step (0 is off)
-      const k = b.dataset.k, v = +b.dataset.v;
-      if (k === 'fx') { setVolume('fx', v || 1); setMuted(!v); }
-      else { if (v) setVolume('music', v); setMusic(!!v); }
-    }
-    else if (b.dataset.act === 'shake') { settings.shake = settings.shake === false; save(); }
-    else if (b.dataset.act === 'buzz') { settings.buzz = settings.buzz === false; save(); if (settings.buzz) navigator.vibrate(25); }
-    else if (b.dataset.act === 'guide') resetGuide();
-    else if (b.dataset.act === 'chat') { setChatMode(b.dataset.v); showRoom(); }
-    else if (b.dataset.act === 'perf') { settings.perf = settings.perf === false; save(); document.body.classList.toggle('noperf', settings.perf === false); }
-    else if (b.dataset.act === 'look') { settings.look = null; settings.name = ''; save(); drawLocker(); showName(); }
-    else if (b.dataset.act === 'wipe') {        // two taps: the first asks, the second deletes everything this game saved here
-      if (!b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = Acct.name ? 'Tap again: delete what’s on this device' : 'Tap again: delete your look, level and records'; return; }
-      Cloud.off = true;
-      try { for (const k of Object.keys(localStorage)) if (k.startsWith('arena.') && k !== 'arena.itch.v1') localStorage.removeItem(k); } catch (e) { /* storage off: nothing saved */ }
-      location.reload(); return;
-    }
-    else if (b.dataset.act === 'playtest') { settings.pt = {}; save(); if (settings.redrawPlaytest) settings.redrawPlaytest(); drawModes(); drawParty(); }
-    drawSettings();
-  });
+  Acct.on.change = () => { showName(); drawSettings(true); if (!document.activeElement || document.activeElement.id !== 'frName') drawFriends(); };
   document.addEventListener('cratesleft', () => drawLocker());      // (one was opened: its skin is here now)
-  document.addEventListener('cloud', e => { if (!document.querySelector('#settingsPanel :is(.sure, details[open])')) drawSettings(); if (e.detail === 'new') { drawLocker(); showName(); } });   // (your account's save came in)
+  document.addEventListener('cloud', e => { drawSettings(true); if (e.detail === 'new') { drawLocker(); showName(); } });   // (your account's save came in)
   settings.onPlaytest = () => { drawModes(); drawParty(); };
   // Team size, Fortnite style: Duos, Squads or Sixes (three teams by default; bots fill every empty seat).
   $('modePick').addEventListener('click', e => {
@@ -13377,28 +13529,14 @@ function nextTip() {
   el.textContent = 'Tip: ' + TIPS[tipI++ % TIPS.length]; el.classList.add('show');
   setTimeout(nextTip, 7000);
 }
-function drawSettings() {
-  $('settingsPanel').innerHTML = `
-    ${HOME || Net.ok === false ? '' : `<div class="lk"><span>Account</span><div class="lkopts"><button type="button" class="word${Acct.name ? '' : ' on'}" data-account="login">${Acct.name ? esc(Acct.name) + ': email, log out' : 'Log in'}</button></div></div>`}
-    ${[['fx', 'Effects'], ['music', 'Music']].map(([k, label]) => { const on = k === 'fx' ? !isMuted() : isMusicOn(), cur = on ? volume(k) : 0;
-      return `<div class="lk"><span>${label}</span><div class="lkopts vol">${[[0, 'Off'], [0.25, '25%'], [0.5, '50%'], [0.75, '75%'], [1, '100%']].map(([v, n]) => `<button type="button" class="word${Math.abs(cur - v) < 0.01 ? ' on' : ''}" data-act="vol" data-k="${k}" data-v="${v}">${n}</button>`).join('')}</div></div>`; }).join('')}
-    <div class="lk"><span>Screen shake</span><div class="lkopts"><button type="button" class="word${L.settings.shake !== false ? ' on' : ''}" data-act="shake">${L.settings.shake !== false ? 'On' : 'Off'}</button></div></div>
-    ${navigator.vibrate && matchMedia('(pointer: coarse)').matches ? `<div class="lk"><span>Vibration</span><div class="lkopts"><button type="button" class="word${L.settings.buzz !== false ? ' on' : ''}" data-act="buzz">${L.settings.buzz !== false ? 'On' : 'Off'}</button></div></div>` : ''}
-    <div class="lk"><span>Chat</span><div class="lkopts">${[['on', 'Everyone'], ['team', 'My team only'], ['off', 'Off']].map(([v, n]) => `<button type="button" class="word${chatMode() === v ? ' on' : ''}" data-act="chat" data-v="${v}">${n}</button>`).join('')}</div></div>
-    <div class="lk"><span>FPS and ping</span><div class="lkopts"><button type="button" class="word${L.settings.perf !== false ? ' on' : ''}" data-act="perf">${L.settings.perf !== false ? 'Shown' : 'Hidden'}</button></div></div>
-    <div class="lk"><span>Tutorial</span><div class="lkopts"><button type="button" class="word${guideOn() ? ' on' : ''}" data-act="guide" ${guideOn() ? 'disabled' : ''}>${guideOn() ? 'On' : 'Show it again'}</button></div></div>
-    <div class="lk"><span>Your look</span><div class="lkopts"><button type="button" class="word" data-act="look">Start over</button></div></div>
-    ${Dev.on ? `<div class="lk"><span>Playtest</span><div class="lkopts"><button type="button" class="word" data-act="playtest">Back to normal</button></div></div>` : ''}
-    <div class="lk"><span>Saved data</span><div class="lkopts"><button type="button" class="word danger" data-act="wipe">Delete saved data</button></div></div>
-    <p class="hint">${cloudLine()}${Acct.name ? ' Delete saved data clears this device; your account’s copy goes with Delete my online profile, in Friends.' : ''}</p>
-    <details class="about"><summary>Privacy and credits</summary>${$('aboutTpl').innerHTML}</details>`;
-}
 // Your name under your fighter; with none yet (not signed in, none picked), an invitation to pick one (opens Customize).
 const showName = () => {
   const n = (L.settings.name || '').trim() || Acct.name, el = $('meName');
   el.textContent = n || 'Pick a name'; el.classList.toggle('pick', !n);
   if (n) delete el.dataset.panel; else el.dataset.panel = 'locker';
 };
+const startOver = () => L.startOver();
+const plainRules = () => L.plainRules();
 const playerName = () => (L.settings.name || '').trim() || Acct.name || GUEST;   // signed in: your account name, unless you picked one
 
 // Customize's pictures: you, head and shoulders, wearing one choice (cached).
@@ -13607,7 +13745,7 @@ function drawLobby(dt) {
   x.drawImage(img, Math.round(W / 2 + place(fr, 0, 0, flip).dx * k), H - 14 - gh * k + bob, gw * k, gh * k);
 }
 
-return { lookChoices, initLobby, showRoom, drawEmblem, playerName, anyNew, drawLocker, autoJoin, drawLobby };
+return { lookChoices, initLobby, showRoom, drawEmblem, startOver, plainRules, playerName, anyNew, drawLocker, autoJoin, drawLobby };
 })();
 
 // ---- client/start.js ----
@@ -14415,7 +14553,7 @@ const { makeTerrain } = __client_terrain_js;
 const { Input, bindInput, sample, setBuild, buildTile, mortarSpot, atMortar } = __client_input_js;
 const { sizeHud, initHud, updateHud, updatePieceMenu, drawMini, setMiniMap, feed, toast, banner, bump, itemName, esc, fmtTime } = __client_hud_js;
 const { buildMenu, Settings, saveSettings, matchRules, myLevel, Dev, setDev, howtoHTML, showResults, recordMatch, leaveCost, giveCrates, foundCrate, saveRecords, showRecords, teamTables } = __client_menus_js;
-const { initLobby, drawLobby, lookChoices, playerName, drawLocker, showRoom, autoJoin } = __client_lobby_js;
+const { initLobby, drawLobby, lookChoices, playerName, drawLocker, showRoom, autoJoin, startOver, plainRules } = __client_lobby_js;
 const { updateGuide } = __client_guide_js;
 const { play, unlockAudio, setMuted, isMuted, ambience, SOUND_TEST } = __client_audio_js;
 const { burst: burstIn, chips, sparks, dust, smoke, embers, leaves, motes, star, stepParts, worldParts, setBudget, B: Budget, isWood, WOOD, STONE, EARTH, FIRE } = __client_parts_js;
@@ -14430,6 +14568,8 @@ const { dip, dipping, reveal } = __client_fade_js;
 const { Net, Acct, send, inRoom, iLead, hubRoom, joinRoom, leaveRoom, answerFriend, findMatch, cancelFind, finding, serverAnswers } = __client_online_js;
 const { ITCH, keepFull, pointers, goHome, toApp, news, cameBack } = __client_itch_js;
 const { initAccount, firstAccount, closeAccount } = __client_account_js;
+const { Keys, cap } = __client_keys_js;
+const { initSettings, openSettings, closeSettings, settingsOpen, fpsMode, drawSettings } = __client_settings_js;
 const { carryIn, carryOut } = __client_cloud_js;
 const { fromKeyframe } = __shared_net_js;
 const { newPlay, hear, press, rest, show, viewLag } = __client_netplay_js;
@@ -14439,6 +14579,8 @@ const { initChat, chatEvent, openChat, closeChat, resetChat, Chat, initPartyChat
 // STARTS EVERYTHING AND RUNS THE LOOP.
 // Every frame: run the rules in fixed 1/60 s steps (your buttons + every bot's), turn what happened (events) into
 // sparks, sounds and feed lines, move the camera, draw. Behind the title screen a bot-only match plays on its own.
+
+
 
 
 
@@ -14705,11 +14847,12 @@ function frameBody(ts) {
     if (playing) {
       const tHud = clock();
       // frames a second (counted over half a second) and, online, the ping
-      G.fpsN = (G.fpsN || 0) + 1;
+      G.fpsN = (G.fpsN || 0) + 1; if (fpsMode() === 2) { const T = G.gaps || (G.gaps = []); T.push(real * 1000); if (T.length > 240) T.shift(); }
       if (G.time - (G.fpsT || 0) >= 0.5) {
         const fps = G.fps = Math.round(G.fpsN / (G.time - (G.fpsT || G.time - 0.5))); G.fpsN = 0; G.fpsT = G.time; setBudget(matchMedia('(pointer: coarse)').matches, G.paused ? 0 : fps);
         const p = Net.ping, cls = v => (v ? ` class="${v}"` : '');
-        const line = `<b${cls(fps < 30 ? 'bad' : fps < 50 ? 'weak' : '')}>${fps}</b> fps` + (G.online ? ` · <b${cls(p > 200 ? 'bad' : p > 110 ? 'weak' : '')}>${p || '…'}</b> ms` : '');
+        const T = G.gaps, low = fpsMode() === 2 && T && T.length > 20 ? T.slice().sort((a, b) => b - a)[Math.floor(T.length / 100)] : 0;
+        const line = `<b${cls(fps < 30 ? 'bad' : fps < 50 ? 'weak' : '')}>${fps}</b> fps` + (low ? ` · <b>${(T.reduce((a, b) => a + b, 0) / T.length).toFixed(1)}</b> ms · slowest <b${cls(low > 34 ? 'bad' : low > 20 ? 'weak' : '')}>${low.toFixed(1)}</b>` : '') + (G.online ? ` · <b${cls(p > 200 ? 'bad' : p > 110 ? 'weak' : '')}>${p || '…'}</b> ms` : '');
         if (G.perfLine !== line) $('perf').innerHTML = G.perfLine = line;
         if (Perf.on) showPerf({ pace: Pace, view: V, online: G.online, ping: p, behind: G.online && G.play ? (G.play.delay / 60) * 1000 : 0, version: ARENA_VERSION });
       }
@@ -15010,7 +15153,7 @@ function onEvent(e) {
   switch (e.type) {
     case 'count': if (!quiet()) play('count', 0.8); break;
     case 'chat': chatEvent(e, F, me); break;
-    case 'start': if (!quiet()) { play('start'); banner('Build your fort!', `Hearths are safe for ${fmtTime(G.m.cfg.match.safeTime)} · punch trees for wood, then ${Input.mode === 'touch' || matchMedia('(pointer: coarse)').matches ? 'tap Build' : 'press B'}`, 'gold start', 3.6); } break;
+    case 'start': if (!quiet()) { play('start'); banner('Build your fort!', `Hearths are safe for ${fmtTime(G.m.cfg.match.safeTime)} · punch trees for wood, then ${Input.mode === 'touch' || matchMedia('(pointer: coarse)').matches ? 'tap Build' : 'press ' + cap('build')}`, 'gold start', 3.6); } break;
     case 'safeOver': if (!quiet()) { play('start'); banner('Hearths are open!', 'Defend yours. Take theirs down.', 'red', 2.6); } break;
     case 'hearthSafe': {
       if (where(e.x, e.y)[0] > 0.1) burst(e.x, e.y - 8, 4, ['#ffffff', TEAMS[e.team].light], 40, 6);
@@ -15383,7 +15526,6 @@ function setPause(on) {
   if (on) { closeChat(); const c = leaveEarly(true); $('pLeave').textContent = c ? `Leaving now counts as last place: −${c} XP.` : 'Leaving now earns no XP.'; $('pLeave').hidden = G.m.phase === 'over'; }
   $('pRestart').hidden = !!G.online;                 // online the match runs on for everyone: no restart, and you stand still
   if (on && G.online && G.play) rest(G.play, send);
-  pauseLabels();
   if (on) { $('pHowto').innerHTML = howtoHTML(Input.mode === 'touch' || matchMedia('(pointer: coarse)').matches); $('pHowto').hidden = true; $('pause').classList.remove('wide'); }
 }
 // Full screen (where the browser allows it; an iPhone doesn't). On a phone it also tries to hold the screen sideways.
@@ -15411,12 +15553,8 @@ let hushed = null;
 function hush() {
   const on = !isMuted() || isMusicOn(), was = on ? null : hushed || [true, true];
   if (on) hushed = [!isMuted(), isMusicOn()];
-  setMuted(on || !was[0]); setMusic(!on && was[1]); pauseLabels();
+  setMuted(on || !was[0]); setMusic(!on && was[1]); drawSettings(true);
   if (G.state === 'play') toast(on ? 'Sound and music off' : was[0] && was[1] ? 'Sound and music on' : was[0] ? 'Sound on' : 'Music on');
-}
-function pauseLabels() {
-  $('pSound').textContent = isMuted() ? 'Sound: off' : 'Sound: on';
-  $('pMusic').textContent = isMusicOn() ? 'Music: on' : 'Music: off';
 }
 function checkRotate() {
   $('rotate').hidden = !(G.state === 'play' && Input.mode === 'touch' && innerHeight > innerWidth && !G.rotateOk);
@@ -15441,14 +15579,14 @@ function boot() {
       if (Input.build.on && e.code === 'Escape') { setBuild(false); return true; }
       setPause(!G.paused); return true;
     }
-    if (e.code === 'KeyM') { hush(); return true; }
+    if (Keys.by[e.code] === 'mute') { hush(); return true; }
     if (e.code === 'Enter' || e.code === 'NumpadEnter') {
       if (G.state === 'title' && !$('menu').hidden && document.activeElement === document.body) { startMatch(); return true; }
       if (G.state === 'play' && !$('results').hidden) { startMatch(); return true; }
       if (G.state === 'play' && !G.paused) { openChat(e.shiftKey); return true; }   // chat: your team (Shift: everyone)
       return false;
     }
-    if (e.code === 'KeyB' && G.state === 'play') { setBuild(!Input.build.on); return true; }
+    if (Keys.by[e.code] === 'build' && G.state === 'play') { setBuild(!Input.build.on); return true; }
     const digit = e.code === 'Minus' && Input.build.on ? ['', 11] : /^Digit([0-9])$/.exec(e.code);
     if (digit && G.state === 'play' && G.me.alive) {
       const i = +digit[1] === 11 ? 10 : (+digit[1] + 9) % 10;   // (0 is the tenth, - the eleventh)
@@ -15463,8 +15601,8 @@ function boot() {
     }
     return false;
   };
-  addEventListener('keydown', e => { if (e.code === 'Tab' && G.state === 'play') { e.preventDefault(); if (!G.boardKey) G.boardT = 0; G.boardKey = true; } });
-  addEventListener('keyup', e => { if (e.code === 'Tab') G.boardKey = false; });
+  addEventListener('keydown', e => { if (Keys.by[e.code] === 'board' && G.state === 'play') { e.preventDefault(); if (!G.boardKey) G.boardT = 0; G.boardKey = true; } });
+  addEventListener('keyup', e => { if (Keys.by[e.code] === 'board') G.boardKey = false; });
   addEventListener('blur', () => { G.boardKey = false; });
   $('score').addEventListener('click', () => { G.boardTap = !G.boardTap; G.boardT = 0; play('click', 0.5); });
   $('board').addEventListener('click', () => { G.boardTap = false; });
@@ -15569,8 +15707,15 @@ function boot() {
   $('howto').innerHTML = howtoHTML(matchMedia('(pointer: coarse)').matches);
   $('pauseBtn').addEventListener('click', () => setPause(true));
   $('pResume').addEventListener('click', () => setPause(false));
-  $('pSound').addEventListener('click', () => { setMuted(!isMuted()); pauseLabels(); });
-  $('pMusic').addEventListener('click', () => { setMusic(!isMusicOn()); pauseLabels(); });
+  $('pSettings').addEventListener('click', () => openSettings()); document.addEventListener('opensettings', () => openSettings());
+  const W = globalThis.HF_NATIVE && globalThis.HF_NATIVE.full ? globalThis.HF_NATIVE : null, X = V.gfx, fps = () => { document.body.classList.toggle('noperf', !fpsMode()); G.perfLine = ''; };
+  if (X) { const g = Settings.gfx || {}; X.auto = g.auto !== false; X.set(g.n ?? 3); X.tuned = () => { Settings.gfx = { n: X.level(), auto: true }; saveSettings(); drawSettings(true); }; V.noFlash = Settings.flash === false; }
+  if (W && Settings.cap) W.cap(Settings.cap); if (W && Settings.window) W.full(false);
+  initSettings({ fps, look: startOver, playtest: plainRules, closed: () => { V.noFlash = Settings.flash === false; },
+    gfx: X ? { steps: X.steps, level: X.level, set: n => { X.auto = false; X.set(n); Settings.gfx = { n, auto: false }; saveSettings(); }, auto: () => X.auto, setAuto: on => { X.auto = on; if (on) X.again(); Settings.gfx = { n: X.level(), auto: on }; saveSettings(); } } : null,
+    window: W ? { isFull: W.isFull, full: on => { W.full(on); Settings.window = !on; saveSettings(); }, cap: () => Settings.cap || 0, setCap: n => { Settings.cap = n; W.cap(n); saveSettings(); } } : null,
+    fullBtn: !W && fsOk && !ITCH ? toggleFs : null });
+  fps();
   document.body.classList.toggle('fs-ok', fsOk && !ITCH);   // (the itch.io version is always full screen: no buttons for it)
   for (const id of ['fsBtn', 'lobbyFs', 'pFull']) $(id).addEventListener('click', toggleFs);
   document.addEventListener('fullscreenchange', fsLabels); document.addEventListener('webkitfullscreenchange', fsLabels);
@@ -15599,6 +15744,7 @@ function boot() {
   // panel closes, the results go back to the lobby; false: the app steps aside), and it pauses when you leave the app.
   window.hfBack = () => {
     if (closeAccount()) return true;
+    if (closeSettings()) return true;
     if (!$('chatBox').hidden) { closeChat(); return true; }
     if (!$('results').hidden) { $('rMenu').click(); return true; }
     if (G.state === 'play') { setPause(!G.paused); return true; }

@@ -1,0 +1,12 @@
+// Letters the game's own fonts don't have (arrows, ticks, names in other alphabets): borrowed from the fonts Windows has.
+import { lib, ptr, wide } from './win.js';
+const G = lib('gdi32.dll', { CreateCompatibleDC: ['uint64', 'uint64'], CreateFontW: ['uint64', 'int32', 'int32', 'int32', 'int32', 'int32', 'uint32', 'uint32', 'uint32', 'uint32', 'uint32', 'uint32', 'uint32', 'uint32', 'uint64'], SelectObject: ['uint64', 'uint64', 'uint64'], DeleteObject: ['int32', 'uint64'], GetGlyphIndicesW: ['uint32', 'uint64', 'uint64', 'int32', 'uint64', 'uint32'], GetGlyphOutlineW: ['uint32', 'uint64', 'uint32', 'uint32', 'uint64', 'uint32', 'uint64', 'uint64'] });
+const FACES = ['Segoe UI', 'Segoe UI Symbol', 'Malgun Gothic', 'Yu Gothic', 'Microsoft YaHei', 'Nirmala UI', 'Leelawadee UI', 'Ebrima', 'Gadugi', 'Segoe UI Historic'], dc = G.CreateCompatibleDC(0n), made = new Map(), gm = Buffer.from(new ArrayBuffer(20)), mat = Buffer.from(new ArrayBuffer(16)); mat.writeInt16LE(1, 2); mat.writeInt16LE(1, 14);
+const fontAt = (f, size) => { const k = f + '|' + size; let h = made.get(k); if (!h) { if (made.size > 60) { for (const x of made.values()) G.DeleteObject(x); made.clear(); } h = G.CreateFontW(-size, 0, 0, 0, 600, 0, 0, 0, 1, 0, 0, 4, 0, ptr(wide(f))); made.set(k, h); } G.SelectObject(dc, h); };
+const outline = (cp, fmt) => { const n = G.GetGlyphOutlineW(dc, cp, fmt, ptr(gm), 0, 0n, ptr(mat)); if (n === 0xffffffff) return null; const b = n ? Buffer.from(new ArrayBuffer(n)) : null; if (n && G.GetGlyphOutlineW(dc, cp, fmt, ptr(gm), n, ptr(b), ptr(mat)) === 0xffffffff) return null; return { b, w: gm.readUInt32LE(0), h: gm.readUInt32LE(4), x: gm.readInt32LE(8), y: gm.readInt32LE(12), step: gm.readInt16LE(16) }; };
+export function borrowed(cp) {                               // { adv: how far it moves the pen, draw(size) } or null
+  if (cp > 0xffff || cp < 33) return null; const c = Buffer.from(new ArrayBuffer(4)), i = Buffer.from(new ArrayBuffer(4)); c.writeUInt16LE(cp, 0);
+  for (const f of FACES) { fontAt(f, 200); G.GetGlyphIndicesW(dc, ptr(c), 1, ptr(i), 1); if (i.readUInt16LE(0) === 0xffff) continue; const o = outline(cp, 6); if (!o) continue;
+    return { adv: o.step / 200, draw: size => { const s = Math.max(4, Math.round(size)); fontAt(f, s); const g = outline(cp, 6); if (!g || !g.b) return null; const row = (g.w + 3) & ~3, a = new Float32Array(g.w * g.h); for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) a[y * g.w + x] = Math.min(1, g.b[y * row + x] / 64); return { w: g.w, h: g.h, x: g.x, y: -g.y, a }; } }; }
+  return null;
+}

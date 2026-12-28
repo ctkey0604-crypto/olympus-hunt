@@ -7,6 +7,7 @@ import { cratesFor, CRATE_WINS, winsPaid, matchXP, levelOf, lossXP, settleXP, qu
 import { esc, fmtTime } from './hud.js';
 import { bodyFrames } from './body.js';
 import { play } from './audio.js';
+import { cap } from './keys.js';
 
 const $ = id => document.getElementById(id);
 const KEY = 'arena.settings.v2', REC = 'arena.records.v2';
@@ -134,9 +135,10 @@ export function drawBrand() { drawWordmark($('brand'), 2); }
 export function buildMenu(onPlay) {
   drawBrand();
   // The lobby's panels: Customize, Friends, Playtest, How to play. One at a time, over the right side.
-  const TITLES = { locker: 'Customize', friends: 'Friends', playtest: 'Playtest', howto: 'How to play', settings: 'Settings', progress: 'Your progress', crates: 'Crates' };
+  const TITLES = { locker: 'Customize', friends: 'Friends', playtest: 'Playtest', howto: 'How to play', progress: 'Your progress', crates: 'Crates' };
   let closing = 0;
   const open = name => {
+    if (name === 'settings') { document.dispatchEvent(new CustomEvent('opensettings')); return; }
     const panel = $('lobbyPanel'), same = !panel.hidden && !panel.classList.contains('closing') && panel.dataset.open === name;
     clearTimeout(closing); panel.classList.remove('closing');
     // Closing: it fades out just as it is, and only then is it emptied. (Its name went at once before, and with it its width: a wide menu shrank to half as it left.)
@@ -186,6 +188,7 @@ export function showRecords() {
 }
 
 export function howtoHTML(touch) {
+  const K = a => `<kbd>${cap(a)}</kbd>`;
   const rows = touch ? [
     ['Move', 'Left thumb. Push past the ring to sprint'],
     ['Attack', 'Tap or hold the red button. Drag it to aim by hand'],
@@ -199,19 +202,19 @@ export function howtoHTML(touch) {
     ['Shipment', 'Ship button, when you have the coins'],
     ['Scoreboard', 'Tap the scores at the top'],
   ] : [
-    ['Move', '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows · <kbd>Shift</kbd> sprint'],
-    ['Attack', 'Click, or <kbd>J</kbd> to auto-aim. Hold to keep swinging or draw a bow'],
-    ['Roll', '<kbd>Space</kbd>, right click or <kbd>K</kbd>. Dodges anything for a moment. Costs stamina'],
-    ['Build', '<kbd>B</kbd>, then <kbd>1</kbd>-<kbd>9</kbd>, <kbd>0</kbd> or <kbd>-</kbd> for a piece. Click to place, drag for a line, or press its number again. Right-click one of yours to upgrade or remove it'],
-    ['Open · take', '<kbd>E</kbd>. Hold it on a supply crate. <kbd>U</kbd> upgrades a weapon at your armory'],
-    ['Heal · swap', '<kbd>H</kbd> · <kbd>Q</kbd>, the mouse wheel, or <kbd>1</kbd> <kbd>2</kbd>'],
-    ['Firebomb', '<kbd>G</kbd>. Burns wooden walls'],
-    ['Spells', '<kbd>R</kbd>. One use each: Mending heals, Fireball smashes stone, Blink jumps you through walls, Ward halves damage, Frost slows'],
-    ['The Mortar', '<kbd>E</kbd> to get on, aim and click. It hits anything where its shell lands, over walls, but not right beside it'],
+    ['Move', `${K('up')}${K('left')}${K('down')}${K('right')} or arrows · ${K('sprint')} sprint`],
+    ['Attack', `Click, or ${K('atk')} to auto-aim. Hold to keep swinging or draw a bow`],
+    ['Roll', `${K('roll')} or right click. Dodges anything for a moment. Costs stamina`],
+    ['Build', `${K('build')}, then <kbd>1</kbd>-<kbd>9</kbd>, <kbd>0</kbd> or <kbd>-</kbd> for a piece. Click to place, drag for a line, or press its number again. Right-click one of yours to upgrade or remove it`],
+    ['Open · take', `${K('use')}. Hold it on a supply crate. ${K('upgrade')} upgrades a weapon at your armory`],
+    ['Heal · swap', `${K('heal')} · ${K('swap')}, the mouse wheel, or <kbd>1</kbd> <kbd>2</kbd>`],
+    ['Firebomb', `${K('fire')}. Burns wooden walls`],
+    ['Spells', `${K('cast')}. One use each: Mending heals, Fireball smashes stone, Blink jumps you through walls, Ward halves damage, Frost slows`],
+    ['The Mortar', `${K('use')} to get on, aim and click. It hits anything where its shell lands, over walls, but not right beside it`],
     ['The Golem', 'A stone giant you drive. Buy it from Build, then get in. Slow and very tough: to stop one, build Turrets and hit the crystal on its back'],
-    ['Shipment', '<kbd>T</kbd> (costs coins)'],
-    ['Scoreboard', 'Hold <kbd>Tab</kbd>'],
-    ['Pause', '<kbd>Esc</kbd> · <kbd>M</kbd> mutes'],
+    ['Shipment', `${K('call')} (costs coins)`],
+    ['Scoreboard', `Hold ${K('board')}`],
+    ['Pause', `<kbd>Esc</kbd> · ${K('mute')} mutes`],
   ];
   return rows.map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join('') +
     `<p>Win on points: 1 a takedown, a few for wrecking a building, and a lot for putting out an enemy Hearth. For the first two minutes no Hearth can be hurt, so chop trees, wall in your Hearth and build an armory (weapons for your team), a lumber mill and a quarry. Weapons break when you fall. While your Hearth burns you come back somewhere in your territory (or at an outpost you pick: build one anywhere, even near an enemy fort, for a raid); if it's out, at the camp behind your fort until it lights again. Every match earns XP toward new looks.</p>`;

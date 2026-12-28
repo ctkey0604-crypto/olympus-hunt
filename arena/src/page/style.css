@@ -717,7 +717,7 @@ body.chatting #guide{visibility:hidden}
 #lobbyMsg{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:7;padding:7px 14px;background:#130d0bf0;color:var(--bone);font:13px/1.3 var(--ui);box-shadow:0 0 0 2px #000,inset 0 0 0 1px var(--line);border-radius:3px;pointer-events:none;animation:guideIn .25s ease-out;max-width:90vw;text-align:center}
 
 /* frames a second and ping: small and dim under the minimap (Settings can hide it) */
-#perf{position:relative;pointer-events:auto;touch-action:manipulation;border:0;background:none;padding:0;text-shadow:inherit;font:10px/1 var(--ui);color:var(--bone-mute);opacity:.75;letter-spacing:.02em;margin-top:-4px;white-space:nowrap}
+#perf{position:relative;pointer-events:auto;touch-action:manipulation;border:0;background:none;padding:0;text-shadow:inherit;font:12px/1 var(--ui);color:var(--bone-dim);letter-spacing:.02em;margin-top:-4px;white-space:nowrap}
 #perf::after{content:'';position:absolute;inset:-9px -6px -16px -16px}   /* a finger's size to tap, without taking any more room */
 /* tapped: what takes the time (perf.js) */
 #perfBox{position:absolute;right:calc(var(--rgt) + clamp(92px,calc(var(--u)*24),140px) + 8px);top:calc(var(--top) + 18px);z-index:4;width:264px;padding:7px 9px;pointer-events:auto;background:#130d0bee;box-shadow:0 0 0 2px #000,0 0 0 3px var(--line);font:11px/1.35 var(--ui);color:var(--bone-dim);text-shadow:none}
@@ -728,7 +728,7 @@ body.chatting #guide{visibility:hidden}
 #perfBox dl{display:grid;grid-template-columns:auto 1fr;gap:0 9px;margin:0}
 #perfBox dt{white-space:nowrap}
 #perfBox dd{margin:0;color:var(--bone);overflow-wrap:anywhere}
-#perf b{font-weight:400;color:var(--bone-dim)}
+#perf b{font-weight:400;color:var(--bone)}
 #perf .weak{color:#e8874a}
 #perf .bad{color:#ff7a5c}
 body.noperf :is(#perf,#perfBox){display:none}
@@ -1143,7 +1143,6 @@ body.touch #hud.down #feed>div{max-width:min(170px,calc(23vw - 16px - var(--lft)
 .itch #menu{scrollbar-width:none}.itch #menu::-webkit-scrollbar{display:none}
 .itch .lobby{width:100%;max-width:calc(205vh / var(--z,1));height:100%;--u:calc(min(1vh,1.9vw) / var(--z,1))}
 .itch .lobby-side{width:260px;top:calc(var(--u)*21)}
-.itch #perf{display:none}
 .itch .ss-title h1{font-size:clamp(44px,min(13vw,calc(var(--u)*17)),360px);text-shadow:0 .05em 0 #000,0 0 .3em #0009}
 .itch .ss-title .sub{font-size:clamp(12px,calc(var(--u)*2.2),46px)}
 .itch .ss-tap{font-size:clamp(16px,calc(var(--u)*3),64px)}
@@ -1202,3 +1201,52 @@ button.inline{background:none;border:0;padding:0;color:var(--gold);text-decorati
 @media (max-height:500px){#account{place-items:start center}.ac-sub{display:none}#acBrand{height:20px}.ac-card{padding:10px 14px;gap:7px}.ac-card form{gap:6px}.ac-card .big{font-size:20px;padding:8px 20px}}
 @media (prefers-reduced-motion:reduce){.ac-in{animation:none}}
 html:not(.app) #quitBtn{display:none}
+
+/* ---- Settings: one screen over everything, from the lobby or from pause (src/client/settings.js) ---- */
+#setBox{position:fixed;inset:0;z-index:28;display:grid;place-items:center;padding:12px;background:#0b0706cc;animation:fadeIn .14s ease-out}
+#setBox[hidden]{display:none}
+.set{width:min(800px,100%);height:min(540px,calc(100vh / var(--z,1) - 24px));display:grid;grid-template-columns:172px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);background:#130d0bf7;box-shadow:0 0 0 2px #000,0 0 0 3px var(--line),0 20px 60px #000c;border-radius:4px;overflow:hidden;animation:popIn .18s ease-out}
+.set header{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;padding:12px 14px 10px 20px;border-bottom:1px solid var(--line)}
+.set header b{font-family:var(--display);font-weight:400;font-size:30px;line-height:1;color:var(--bone)}
+#setX{background:var(--glaze-3);border:0;border-radius:2px;padding:9px 18px;font-size:14px;color:var(--bone);box-shadow:inset 0 0 0 1px var(--line)}
+#setX:hover{box-shadow:inset 0 0 0 1px var(--gold);color:var(--gold)}
+#setTabs{display:grid;align-content:start;gap:2px;padding:12px 8px;background:#0c0807}
+#setTabs button{text-align:left;background:none;border:0;border-radius:2px;padding:10px 12px;font-size:15px;color:var(--bone-dim)}
+#setTabs button:hover{color:var(--bone);background:#ffffff08}
+#setTabs button.on{color:var(--bone);background:#2a1e19;box-shadow:inset 3px 0 0 var(--clay)}
+#setBody{overflow:auto;padding:8px 22px 20px;touch-action:pan-y}
+.sline{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:16px;align-items:center;min-height:52px;padding:7px 0;border-bottom:1px solid #2a1e1999}
+.sline>span{font-size:15px;color:var(--bone)}
+.sline>span small{display:block;margin-top:2px;font-size:12px;line-height:1.3;color:var(--bone-mute)}
+.sline>div{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:flex-end}
+.sline em{font-style:normal;font-size:13px;color:var(--bone-mute)}
+.sline output{width:58px;flex:none;text-align:right;font-size:14px;color:var(--bone)}
+.snote{margin:10px 0 2px;font-size:13px;line-height:1.45;color:var(--bone-dim)}
+.spick{display:flex;flex-wrap:wrap;gap:2px;padding:2px;background:#0b0806;border-radius:3px;box-shadow:inset 0 0 0 1px var(--line)}
+.spick button{background:none;border:0;border-radius:2px;padding:8px 13px;font-size:13px;color:var(--bone-dim);white-space:nowrap}
+.spick button:hover{color:var(--bone)}
+.spick button.on{background:var(--clay);color:#fff8ec}
+.slide{position:relative;flex:1;min-width:120px;height:32px;cursor:pointer;touch-action:none;outline-offset:3px;border-radius:3px}
+.slide u,.slide i{position:absolute;left:0;top:13px;height:6px;border-radius:3px;pointer-events:none}
+.slide u{right:0;background:#0b0806;box-shadow:inset 0 0 0 1px var(--line)}
+.slide i{background:var(--clay)}
+.slide s{position:absolute;top:14px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:#5a463a;pointer-events:none}
+.slide b{position:absolute;top:7px;width:14px;height:18px;margin-left:-7px;border-radius:2px;background:var(--bone);box-shadow:0 0 0 2px #000;pointer-events:none}
+.slide:hover b,.slide.held b{background:#fff}
+.keys{display:grid;grid-template-columns:1fr 1fr;gap:0 28px}
+.kline{display:flex;align-items:center;gap:6px;min-height:44px;border-bottom:1px solid #2a1e1999}
+.kline span{flex:1;font-size:14px;color:var(--bone)}
+.kcap{min-width:56px;padding:7px 8px;border:0;border-radius:3px;background:var(--glaze-3);color:var(--bone);font-size:13px;box-shadow:inset 0 0 0 1px var(--line),inset 0 -3px 0 #0005;white-space:nowrap}
+.kcap:hover{box-shadow:inset 0 0 0 1px var(--gold),inset 0 -3px 0 #0005}
+.kcap.none{color:var(--bone-mute);background:none}
+.kcap.wait{background:var(--gold);color:#1a1208;box-shadow:none}
+.sfoot{margin-top:14px}
+.sabout h3{font-size:16px;color:var(--gold);margin:16px 0 4px}.sabout p{margin:4px 0;font-size:13px;line-height:1.5;color:var(--bone-dim)}.sabout b{color:var(--bone);font-weight:600}.sabout a{color:var(--gold)}
+@media (max-width:640px),(max-height:500px){.set{grid-template-columns:104px minmax(0,1fr)}.set header{padding:6px 8px 6px 12px}.set header b{font-size:22px}#setTabs{padding:6px 4px}#setTabs button{padding:8px 8px;font-size:13px}#setBody{padding:2px 12px 12px}.sline{grid-template-columns:1fr;gap:2px;min-height:0}.sline>div{justify-content:flex-start}.keys{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){#setBox,.set{animation:none}}
+.itch #perf{display:block}   /* (Settings shows or hides it) */
+/* keys on the screen, in the clear letters: in the text font B looks like G, and T like an arrow */
+kbd,.kcap{font-family:var(--display);font-weight:400;letter-spacing:.02em}
+kbd{font-size:1.12em;line-height:1.05;padding:0 .4em}
+.kcap{font-size:19px;line-height:1;padding:6px 8px 7px}.kcap.wait{font-size:16px}
+.item.key kbd{font-size:17px}.bp kbd{font-size:13px;padding:0 4px}#prompt kbd{font-size:18px}

@@ -19,7 +19,7 @@ import { makeTerrain } from './terrain.js';
 import { Input, bindInput, sample, setBuild, buildTile, mortarSpot, atMortar } from './input.js';
 import { sizeHud, initHud, updateHud, updatePieceMenu, drawMini, setMiniMap, feed, toast, banner, bump, itemName, esc, fmtTime } from './hud.js';
 import { buildMenu, Settings, saveSettings, matchRules, myLevel, Dev, setDev, howtoHTML, showResults, recordMatch, leaveCost, giveCrates, foundCrate, saveRecords, showRecords, teamTables } from './menus.js';
-import { initLobby, drawLobby, lookChoices, playerName, drawLocker, showRoom, autoJoin } from './lobby.js';
+import { initLobby, drawLobby, lookChoices, playerName, drawLocker, showRoom, autoJoin, startOver, plainRules } from './lobby.js';
 import { updateGuide } from './guide.js';
 import { play, unlockAudio, setMuted, isMuted, ambience, SOUND_TEST } from './audio.js';
 import { burst as burstIn, chips, sparks, dust, smoke, embers, leaves, motes, star, stepParts, worldParts, setBudget, B as Budget, isWood, WOOD, STONE, EARTH, FIRE } from './parts.js';
@@ -34,6 +34,8 @@ import { dip, dipping, reveal } from './fade.js';
 import { Net, Acct, send, inRoom, iLead, hubRoom, joinRoom, leaveRoom, answerFriend, findMatch, cancelFind, finding, serverAnswers } from './online.js';
 import { ITCH, keepFull, pointers, goHome, toApp, news, cameBack } from './itch.js';
 import { initAccount, firstAccount, closeAccount } from './account.js';
+import { Keys, cap } from './keys.js';
+import { initSettings, openSettings, closeSettings, settingsOpen, fpsMode, drawSettings } from './settings.js';
 import { carryIn, carryOut } from './cloud.js';
 import { fromKeyframe } from '../shared/net.js';
 import { newPlay, hear, press, rest, show, viewLag } from './netplay.js';
@@ -267,11 +269,12 @@ function frameBody(ts) {
     if (playing) {
       const tHud = clock();
       // frames a second (counted over half a second) and, online, the ping
-      G.fpsN = (G.fpsN || 0) + 1;
+      G.fpsN = (G.fpsN || 0) + 1; if (fpsMode() === 2) { const T = G.gaps || (G.gaps = []); T.push(real * 1000); if (T.length > 240) T.shift(); }
       if (G.time - (G.fpsT || 0) >= 0.5) {
         const fps = G.fps = Math.round(G.fpsN / (G.time - (G.fpsT || G.time - 0.5))); G.fpsN = 0; G.fpsT = G.time; setBudget(matchMedia('(pointer: coarse)').matches, G.paused ? 0 : fps);
         const p = Net.ping, cls = v => (v ? ` class="${v}"` : '');
-        const line = `<b${cls(fps < 30 ? 'bad' : fps < 50 ? 'weak' : '')}>${fps}</b> fps` + (G.online ? ` · <b${cls(p > 200 ? 'bad' : p > 110 ? 'weak' : '')}>${p || '…'}</b> ms` : '');
+        const T = G.gaps, low = fpsMode() === 2 && T && T.length > 20 ? T.slice().sort((a, b) => b - a)[Math.floor(T.length / 100)] : 0;
+        const line = `<b${cls(fps < 30 ? 'bad' : fps < 50 ? 'weak' : '')}>${fps}</b> fps` + (low ? ` · <b>${(T.reduce((a, b) => a + b, 0) / T.length).toFixed(1)}</b> ms · slowest <b${cls(low > 34 ? 'bad' : low > 20 ? 'weak' : '')}>${low.toFixed(1)}</b>` : '') + (G.online ? ` · <b${cls(p > 200 ? 'bad' : p > 110 ? 'weak' : '')}>${p || '…'}</b> ms` : '');
         if (G.perfLine !== line) $('perf').innerHTML = G.perfLine = line;
         if (Perf.on) showPerf({ pace: Pace, view: V, online: G.online, ping: p, behind: G.online && G.play ? (G.play.delay / 60) * 1000 : 0, version: ARENA_VERSION });
       }
@@ -572,7 +575,7 @@ function onEvent(e) {
   switch (e.type) {
     case 'count': if (!quiet()) play('count', 0.8); break;
     case 'chat': chatEvent(e, F, me); break;
-    case 'start': if (!quiet()) { play('start'); banner('Build your fort!', `Hearths are safe for ${fmtTime(G.m.cfg.match.safeTime)} · punch trees for wood, then ${Input.mode === 'touch' || matchMedia('(pointer: coarse)').matches ? 'tap Build' : 'press B'}`, 'gold start', 3.6); } break;
+    case 'start': if (!quiet()) { play('start'); banner('Build your fort!', `Hearths are safe for ${fmtTime(G.m.cfg.match.safeTime)} · punch trees for wood, then ${Input.mode === 'touch' || matchMedia('(pointer: coarse)').matches ? 'tap Build' : 'press ' + cap('build')}`, 'gold start', 3.6); } break;
     case 'safeOver': if (!quiet()) { play('start'); banner('Hearths are open!', 'Defend yours. Take theirs down.', 'red', 2.6); } break;
     case 'hearthSafe': {
       if (where(e.x, e.y)[0] > 0.1) burst(e.x, e.y - 8, 4, ['#ffffff', TEAMS[e.team].light], 40, 6);
@@ -945,7 +948,6 @@ function setPause(on) {
   if (on) { closeChat(); const c = leaveEarly(true); $('pLeave').textContent = c ? `Leaving now counts as last place: −${c} XP.` : 'Leaving now earns no XP.'; $('pLeave').hidden = G.m.phase === 'over'; }
   $('pRestart').hidden = !!G.online;                 // online the match runs on for everyone: no restart, and you stand still
   if (on && G.online && G.play) rest(G.play, send);
-  pauseLabels();
   if (on) { $('pHowto').innerHTML = howtoHTML(Input.mode === 'touch' || matchMedia('(pointer: coarse)').matches); $('pHowto').hidden = true; $('pause').classList.remove('wide'); }
 }
 // Full screen (where the browser allows it; an iPhone doesn't). On a phone it also tries to hold the screen sideways.
@@ -973,12 +975,8 @@ let hushed = null;
 function hush() {
   const on = !isMuted() || isMusicOn(), was = on ? null : hushed || [true, true];
   if (on) hushed = [!isMuted(), isMusicOn()];
-  setMuted(on || !was[0]); setMusic(!on && was[1]); pauseLabels();
+  setMuted(on || !was[0]); setMusic(!on && was[1]); drawSettings(true);
   if (G.state === 'play') toast(on ? 'Sound and music off' : was[0] && was[1] ? 'Sound and music on' : was[0] ? 'Sound on' : 'Music on');
-}
-function pauseLabels() {
-  $('pSound').textContent = isMuted() ? 'Sound: off' : 'Sound: on';
-  $('pMusic').textContent = isMusicOn() ? 'Music: on' : 'Music: off';
 }
 function checkRotate() {
   $('rotate').hidden = !(G.state === 'play' && Input.mode === 'touch' && innerHeight > innerWidth && !G.rotateOk);
@@ -1003,14 +1001,14 @@ function boot() {
       if (Input.build.on && e.code === 'Escape') { setBuild(false); return true; }
       setPause(!G.paused); return true;
     }
-    if (e.code === 'KeyM') { hush(); return true; }
+    if (Keys.by[e.code] === 'mute') { hush(); return true; }
     if (e.code === 'Enter' || e.code === 'NumpadEnter') {
       if (G.state === 'title' && !$('menu').hidden && document.activeElement === document.body) { startMatch(); return true; }
       if (G.state === 'play' && !$('results').hidden) { startMatch(); return true; }
       if (G.state === 'play' && !G.paused) { openChat(e.shiftKey); return true; }   // chat: your team (Shift: everyone)
       return false;
     }
-    if (e.code === 'KeyB' && G.state === 'play') { setBuild(!Input.build.on); return true; }
+    if (Keys.by[e.code] === 'build' && G.state === 'play') { setBuild(!Input.build.on); return true; }
     const digit = e.code === 'Minus' && Input.build.on ? ['', 11] : /^Digit([0-9])$/.exec(e.code);
     if (digit && G.state === 'play' && G.me.alive) {
       const i = +digit[1] === 11 ? 10 : (+digit[1] + 9) % 10;   // (0 is the tenth, - the eleventh)
@@ -1025,8 +1023,8 @@ function boot() {
     }
     return false;
   };
-  addEventListener('keydown', e => { if (e.code === 'Tab' && G.state === 'play') { e.preventDefault(); if (!G.boardKey) G.boardT = 0; G.boardKey = true; } });
-  addEventListener('keyup', e => { if (e.code === 'Tab') G.boardKey = false; });
+  addEventListener('keydown', e => { if (Keys.by[e.code] === 'board' && G.state === 'play') { e.preventDefault(); if (!G.boardKey) G.boardT = 0; G.boardKey = true; } });
+  addEventListener('keyup', e => { if (Keys.by[e.code] === 'board') G.boardKey = false; });
   addEventListener('blur', () => { G.boardKey = false; });
   $('score').addEventListener('click', () => { G.boardTap = !G.boardTap; G.boardT = 0; play('click', 0.5); });
   $('board').addEventListener('click', () => { G.boardTap = false; });
@@ -1131,8 +1129,15 @@ function boot() {
   $('howto').innerHTML = howtoHTML(matchMedia('(pointer: coarse)').matches);
   $('pauseBtn').addEventListener('click', () => setPause(true));
   $('pResume').addEventListener('click', () => setPause(false));
-  $('pSound').addEventListener('click', () => { setMuted(!isMuted()); pauseLabels(); });
-  $('pMusic').addEventListener('click', () => { setMusic(!isMusicOn()); pauseLabels(); });
+  $('pSettings').addEventListener('click', () => openSettings()); document.addEventListener('opensettings', () => openSettings());
+  const W = globalThis.HF_NATIVE && globalThis.HF_NATIVE.full ? globalThis.HF_NATIVE : null, X = V.gfx, fps = () => { document.body.classList.toggle('noperf', !fpsMode()); G.perfLine = ''; };
+  if (X) { const g = Settings.gfx || {}; X.auto = g.auto !== false; X.set(g.n ?? 3); X.tuned = () => { Settings.gfx = { n: X.level(), auto: true }; saveSettings(); drawSettings(true); }; V.noFlash = Settings.flash === false; }
+  if (W && Settings.cap) W.cap(Settings.cap); if (W && Settings.window) W.full(false);
+  initSettings({ fps, look: startOver, playtest: plainRules, closed: () => { V.noFlash = Settings.flash === false; },
+    gfx: X ? { steps: X.steps, level: X.level, set: n => { X.auto = false; X.set(n); Settings.gfx = { n, auto: false }; saveSettings(); }, auto: () => X.auto, setAuto: on => { X.auto = on; if (on) X.again(); Settings.gfx = { n: X.level(), auto: on }; saveSettings(); } } : null,
+    window: W ? { isFull: W.isFull, full: on => { W.full(on); Settings.window = !on; saveSettings(); }, cap: () => Settings.cap || 0, setCap: n => { Settings.cap = n; W.cap(n); saveSettings(); } } : null,
+    fullBtn: !W && fsOk && !ITCH ? toggleFs : null });
+  fps();
   document.body.classList.toggle('fs-ok', fsOk && !ITCH);   // (the itch.io version is always full screen: no buttons for it)
   for (const id of ['fsBtn', 'lobbyFs', 'pFull']) $(id).addEventListener('click', toggleFs);
   document.addEventListener('fullscreenchange', fsLabels); document.addEventListener('webkitfullscreenchange', fsLabels);
@@ -1161,6 +1166,7 @@ function boot() {
   // panel closes, the results go back to the lobby; false: the app steps aside), and it pauses when you leave the app.
   window.hfBack = () => {
     if (closeAccount()) return true;
+    if (closeSettings()) return true;
     if (!$('chatBox').hidden) { closeChat(); return true; }
     if (!$('results').hidden) { $('rMenu').click(); return true; }
     if (G.state === 'play') { setPause(!G.paused); return true; }

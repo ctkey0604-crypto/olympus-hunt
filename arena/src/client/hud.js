@@ -7,6 +7,7 @@ import { weaponOf, spellOf } from '../shared/combat.js';
 import { useTarget, shipCost, ownDrop, timeLeft } from '../shared/match.js';
 import { buildCheck, countOf, sizeOf, pieceAt } from '../shared/build.js';
 import { ITCH } from './itch.js';
+import { cap } from './keys.js';
 const armory = (m, team) => Object.values(m.builds).find(b => b.team === team && b.kind === 'armory');
 import { iconURL, palisadeSprite, wallSprite, doorSprite, buildingSprite, removeIcon, pixelsOf } from './art.js';
 
@@ -22,7 +23,7 @@ export function sizeHud() {
     const lz = innerHeight <= 500 ? 1 : Math.max(1, Math.min(3.4, innerHeight / 640, innerWidth / 1160));
     for (const el of [document.querySelector('.lobby'), $('mmBox'), $('lobbyMsg'), $('partyChat'), $('inviteBox')]) if (el) { el.style.zoom = lz; el.style.setProperty('--z', lz); }
   }
-  { const el = $('account'), az = innerHeight <= 500 ? 1 : Math.max(1, Math.min(ITCH ? 3 : 1.6, innerHeight / 720, innerWidth / 900)); if (el) { el.firstElementChild.style.zoom = az; el.style.setProperty('--z', az); } }
+  for (const id of ['account', 'setBox']) { const el = $(id), az = innerHeight <= 500 ? 1 : Math.max(1, Math.min(ITCH ? 3 : 1.6, innerHeight / 720, innerWidth / 900)); if (el) { el.firstElementChild.style.zoom = az; el.style.setProperty('--z', az); } }
   return z;
 }
 // (what the HUD is really drawn at: on touch screens it stays 1, so it lines up with the thumb buttons, which aren't zoomed)
@@ -150,7 +151,7 @@ export function updateHud(m, me, o) {
   set('itHerb', 'html', `<img class="ic" src="${iconURL('herb')}" alt="Herbs"><b>${me.items.herb}</b>`);
   set('itElixir', 'html', `<img class="ic" src="${iconURL('elixir')}" alt="Elixir"><b>${me.items.elixir}</b>`);
   cls('itHerb', 'zero', !me.items.herb); cls('itElixir', 'zero', !me.items.elixir);
-  set('itFire', 'html', `<img class="ic" src="${iconURL('fire')}" alt="Firebomb"><b>${me.items.fire}</b><kbd>G</kbd>`);
+  set('itFire', 'html', `<img class="ic" src="${iconURL('fire')}" alt="Firebomb"><b>${me.items.fire}</b><kbd>${cap('fire')}</kbd>`);
   set('itFire', 'hidden', !me.items.fire); set('tFire', 'hidden', !me.items.fire || !me.alive);
   // phones: what you carry shows on its button (no row of items there)
   if (o.touch) {
@@ -166,7 +167,7 @@ export function updateHud(m, me, o) {
   // the spell scroll you carry (one at a time): R, or the Spell button. At a mortar: its own trigger (click, or the big button), with the seconds until it's loaded.
   const gun = me.alive && me.act && me.act.type === 'man' ? me.act : null; cls('hud', 'gun', !!gun); cls('touch', 'gun', !!gun);
   const sp = gun ? 'gun' : spellOf(me), S = gun ? { short: 'Mortar' } : sp && SPELLS[sp], wait = gun ? Math.max(0, Math.ceil(gun.ready - m.time)) : ME ? Math.max(0, Math.ceil(ME.boltT - m.time)) : 0, pic = gun ? 'mortar' : 'spell_' + sp;
-  set('itSpell', 'html', S ? `<img class="ic" src="${iconURL(pic)}" alt=""><span><kbd>${gun ? 'Click' : 'R'}</kbd> ${S.short}${wait ? ' ' + wait : ''}</span>` : '');
+  set('itSpell', 'html', S ? `<img class="ic" src="${iconURL(pic)}" alt=""><span><kbd>${gun ? 'Click' : cap('cast')}</kbd> ${S.short}${wait ? ' ' + wait : ''}</span>` : '');
   set('itSpell', 'hidden', !S); set('tSpell', 'hidden', !S || !me.alive);
   if (S) set('tSpell', 'html', `<img class="bi" src="${iconURL(pic)}" alt=""><small>${wait || (gun ? 'Drag to aim' : S.short)}</small>`);
   cls('tSpell', 'off', wait > 0);
@@ -243,7 +244,7 @@ export function updateHud(m, me, o) {
   // what "use" would do
   let p = '', useLabel = '', upLabel = '', atArmory = null;
   if (me.alive && m.phase === 'live' && !o.building) {
-    const t = useTarget(m, me), key = o.touch ? '' : '<kbd>E</kbd> ';
+    const t = useTarget(m, me), key = o.touch ? '' : `<kbd>${cap('use')}</kbd> `;
     if (gun) { p = `${key}Get off · <span class="dim">${wait ? `loading ${wait}` : 'click to fire'}</span>`; useLabel = 'Leave'; }
     else if (me.act && me.act.type === 'open') { p = `${key}<span class="dim">Opening…</span>`; useLabel = 'Open'; }
     else if (t && t.kind === 'loot') {
@@ -263,7 +264,7 @@ export function updateHud(m, me, o) {
       atArmory = t;
       useLabel = 'Take'; upLabel = L ? (can ? 'Upgrade' : '') : '';
     }
-    else if (t && t.kind === 'drop') { p = t.busy ? '<span class="dim">Someone is opening this. Hit them to stop it!</span>' : `${o.touch ? 'Hold' : 'Hold <kbd>E</kbd>'} to open the shipment (3 s)`; useLabel = t.busy ? '' : 'Hold'; }
+    else if (t && t.kind === 'drop') { p = t.busy ? '<span class="dim">Someone is opening this. Hit them to stop it!</span>' : `${o.touch ? 'Hold' : `Hold <kbd>${cap('use')}</kbd>`} to open the shipment (3 s)`; useLabel = t.busy ? '' : 'Hold'; }
   }
   set('prompt', 'html', p); set('prompt', 'hidden', !p);
   set('tUse', 'text', useLabel); set('tUse', 'hidden', !useLabel); cls('tUse', 'long', useLabel.length > 7);

@@ -25,14 +25,8 @@ import { autoSpots } from '../shared/autobuild.js';
 import { clamp } from '../shared/util.js';
 import { T } from '../shared/map.js';
 import { lineClear, bodies } from '../shared/physics.js';
+import { Keys, keysOf } from './keys.js';
 
-const KEYS = {
-  up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'],
-  atk: ['KeyJ'], roll: ['Space', 'KeyK'], sprint: ['ShiftLeft', 'ShiftRight'], use: ['KeyE', 'KeyF'], swap: ['KeyQ', 'KeyL'],
-  heal: ['KeyH', 'KeyC'], call: ['KeyT'], fire: ['KeyG'], upgrade: ['KeyU'], cast: ['KeyR'],
-};
-const CODE_ACTION = {};
-for (const [a, codes] of Object.entries(KEYS)) for (const c of codes) CODE_ACTION[c] = a;
 const PRESS = new Set(['roll', 'swap', 'heal', 'call', 'use', 'atk', 'fire', 'upgrade', 'cast']);
 
 export const Input = {
@@ -68,8 +62,8 @@ export function bindInput(canvas, ui) {
   addEventListener('keydown', e => {
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
     if (I.onKey && I.onKey(e)) { e.preventDefault(); return; }
-    const a = CODE_ACTION[e.code];
-    if (!a || !I.enabled) return;
+    const a = Keys.by[e.code];
+    if (!a || !I.enabled || a === 'build' || a === 'board' || a === 'mute') return;
     e.preventDefault();
     if (!I.down.has(e.code) && PRESS.has(a)) I.press(a);
     I.down.add(e.code);
@@ -447,7 +441,7 @@ export function buildTile(m, me, toWorld, size = 1) {
 export function sample(m, me, toWorld) {
   const I = Input, b = { mx: 0, my: 0, aim: me.aim, atk: false, roll: false, sprint: false, use: false, swap: false, heal: false, call: false, fire: false, build: null, pick: I.pick };
   if (!I.enabled) { I.latch = {}; return b; }
-  const k = a => KEYS[a].some(c => I.down.has(c));
+  const k = a => keysOf(a).some(c => I.down.has(c));
   let mx = (k('right') ? 1 : 0) - (k('left') ? 1 : 0), my = (k('down') ? 1 : 0) - (k('up') ? 1 : 0);
   let sprint = k('sprint');
   if (I.stick.id !== null) {

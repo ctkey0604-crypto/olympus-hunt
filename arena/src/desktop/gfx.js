@@ -17,13 +17,13 @@ import { Weather, stepWeather } from './weather.js';
 const MW = 128, MH = 112, MX = 64, MY = 84;               // (your own fighter's canvas: as in render.js)
 // The slider: 0 is today's drawing. Each step adds to the one before.
 export const STEPS = [
-  { name: 'Off' },
-  { name: 'Low', fire: 0, sun: 0, wind: 0, bits: 0.12, blur: 1 },
-  { name: 'Medium', fire: 10, sun: 10, wind: 1, grass: 0.6, wet: 1, beam: 0, bits: 0.35, blur: 1 },
-  { name: 'High', fire: 18, sun: 18, wind: 1, grass: 0.85, wet: 1, beam: 1, bits: 0.7, blur: 2 },
-  { name: 'Ultra', fire: 26, sun: 26, wind: 1, grass: 1, wet: 1, beam: 1, bits: 1, blur: 3 },
+  { name: 'Plain', says: 'The picture the web version has.' },
+  { name: 'Low', says: 'Light, glow and the time of day.', fire: 0, sun: 0, wind: 0, bits: 0.12, blur: 1 },
+  { name: 'Medium', says: 'Adds shadows, grass and trees that move, rain and puddles.', fire: 10, sun: 10, wind: 1, grass: 0.6, wet: 1, beam: 0, bits: 0.35, blur: 1 },
+  { name: 'High', says: 'Adds sunbeams, and finer shadows and glow.', fire: 18, sun: 18, wind: 1, grass: 0.85, wet: 1, beam: 1, bits: 0.7, blur: 2 },
+  { name: 'Ultra', says: 'Everything, as fine as it gets.', fire: 26, sun: 26, wind: 1, grass: 1, wet: 1, beam: 1, bits: 1, blur: 3 },
 ];
-export const Gfx = { level: 4, hour: null, ok: false, why: '', lost: 0, made: Made, bits: Bits, weather: Weather };
+export const Gfx = { level: 3, hour: null, ok: false, why: '', lost: 0, made: Made, bits: Bits, weather: Weather };
 
 const blank = () => { const c = document.createElement('canvas'); c.width = c.height = 1; return c; };
 const HARD = new Set([T.ROCK, T.WALL]), LEAFY = new Set([T.TREE, T.BUSH]);
@@ -75,10 +75,14 @@ Extra.make = V => {
   };
   const layer = (g, w, h, x, y) => { const k = g.canvas; if (k.width !== w || k.height !== h) { k.width = w; k.height = h; g.imageSmoothingEnabled = false; } else { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, w, h); } g.setTransform(1, 0, 0, 1, x, y); g.globalAlpha = 1; };
 
+  // Choosing by itself how much to show: it starts high, and looks at how long the chip really takes (for the first few minutes, then it leaves it).
+  X.steps = STEPS; X.level = () => Gfx.level; X.auto = true; X.tuned = null; let sum = 0, seen = 0, moves = 0, top = STEPS.length - 1; X.again = () => { moves = 0; top = STEPS.length - 1; sum = seen = 0; };
+  const tune = dt => { const ms = globalThis.HF_NATIVE && globalThis.HF_NATIVE.chipMs ? globalThis.HF_NATIVE.chipMs() : Gfx.gpuMs || 0; if (!X.auto || !X.on || moves > 8 || !ms || dt > 0.2) return; sum += ms; if (++seen < 90) return; const a = sum / seen; sum = seen = 0; if (a > 7 && Gfx.level > 1) { top = Gfx.level - 1; X.set(top); } else if (a < 2.6 && Gfx.level < top) X.set(Gfx.level + 1); else { moves++; return; } moves++; if (X.tuned) X.tuned(); };
+
   // ---- while the game draws its picture ----
   X.begin = (m, cam, x, y, w, h, o, own, mx, my) => {
     if (m.seed !== lastSeed) { lastSeed = m.seed; clearBits(); }
-    F = { m, cam, x, y, w, h, o, own, mx, my, t: o.time, dt: Math.min(0.05, o.dt || 0) };
+    tune(o.dt || 0); F = { m, cam, x, y, w, h, o, own, mx, my, t: o.time, dt: Math.min(0.05, o.dt || 0) };
     layer(X.ui, w, h, -x, -y); layer(X.over, w, h, -x, -y); layer(X.myUi, MW, MH, MX - mx, MY - my);
     geo.fit(w, h); geo.setTransform(1, 0, 0, 1, 0, 0); geo.globalCompositeOperation = 'source-over'; geo.clearRect(0, 0, w, h); geo.setTransform(1, 0, 0, 1, -x, -y); geo.globalAlpha = 1; geo.keep.length = 0;
     myGeo.fit(MW, MH); myGeo.setTransform(1, 0, 0, 1, 0, 0); myGeo.globalCompositeOperation = 'source-over'; myGeo.clearRect(0, 0, MW, MH); myGeo.setTransform(1, 0, 0, 1, MX - mx, MY - my); myGeo.globalAlpha = 1; myGeo.keep.length = 0;
@@ -101,7 +105,7 @@ Extra.make = V => {
     const live = m.phase === 'countdown' ? 0 : Math.max(0, m.time - m.liveT), hour = Gfx.hour !== null ? Gfx.hour : clamp(live / 270, 0, 1) * 1 + clamp((live - 270) / 420, 0, 1), H = lightOf(land, hour), wind = 0.5 + 0.5 * Math.sin(t * 0.13) * Math.sin(t * 0.31 + 1);
     const dw = Math.round(innerWidth * V.dpr), dh = Math.round(innerHeight * V.dpr); if (c.width !== dw || c.height !== dh) { c.width = dw; c.height = dh; }
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, wx = stepWeather(m, live, F.dt, calm), grey = Math.max(wx.rain, wx.wet * 0.35), dim = 1 - 0.62 * grey;      // (under rain clouds the sun goes, and everything cools)
-    H.sun = H.sun.map(v => v * dim); H.sky = H.sky.map((v, i) => v * (1 + grey * [0.02, 0.07, 0.14][i])); H.cloud *= 1 - grey; H.mist *= 1 - 0.8 * grey; H.satur *= 1 - 0.10 * grey; V.weather = wx;
+    H.sun = H.sun.map(v => v * dim); H.sky = H.sky.map((v, i) => v * (1 + grey * [0.02, 0.07, 0.14][i])); H.cloud *= 1 - grey; H.mist *= 1 - 0.8 * grey; H.satur *= 1 - 0.10 * grey; V.weather = wx; if (V.noFlash) wx.bolt = 0;
     V.hour = hour; feedBits(m, o.fx, x, y, w, h, F.dt, t, L.bits, hour, wind); stepBits(F.dt, t, wind);
     const lights = findLights(m, o.fx, o, x, y, w, h); drawFootprints(feetC, m, o, x, y, w, h, own);
     const q = queries.ext && queries.wait.length < 4 ? gl.createQuery() : null; if (q) { gl.beginQuery(queries.ext.TIME_ELAPSED_EXT, q); }
