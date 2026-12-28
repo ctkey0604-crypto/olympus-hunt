@@ -43,6 +43,8 @@ async function start(opts, touch) {
 }
 const panelOpen = page => page.evaluate(() => !document.getElementById('pieceMenu').hidden && !!window.ARENA.input.build.sel);
 const screenOf = (page, tx, ty) => page.evaluate(([tx, ty]) => window.ARENA.toScreen((tx + 0.5) * 16, (ty + 0.5) * 16), [tx, ty]);
+// where a tile is on the screen once the camera has come to rest (it follows the mouse too, and takes longer on a busy computer: a click meant for one tile landed on the next)
+const steady = async (page, tx, ty) => { let a = await screenOf(page, tx, ty); for (let i = 0, still = 0; i < 40 && still < 3; i++) { await page.mouse.move(a.x, a.y); await sleep(80); const b = await screenOf(page, tx, ty); still = Math.hypot(b.x - a.x, b.y - a.y) < 1 ? still + 1 : 0; a = b; } return a; };
 const builtAt = (page, tx, ty) => page.evaluate(([tx, ty]) => { const m = window.ARENA.m, b = m.builds[ty * m.map.n + tx]; return b ? b.kind : null; }, [tx, ty]);
 
 // ---------------- phone ----------------
@@ -113,7 +115,7 @@ const builtAt = (page, tx, ty) => page.evaluate(([tx, ty]) => { const m = window
   console.log('Laptop, mouse');
   const { browser, page, errors, wall } = await start({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 }, false);
   await page.keyboard.press('KeyB'); await sleep(250);
-  let s = await screenOf(page, wall.tx, wall.ty);
+  let s = await steady(page, wall.tx, wall.ty);
   await page.mouse.move(s.x, s.y); await sleep(150); await page.mouse.click(s.x, s.y); await sleep(250);
   check(await builtAt(page, wall.tx, wall.ty) === 'wall', tag, 'a click builds a wall');
   await page.mouse.move(s.x + 1, s.y); await sleep(150);
