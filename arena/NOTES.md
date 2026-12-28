@@ -1,5 +1,7 @@
 # Hearthenfell · notes
 
+**The next big job is in `HANDOFF.md`** (27 December): a Windows version with its own graphics, crossplay kept, cleaner screens, a real tutorial.
+
 Updated 25 Dec 2026, version **0.15.0** (the one version number lives in `package.json`; the build puts it in the lobby, the
 start screen and the app). `PLAN.md` (same folder) has the game, the decisions behind it and the project layout. This
 file is how to work on it and where things stand. **New here? Read the next section and "Changing it"; the older
@@ -1507,6 +1509,9 @@ scoreboard fit every screen; the team reveal and callouts feel like a real game.
 | `node test/sound_check.mjs` (about 35 s) | every sound asked for exists; in a real match there's music, footsteps, more with danger, and quiet in a hidden tab |
 | `node test/door_check.mjs` (about 30 s) | bots' doors: two in most closed rings, clear on both sides, and nobody shut in |
 | `chest_check` · `spell_check` · `adapt_check` · `chat_check` · `follow_check` · `net_check` | one part of the rules each (the comment at the top of each says what) |
+| `node windows/test/crossplay_check.mjs` (about 30 s; the Windows checks need Windows, Node, `windows/build.ps1` and the local server on 8789, no Playwright) | a player in the Windows game and one in a browser: one party, one match, each sees the other walk |
+| `node windows/test/gpu_check.mjs` (not beside crossplay_check: one app at a time on an address) | inside the Windows game: which graphics chip, WebGL 2 and WebGPU, and what full-screen effects cost |
+| `node windows/test/update_check.mjs <live\|off\|odd\|party\|match>` (up to 80 s; the five can run side by side) | the Windows game updates itself, waits during a match or party, and opens with no internet or a broken page |
 | `node tools/audit.mjs [laptop\|chromebook\|pixel7\|iphone13]` | a picture of every screen, and any errors |
 | `node tools/compare_view.mjs <old arena folder> [moments]` | the same moments drawn by two versions, pixel by pixel: for drawing changes that shouldn't show |
 | `node tools/try.mjs "PIECES.hearth.hp=300; CFG.fighter.hp=140"` (about 3 minutes; `--n`, `--team`, `--seed`) | what a number does: whole matches, bots only, today's and yours on the same maps, side by side, with how much is chance |
