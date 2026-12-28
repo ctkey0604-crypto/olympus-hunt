@@ -15,6 +15,7 @@ export function choose(folder, own) {                         // own: { bin, abo
   Object.assign(Update, { sha: pick.sha, version: pick.version, from: pick.from, bad: kept && t.sha === kept.sha && t.n >= 2 ? kept.sha : '' });
   if (pick.from === 'the site') quiet(() => { fs.mkdirSync(folder, { recursive: true }); fs.writeFileSync(tried, JSON.stringify({ sha: pick.sha, n: t.sha === pick.sha ? t.n + 1 : 1 })); }); return pick.text;
 }
+export const giveUp = folder => { quiet(() => fs.writeFileSync(join(folder, 'trying.json'), JSON.stringify({ sha: Update.sha, n: 2 }))); };   // (a new version that won't even start: never again; the program's own plays)
 export const itWorks = folder => { quiet(() => fs.rmSync(join(folder, 'trying.json'))); };   // (it's been running for a while: it counts as good)
 
 // Asks the site, while the program is open. tell('new'): there's another game now; tell('online'): the site answers.

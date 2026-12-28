@@ -1,0 +1,3 @@
+# Stops copies of the program that a check left running. Only those from this folder's dist that were started for a test (--test): never a game somebody is playing.
+$here = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\dist\windows'))
+Get-CimInstance Win32_Process -Filter "Name='Hearthenfell.exe'" | Where-Object { $_.CommandLine -match ' --test \d+' -and $_.ExecutablePath -and $_.ExecutablePath.StartsWith($here, [StringComparison]::OrdinalIgnoreCase) } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -Confirm:$false; Wait-Process -Id $_.ProcessId -Timeout 8 -ErrorAction SilentlyContinue; "stopped a test copy: $($_.ProcessId)" }
