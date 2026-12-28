@@ -8048,6 +8048,7 @@ const LIST = [];                                         // (what stands up this
 // how far each kind of thing reaches from its foot: to the side, and up
 const REACH = { f: [26, 34], mech: [36, 72], [T.TREE]: [28, 60], [T.ROCK]: [14, 20], [T.BUSH]: [14, 18], [T.STUMP]: [12, 14], [T.PEBBLES]: [10, 8], [T.WALL]: [12, 34], piece: [24, 50], building: [34, 74], chest: [14, 20], crate: [16, 26], other: [80, 90] };
 const MW = 128, MH = 112, MX = 64, MY = 84;
+const Extra = { make: null };                       // (the Windows version's own graphics hook in here: src/desktop/. On the web there's nothing)
 const HOP = 0.26;                                  // seconds climbing into a Golem takes, to look at
 function createView(canvas, mine, marks) {
   const V = { canvas, ctx: canvas.getContext('2d', { alpha: false }), mine, mctx: mine.getContext('2d'), marks, kctx: marks.getContext('2d'), marksKey: '', w: 480, h: 270, scale: 1, dpr: 1 };
@@ -8072,6 +8073,7 @@ function createView(canvas, mine, marks) {
   V.put = (c, x, y) => { if (c.atX === x && c.atY === y && c.atD === V.dpr) return; c.atX = x; c.atY = y; c.atD = V.dpr; c.style.transform = `translate3d(${x / V.dpr}px,${y / V.dpr}px,0)`; };
   V.show = (c, on) => { if (c.hidden === on) c.hidden = !on; };
   V.resize();
+  V.gfx = Extra.make ? Extra.make(V) : null;
   return V;
 }
 
@@ -8378,6 +8380,7 @@ function drawCrumble(ctx, map, cr) {
 function drawWorld(V, m, cam, fx, o) {
   const ctx = V.ctx, W = V.w + 1, H = V.h + 1, t = o.time, alpha = o.alpha, map = m.map, TS = map.tile, S = V.scale;
   o.fx = fx; lookUpSkins(m);
+  const X = V.gfx && V.gfx.on ? V.gfx : null, ui = X ? X.ui : ctx;   // (ui: names, bars, numbers, aiming: over the light, on a layer of their own)
   const camX = Math.floor(cam.x), camY = Math.floor(cam.y);
   V.put(V.canvas, -Math.round((cam.x - camX) * S), -Math.round((cam.y - camY) * S));
   // Your own fighter's canvas (mc), while you're playing and up: at whole picture pixels on it, the canvas itself at its
@@ -8399,6 +8402,7 @@ function drawWorld(V, m, cam, fx, o) {
   ctx.fillStyle = Land.snow ? '#4a5a6c' : Land.desert ? '#5c4a2a' : '#1a2a12'; ctx.fillRect(0, 0, W, H);
   o.terrain.draw(ctx, camX, camY, W, H);
   ctx.setTransform(1, 0, 0, 1, -camX, -camY);
+  if (X) X.begin(m, cam, camX, camY, W, H, o, own, mx, my);
   const inView = (x, y, pad = 30, up = pad) => x > camX - pad && x < camX + W + pad && y > camY - up && y < camY + H + up + 20;
 
   const tx0 = Math.max(0, Math.floor(camX / TS) - 2), tx1 = Math.min(map.n - 1, Math.floor((camX + W) / TS) + 2);
@@ -8535,39 +8539,42 @@ function drawWorld(V, m, cam, fx, o) {
     if (own && e.o === own) {
       drawTrail(ctx, own, fx);
       mc.globalCompositeOperation = 'source-over'; drawFighter(mc, m, own, mx, my, fx, o, tags); past = true;
+      if (X) X.own(my, c => drawFighter(c, m, own, mx, my, fx, o, null));
       continue;
     }
     if (e.k === 'f' && !e.o.empty) drawTrail(ctx, e.o, fx);
-    drawItem(ctx, m, e, fx, o, tags);
+    drawItem(ctx, m, e, fx, o, tags); if (X) X.item(e, c => drawItem(c, m, e, fx, o, null));
     if (!own) continue;
     // (only what reaches the fighter: how far each kind goes to the side and up, a little more than it does)
     const ex = e.x !== undefined ? e.x : e.k === 'piece' ? e.tx * TS + sizeOf(e.o.kind) * 8 : e.tx !== undefined ? e.tx * TS + 8 : e.o.x !== undefined ? e.o.x : mx, dx = Math.abs(ex - mx);
     const R = REACH[e.k === 'piece' && sizeOf(e.o.kind) > 1 ? 'building' : e.k === 'f' && e.o.mech ? 'mech' : e.k] || REACH.other;
-    if (past) { if (dx < R[0] + 28 + big && e.y - R[1] < my + 20) { mc.globalCompositeOperation = 'source-atop'; if (e.k === 'f') drawTrail(mc, e.o, fx); drawItem(mc, m, e, fx, o, null); } }
+    if (past) { if (dx < R[0] + 28 + big && e.y - R[1] < my + 20) { mc.globalCompositeOperation = 'source-atop'; if (e.k === 'f') drawTrail(mc, e.o, fx); drawItem(mc, m, e, fx, o, null); if (X) X.cover(e, c => drawItem(c, m, e, fx, o, null)); } }
     else if (dx < R[0] + 8 + big && my - e.y < 8 + big) { mc.globalCompositeOperation = 'destination-out'; drawItem(mc, m, e, fx, o, null); }   // behind you: it stands on top of your shadow
   }
   if (!o.lobby) for (const tg of tags) {              // (behind the lobby: no names or bars, just the world)
-    if (tg.own && own) { mc.globalCompositeOperation = 'source-over'; tg.draw(mc); continue; }
-    tg.draw(ctx);
-    if (own && near(tg.x, tg.y, 34, 10)) { mc.globalCompositeOperation = 'source-atop'; tg.draw(mc); }
+    if (tg.own && own) { mc.globalCompositeOperation = 'source-over'; tg.draw(X ? X.myUi : mc); continue; }
+    tg.draw(ui);
+    if (!X && own && near(tg.x, tg.y, 34, 10)) { mc.globalCompositeOperation = 'source-atop'; tg.draw(mc); }
   }
-  drawOver(ctx, m, fx, o, inView); drawAir(ctx, camX, camY, W, H, t, Budget.k);
+  o.ui = X ? ui : null; drawOver(X ? X.over : ctx, m, fx, o, inView); if (!X) drawAir(ctx, camX, camY, W, H, t, Budget.k);
   const me = o.me, aim = me && me.alive && o.aimLine && !o.ghost;
-  if (aim) drawAim(ctx, m, me, o.aimLine, alpha, own ? [mx, my, false] : null);
+  if (aim) drawAim(ui, m, me, o.aimLine, alpha, own ? [mx, my, false] : null);
   if (own) {
-    mc.globalCompositeOperation = 'source-atop'; drawOver(mc, m, fx, o, near);
-    if (aim) { mc.globalCompositeOperation = 'source-over'; drawAim(mc, m, me, o.aimLine, alpha, [mx, my, true]); }
+    if (!X) { mc.globalCompositeOperation = 'source-atop'; drawOver(mc, m, fx, o, near); }
+    if (aim) { mc.globalCompositeOperation = 'source-over'; drawAim(X ? X.myUi : mc, m, me, o.aimLine, alpha, [mx, my, true]); }
     mc.globalCompositeOperation = 'source-atop';
   }
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   if (own) mc.setTransform(1, 0, 0, 1, camX + MX - mx, camY + MY - my);   // (the same place on the screen)
-  for (const c of own ? [ctx, mc] : [ctx]) {
+  if (X) ui.setTransform(1, 0, 0, 1, 0, 0);
+  for (const c of X ? [ui] : own ? [ctx, mc] : [ctx]) {
     if (fx.flash > 0) { c.fillStyle = `rgba(255,255,255,${Math.min(0.7, fx.flash)})`; c.fillRect(0, 0, W, H); }
     if (fx.hurt > 0) vignette(c, V.w, V.h, `rgba(217,73,59,${Math.min(0.55, fx.hurt * 1.4)})`);
     if (me && me.alive && me.hp < 30 && !me.mech) vignette(c, V.w, V.h, `rgba(150,20,10,${0.3 + 0.15 * Math.sin(t * 6)})`);
   }
   edgeMarkers(V, m, cam.x, cam.y, o.lobby ? null : me, t);
+  if (X) X.end();
 }
 
 // One thing that stands up, from the sorted list. (tags: where names and bars go; null the second time round, on your
@@ -8615,7 +8622,7 @@ function drawItem(ctx, m, e, fx, o, tags) {
 // Everything over the fighters: arrows, fires, sparks, numbers, crates coming in, the building preview, the aim lock.
 // see(x, y, pad): is it anywhere it could show?
 function drawOver(ctx, m, fx, o, see) {
-  const t = o.time, alpha = o.alpha, me = o.me;
+  const t = o.time, alpha = o.alpha, me = o.me, ui = o.ui || ctx;
   for (const h of fx.hops) {                               // climbing into a Golem: up and in, in a quarter of a second
     const k = clamp((t - h.t) / HOP, 0, 1), fr = bodyFrames(h.look).back.idle, x = Math.round(lerp(h.x0, h.x1, k)), p = place(fr, x, Math.round(lerp(h.y0, h.y1 - 26, k) - Math.sin(k * Math.PI) * 12), false);
     if (k < 1 && see(x, h.y1, 30)) ctx.drawImage(fr.n, p.dx, p.dy);
@@ -8683,11 +8690,11 @@ function drawOver(ctx, m, fx, o, see) {
     for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; ctx.fillRect(Math.round(r.x + Math.cos(a) * rad), Math.round(r.y + Math.sin(a) * rad * 0.6), 1, 1); }
     ctx.globalAlpha = 1;
   }
-  for (const n of fx.nums) { if (!see(n.x, n.y - 27, 40, 14)) continue; const k = n.t / n.max; ctx.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1; drawText(ctx, n.text, n.x + (n.dx || 0) * k, n.y - 22 - k * 10, n.col); ctx.globalAlpha = 1; }
+  for (const n of fx.nums) { if (!see(n.x, n.y - 27, 40, 14)) continue; const k = n.t / n.max; ui.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1; drawText(ui, n.text, n.x + (n.dx || 0) * k, n.y - 22 - k * 10, n.col); ui.globalAlpha = 1; }
 
   for (const d of m.drops) if (d.state === 'flying' && d.t < FLY) drawFlyingCrate(ctx, m, d);
-  if (o.ghost) drawGhost(ctx, m, o.ghost, t);
-  if (me && me.alive && o.targetId && !o.ghost) drawLock(ctx, m, o.targetId, alpha, t);
+  if (o.ghost) drawGhost(ui, m, o.ghost, t);
+  if (me && me.alive && o.targetId && !o.ghost) drawLock(ui, m, o.targetId, alpha, t);
 }
 
 // A fighter's shadow. Standing in a tree's (rock's, bush's) shadow, the overlap is left out of theirs: shadows were
@@ -9359,7 +9366,7 @@ function edgeMarkers(V, m, camX, camY, me, t) {
 }
 
 
-return { HOP, createView, drawWeapon, drawWeaponNow, WOBBLE, FALL, LIE, FADE, CRUMBLE, GROW, crumbleFx, stepCrumble, drawWorld, turretFire, newMechs, mechsKept, makeMechs, FLY, PIECES };
+return { Extra, HOP, createView, drawWeapon, drawWeaponNow, WOBBLE, FALL, LIE, FADE, CRUMBLE, GROW, crumbleFx, stepCrumble, drawWorld, turretFire, newMechs, mechsKept, makeMechs, FLY, PIECES };
 })();
 
 // ---- client/terrain.js ----

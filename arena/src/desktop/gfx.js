@@ -1,0 +1,140 @@
+// THE WINDOWS VERSION'S OWN GRAPHICS. The game draws its picture as it always does (render.js); this takes it, works out what everything's
+// shape is, and has the graphics chip light it: fires with shadows of their own, a low sun, water, wind, glow, thousands of embers.
+// It only ever changes how things look. The camera, what's in view and who can be seen are the game's, the same as on the web.
+//   If the chip isn't there or gives up, the canvas goes away and today's picture is right behind it.
+
+import { Extra } from '../client/render.js';
+import { T } from '../shared/map.js';
+import { clamp, lerp } from '../shared/util.js';
+import { ShapeCtx, KIND, Made } from './geo.js';
+import { findLights, drawFootprints, MARGIN, MOST } from './lights.js';
+import { FULL, SWAY, LIGHT, BLUR, SHOW, BITS_V, BITS_F } from './shaders.js';
+import { Bits, feedBits, stepBits, clearBits } from './bits.js';
+import { lightOf } from './hours.js';
+
+const MW = 128, MH = 112, MX = 64, MY = 84;               // (your own fighter's canvas: as in render.js)
+// The slider: 0 is today's drawing. Each step adds to the one before.
+export const STEPS = [
+  { name: 'Off' },
+  { name: 'Low', fire: 0, sun: 0, wind: 0, bits: 0.12, blur: 1 },
+  { name: 'Medium', fire: 10, sun: 10, wind: 1, bits: 0.35, blur: 1 },
+  { name: 'High', fire: 18, sun: 18, wind: 1, bits: 0.7, blur: 2 },
+  { name: 'Ultra', fire: 30, sun: 30, wind: 1, bits: 1, blur: 3 },
+];
+export const Gfx = { level: 4, hour: null, ok: false, why: '', lost: 0, made: Made, bits: Bits };
+
+const blank = () => { const c = document.createElement('canvas'); c.width = c.height = 1; return c; };
+const HARD = new Set([T.ROCK, T.WALL]), LEAFY = new Set([T.TREE, T.BUSH]);
+
+function chip(canvas) {
+  const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
+  if (!gl) throw new Error('no WebGL 2');
+  if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) throw new Error('no floating-point pictures');
+  const make = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
+  const program = (v, f) => {
+    const p = gl.createProgram(), a = make(gl.VERTEX_SHADER, v), b = make(gl.FRAGMENT_SHADER, f); gl.attachShader(p, a); gl.attachShader(p, b); gl.bindAttribLocation(p, 0, v === BITS_V ? 'a' : 'p'); gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('a program for the chip: ' + (gl.getShaderInfoLog(b) || gl.getShaderInfoLog(a) || gl.getProgramInfoLog(p)));
+    const u = {}; for (let i = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) - 1; i >= 0; i--) { const n = gl.getActiveUniform(p, i).name.replace('[0]', ''); u[n] = gl.getUniformLocation(p, n); }
+    return { p, u };
+  };
+  const tex = (smooth) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, smooth ? gl.LINEAR : gl.NEAREST], [gl.TEXTURE_MAG_FILTER, smooth ? gl.LINEAR : gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return { t, w: 0, h: 0 }; };
+  const size = (x, w, h, float) => { if (x.w === w && x.h === h) return; x.w = w; x.h = h; gl.bindTexture(gl.TEXTURE_2D, x.t); if (float) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, w, h, 0, gl.RGBA, gl.HALF_FLOAT, null); else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); };
+  const onto = (...xs) => { const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); xs.forEach((x, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, x.t, 0)); gl.drawBuffers(xs.map((_, i) => gl.COLOR_ATTACHMENT0 + i)); return f; };
+  return { gl, program, tex, size, onto };
+}
+
+Extra.make = V => {
+  const c = document.createElement('canvas'); c.id = 'gameLit'; c.setAttribute('aria-hidden', 'true'); c.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;display:none';
+  V.mine.after(c);
+  const X = { on: false, canvas: c };
+  const uiC = blank(), overC = blank(), myUiC = blank(), feetC = blank(), geoC = blank(), myGeoC = blank();
+  X.ui = uiC.getContext('2d'); X.over = overC.getContext('2d'); X.myUi = myUiC.getContext('2d'); const geo = new ShapeCtx(geoC), myGeo = new ShapeCtx(myGeoC);
+  let S = null, F = null, lastSeed = null, queries = null;
+  const start = () => {
+    const K = chip(c), { gl } = K, P = { sway: K.program(FULL, SWAY), light: K.program(FULL, LIGHT), blur: K.program(FULL, BLUR), show: K.program(FULL, SHOW), bits: K.program(BITS_V, BITS_F) };
+    const quad = gl.createBuffer(), vao = gl.createVertexArray(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    const dots = gl.createBuffer(), dao = gl.createVertexArray(); gl.bindVertexArray(dao); gl.bindBuffer(gl.ARRAY_BUFFER, dots); gl.bufferData(gl.ARRAY_BUFFER, Bits.out.byteLength, gl.DYNAMIC_DRAW); for (const i of [0, 1]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 32, i * 16); }
+    const Tx = {}; for (const n of ['col', 'geo', 'mineCol', 'mineGeo', 'overIn', 'ui', 'myUi', 'swayCol', 'swayGeo', 'world', 'mine', 'mineGlow', 'over', 'bits']) Tx[n] = K.tex(false); for (const n of ['feet', 'glow', 'g1', 'g2']) Tx[n] = K.tex(true);
+    for (const n in Tx) K.size(Tx[n], 2, 2, ['world', 'mine', 'mineGlow', 'over', 'bits', 'glow', 'g1', 'g2'].includes(n));
+    S = { ...K, P, vao, dao, dots, Tx, B: { sway: K.onto(Tx.swayCol, Tx.swayGeo), world: K.onto(Tx.world, Tx.glow), mine: K.onto(Tx.mine, Tx.mineGlow), over: K.onto(Tx.over, Tx.glow), bits: K.onto(Tx.bits, Tx.glow), g1: K.onto(Tx.g1), g2: K.onto(Tx.g2) }, none: K.tex(false) };
+    K.size(S.none, 1, 1, false);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
+    const e = gl.getExtension('WEBGL_debug_renderer_info'); Gfx.chip = e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; X.gl = gl;
+    queries = { ext: gl.getExtension('EXT_disjoint_timer_query_webgl2'), wait: [], ms: 0 };
+  };
+  const fail = e => { Gfx.ok = false; Gfx.why = String(e && e.message || e); X.on = false; c.style.display = 'none'; V.canvas.style.visibility = V.mine.style.visibility = ''; console.warn('Hearthenfell: the plain drawing, because: ' + Gfx.why); };
+  c.addEventListener('webglcontextlost', e => { e.preventDefault(); Gfx.lost++; S = null; fail('the graphics chip was lost'); });
+  c.addEventListener('webglcontextrestored', () => { if (Gfx.lost < 3) X.set(Gfx.level); });
+  // The slider moved (or the game began).
+  X.set = level => {
+    Gfx.level = clamp(Math.round(level), 0, STEPS.length - 1);
+    if (Gfx.level && !S) { try { start(); Gfx.ok = true; Gfx.why = ''; } catch (e) { S = null; fail(e); return; } }
+    X.on = Gfx.level > 0 && !!S; c.style.display = X.on ? 'block' : 'none'; V.canvas.style.visibility = V.mine.style.visibility = X.on ? 'hidden' : '';
+  };
+  const layer = (g, w, h, x, y) => { const k = g.canvas; if (k.width !== w || k.height !== h) { k.width = w; k.height = h; g.imageSmoothingEnabled = false; } else { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, w, h); } g.setTransform(1, 0, 0, 1, x, y); g.globalAlpha = 1; };
+
+  // ---- while the game draws its picture ----
+  X.begin = (m, cam, x, y, w, h, o, own, mx, my) => {
+    if (m.seed !== lastSeed) { lastSeed = m.seed; clearBits(); }
+    F = { m, cam, x, y, w, h, o, own, mx, my, t: o.time, dt: Math.min(0.05, o.dt || 0) };
+    layer(X.ui, w, h, -x, -y); layer(X.over, w, h, -x, -y); layer(X.myUi, MW, MH, MX - mx, MY - my);
+    geo.fit(w, h); geo.setTransform(1, 0, 0, 1, 0, 0); geo.globalCompositeOperation = 'source-over'; geo.clearRect(0, 0, w, h); geo.setTransform(1, 0, 0, 1, -x, -y); geo.globalAlpha = 1; geo.keep.length = 0;
+    myGeo.fit(MW, MH); myGeo.setTransform(1, 0, 0, 1, 0, 0); myGeo.globalCompositeOperation = 'source-over'; myGeo.clearRect(0, 0, MW, MH); myGeo.setTransform(1, 0, 0, 1, MX - mx, MY - my); myGeo.globalAlpha = 1; myGeo.keep.length = 0;
+    const map = m.map, TS = map.tile, g = geo.c; g.fillStyle = '#780060';                                      // water: flat, on the ground
+    for (let ty = Math.max(0, Math.floor(y / TS)); ty <= Math.min(map.n - 1, Math.floor((y + h) / TS)); ty++) for (let tx = Math.max(0, Math.floor(x / TS)); tx <= Math.min(map.n - 1, Math.floor((x + w) / TS)); tx++) if (map.tiles[ty * map.n + tx] === T.WATER) g.fillRect(tx * TS - 2, ty * TS - 2, TS + 4, TS + 4);
+  };
+  const kindOf = e => (e.k === 'f' ? KIND.fighter : LEAFY.has(e.k) || e.k === 'fall' ? KIND.leaf : HARD.has(e.k) || e.k === 'crumble' ? KIND.hard : KIND.thing);
+  const footOf = e => { const TS = F.m.map.tile; return e.k === 'piece' ? e.y - 1 : e.k === 'f' ? e.y : e.ty !== undefined ? (e.ty + 1) * TS - 2 : e.y; };
+  const shape = (g, e, draw) => { g.foot = footOf(e); g.kind = kindOf(e); g.globalAlpha = 1; draw(g); g.globalAlpha = 1; };
+  X.item = (e, draw) => shape(geo, e, draw);
+  X.own = (foot, draw) => { myGeo.globalCompositeOperation = 'source-over'; myGeo.foot = foot; myGeo.kind = KIND.fighter; draw(myGeo); };
+  X.cover = (e, draw) => { myGeo.globalCompositeOperation = 'source-atop'; shape(myGeo, e, draw); };
+
+  // ---- then the chip ----
+  const upload = (x, src) => { const { gl } = S; gl.bindTexture(gl.TEXTURE_2D, x.t); if (x.w !== src.width || x.h !== src.height) { x.w = src.width; x.h = src.height; gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, src); } else gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, src); };
+  const use = (P, into, w, h, texs) => { const { gl } = S; gl.useProgram(P.p); gl.bindFramebuffer(gl.FRAMEBUFFER, into); gl.viewport(0, 0, w, h); Object.entries(texs).forEach(([n, t], i) => { if (!P.u[n]) return; gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t.t); gl.uniform1i(P.u[n], i); }); gl.activeTexture(gl.TEXTURE0); return P.u; };
+  const fires = new Float32Array(32);
+  X.end = () => {
+    if (!F || !S) return; if (S.gl.isContextLost()) return; const { gl, P, Tx, B } = S, { m, x, y, w, h, o, own, t } = F, L = STEPS[Gfx.level], land = m.map.land || 'green';
+    const live = m.phase === 'countdown' ? 0 : Math.max(0, m.time - m.liveT), hour = Gfx.hour !== null ? Gfx.hour : clamp(live / 270, 0, 1) * 1 + clamp((live - 270) / 420, 0, 1), H = lightOf(land, hour), wind = 0.5 + 0.5 * Math.sin(t * 0.13) * Math.sin(t * 0.31 + 1);
+    const dw = Math.round(innerWidth * V.dpr), dh = Math.round(innerHeight * V.dpr); if (c.width !== dw || c.height !== dh) { c.width = dw; c.height = dh; }
+    feedBits(m, o.fx, x, y, w, h, F.dt, t, L.bits, hour, wind); stepBits(F.dt, t, wind);
+    const lights = findLights(m, o.fx, o, x, y, w, h); drawFootprints(feetC, m, o, x, y, w, h, own);
+    const q = queries.ext && queries.wait.length < 4 ? gl.createQuery() : null; if (q) { gl.beginQuery(queries.ext.TIME_ELAPSED_EXT, q); }
+    gl.bindVertexArray(S.vao); gl.disable(gl.BLEND);
+    upload(Tx.col, V.canvas); upload(Tx.geo, geoC); upload(Tx.overIn, overC); upload(Tx.ui, uiC); upload(Tx.feet, feetC); if (own) { upload(Tx.mineCol, V.mine); upload(Tx.mineGeo, myGeoC); upload(Tx.myUi, myUiC); }
+    for (const n of ['swayCol', 'swayGeo']) S.size(Tx[n], w, h, false); for (const n of ['world', 'glow', 'over', 'bits']) S.size(Tx[n], w, h, true); for (const n of ['mine', 'mineGlow']) S.size(Tx[n], MW, MH, true); const gw = Math.ceil(w / 2), gh = Math.ceil(h / 2); for (const n of ['g1', 'g2']) S.size(Tx[n], gw, gh, true);
+    // wind and heat
+    let u, nf = 0; const heat = (fx, fy, up, wide) => { if (nf < 8 && fx > x - 20 && fx < x + w + 20 && fy > y - 10 && fy < y + h + 60) fires.set([fx, fy, up, wide], nf++ * 4); };
+    if (L.wind) { for (const b of Object.values(m.builds)) if (b.kind === 'hearth') heat(b.tx * 16 + 8, b.ty * 16 + 4, 40, 9); for (const f of m.fires) heat(f.x, f.y - 4, 44, f.r); }
+    let col = Tx.col, sh = Tx.geo;
+    if (L.wind) { u = use(P.sway, B.sway, w, h, { uCol: Tx.col, uGeo: Tx.geo }); gl.uniform2f(u.uAt, x, y); gl.uniform1f(u.uT, t); gl.uniform1f(u.uWind, 0.35 + 0.75 * wind); gl.uniform1i(u.uFires, nf); gl.uniform4fv(u.uFire, fires); gl.drawArrays(gl.TRIANGLES, 0, 3); col = Tx.swayCol; sh = Tx.swayGeo; }
+    // light: the world, your fighter, what flies over them
+    const light = (into, lw, lh, a, b, ax, ay, over) => {
+      const u = use(P.light, into, lw, lh, { uCol: a, uGeo: b, uFeet: Tx.feet });
+      gl.uniform2f(u.uAt, ax, ay); gl.uniform2f(u.uFeetAt, x - MARGIN, y - MARGIN); gl.uniform1f(u.uT, t); gl.uniform1f(u.uSoft, 0.5); gl.uniform1i(u.uN, lights.n); gl.uniform4fv(u.uPos, lights.pos); gl.uniform4fv(u.uLit, lights.col); gl.uniform1i(u.uSteps, L.fire); gl.uniform1i(u.uSunSteps, over ? 0 : L.sun); gl.uniform1i(u.uOver, over ? 1 : 0);
+      gl.uniform3fv(u.uSky, H.sky); gl.uniform3fv(u.uSun, H.sun); const n = Math.hypot(...H.dir); gl.uniform3f(u.uSunDir, H.dir[0] / n, H.dir[1] / n, H.dir[2] / n); gl.uniform3f(u.uShade, H.shade * 0.94, H.shade, H.shade * 1.1); gl.uniform1f(u.uCloud, H.cloud); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    };
+    light(B.world, w, h, col, sh, x, y, false);
+    if (own) light(B.mine, MW, MH, Tx.mineCol, Tx.mineGeo, F.mx - MX, F.my - MY, false);
+    gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, B.over); gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0]); light(B.over, w, h, Tx.overIn, S.none, x, y, true);
+    // bits
+    gl.bindFramebuffer(gl.FRAMEBUFFER, B.bits); gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0]);
+    if (Bits.n) { gl.bindVertexArray(S.dao); gl.bindBuffer(gl.ARRAY_BUFFER, S.dots); gl.bufferSubData(gl.ARRAY_BUFFER, 0, Bits.out, 0, Bits.n * 8); u = use(P.bits, B.bits, w, h, {}); gl.uniform2f(u.uAt, x, y); gl.uniform2f(u.uSize, w, h); gl.uniform3f(u.uAmb, H.sky[0] + H.sun[0] * 0.5, H.sky[1] + H.sun[1] * 0.5, H.sky[2] + H.sun[2] * 0.5); gl.drawArrays(gl.POINTS, 0, Bits.n); gl.bindVertexArray(S.vao); }
+    gl.disable(gl.BLEND);
+    // glow
+    let from = Tx.glow; for (let i = 0; i < L.blur; i++) for (const [into, dst, sx, sy] of [[B.g1, Tx.g1, 1, 0], [B.g2, Tx.g2, 0, 1]]) { u = use(P.blur, into, gw, gh, { uTex: from }); const k = 1 + i * 1.4; gl.uniform2f(u.uStep, (sx * k) / gw, (sy * k) / gh); gl.drawArrays(gl.TRIANGLES, 0, 3); from = dst; }
+    // and onto the screen
+    u = use(P.show, null, dw, dh, { uWorld: Tx.world, uMine: Tx.mine, uOverT: Tx.over, uGlow: Tx.g2, uBits: Tx.bits, uUi: Tx.ui, uMyUi: Tx.myUi });
+    gl.uniform2f(u.uScreen, dw, dh); gl.uniform1f(u.uScale, V.scale); gl.uniform2f(u.uPut, V.canvas.atX || 0, V.canvas.atY || 0); gl.uniform2f(u.uPutMine, V.mine.atX || 0, V.mine.atY || 0); gl.uniform2f(u.uAt, x, y); gl.uniform1f(u.uT, t); gl.uniform1f(u.uHave, own ? 1 : 0);
+    gl.uniform1f(u.uMist, H.mist); gl.uniform3fv(u.uMistCol, H.mistCol); gl.uniform1f(u.uGlowK, H.glow); gl.uniform3fv(u.uLift, H.lift); gl.uniform3fv(u.uGain, H.gain); gl.uniform1f(u.uContrast, H.contrast); gl.uniform1f(u.uSatur, H.satur); gl.uniform1f(u.uEdge, H.edge); gl.uniform1f(u.uGrey, V.canvas.classList.contains('down') ? 1 : 0);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (q) { gl.endQuery(queries.ext.TIME_ELAPSED_EXT); queries.wait.push(q); }
+    if (queries.wait.length && gl.getQueryParameter(queries.wait[0], gl.QUERY_RESULT_AVAILABLE)) { const r = queries.wait.shift(); if (!gl.getParameter(queries.ext.GPU_DISJOINT_EXT)) Gfx.gpuMs = gl.getQueryParameter(r, gl.QUERY_RESULT) / 1e6; gl.deleteQuery(r); }
+    F = null;
+  };
+  setTimeout(() => X.set(Gfx.level), 0);
+  Gfx.view = X; if (typeof window !== 'undefined') window.HF_GFX = Gfx;
+  return X;
+};

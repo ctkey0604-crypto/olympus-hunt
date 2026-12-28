@@ -6,6 +6,7 @@
 //   public/index.html   the whole game in one file: open it in a browser, put it on a website, or wrap it in Capacitor.
 //                       Fonts are inside it, so it works with no internet.
 //   dist/artifact.html  the same page, kept for publishing as a Claude artifact.
+//   dist/desktop/index.html  the Windows version: the same game with graphics of its own (src/desktop/). Not in public/ yet: nothing sends it to players.
 //   dist/itch/index.html  the itch.io version: full screen only, online over the live server (src/client/itch.js).
 //
 // The source is written as normal JavaScript modules (import / export), so the rules in src/shared/ can also run on a
@@ -104,6 +105,9 @@ mkdirSync(join(HERE, 'dist'), { recursive: true });
 // artifact has only the built-in tab icon (it can't reach other files).
 writeFileSync(join(HERE, 'public', 'index.html'), page.replace('LINKS', '<link rel="manifest" href="manifest.webmanifest">\n<link rel="apple-touch-icon" href="icons/icon-180.png">'));
 writeFileSync(join(HERE, 'dist', 'artifact.html'), page.replace('LINKS\n', ''));
+const desk = bundle(join(SRC, 'desktop', 'main.js')), deskPage = page.replace('LINKS\n', '').replace(js, () => desk);   // the Windows version
+mkdirSync(join(HERE, 'dist', 'desktop'), { recursive: true });
+writeFileSync(join(HERE, 'dist', 'desktop', 'index.html'), deskPage);
 // The itch.io version: full screen only, online over the live server (src/client/itch.js). Zip dist/itch and upload it.
 mkdirSync(join(HERE, 'dist', 'itch'), { recursive: true });
 writeFileSync(join(HERE, 'dist', 'itch', 'index.html'), page.replace('LINKS\n', '').replace('<html lang="en">', '<html lang="en" class="itch">').replace('const ARENA_ITCH = false;', 'const ARENA_ITCH = true;'));
@@ -126,7 +130,7 @@ writeFileSync(join(HERE, 'public', 'manifest.webmanifest'), JSON.stringify({
     { src: 'icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
   ],
 }, null, 2) + '\n');
-console.log(`public/index.html: ${(Buffer.byteLength(page) / 1024).toFixed(0)} KB, ${(js.match(/^\/\/ ---- /gm) || []).length} source files, version ${VERSION}`);
+console.log(`public/index.html: ${(Buffer.byteLength(page) / 1024).toFixed(0)} KB, ${(js.match(/^\/\/ ---- /gm) || []).length} source files, version ${VERSION}; the Windows one ${(Buffer.byteLength(deskPage) / 1024).toFixed(0)} KB`);
 }
 // Run as a command (node build.mjs), build the game; imported by a tool, do nothing until asked.
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) buildGame();
