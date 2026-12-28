@@ -21,7 +21,7 @@ import { Input, bindInput, sample, setBuild, buildTile, mortarSpot, atMortar } f
 import { sizeHud, initHud, updateHud, updatePieceMenu, drawMini, setMiniMap, feed, toast, banner, bump, itemName, esc, fmtTime } from './hud.js';
 import { buildMenu, Settings, saveSettings, matchRules, myLevel, Dev, setDev, howtoHTML, showResults, recordMatch, leaveCost, giveCrates, foundCrate, saveRecords, showRecords, teamTables } from './menus.js';
 import { initLobby, drawLobby, fortView, nextTip, lookChoices, playerName, drawLocker, showRoom, autoJoin, startOver, plainRules } from './lobby.js';
-import { updateGuide } from './guide.js';
+import { updateGuide, guideInputs, guideOn, Guide } from './guide.js';
 import { play, unlockAudio, setMuted, isMuted, ambience, SOUND_TEST } from './audio.js';
 import { burst as burstIn, chips, sparks, dust, smoke, embers, leaves, motes, star, stepParts, worldParts, setBudget, B as Budget, isWood, WOOD, STONE, EARTH, FIRE } from './parts.js';
 import { bodies } from '../shared/physics.js';
@@ -86,9 +86,10 @@ function startTitle() {
 }
 function startMatch(local) {
   if (inRoom()) return onlinePlay();                 // in a room with friends: the server runs the match
-  if (local !== true && Net.ok && !Dev.on) return searchMatch();   // (local: true only when a search found nothing; a click passes an event)   // online: first, is anybody else looking for a match right now?
+  const first = guideOn() && !Dev.on;                // (the tutorial: a match of your own, with gentle bots)
+  if (local !== true && Net.ok && !Dev.on && !first) return searchMatch();   // (local: true only when a search found nothing; a click passes an event)   // online: first, is anybody else looking for a match right now?
   G.online = false;
-  const cfg = makeConfig(matchRules());
+  const cfg = makeConfig(first ? { ...matchRules(), foes: 'gentle', land: 'green' } : matchRules());
   dip(() => beginMatch(createMatch({ seed: (Math.random() * 2 ** 31) | 0, cfg, people: [{ name: playerName(), look: lookChoices(), lv: myLevel().level }] }), null));
 }
 // Matchmaking: a few seconds to find whoever else is pressing Play (they'll be on other teams), then into the match the
@@ -224,6 +225,7 @@ function frameBody(ts) {
         if (G.hitstop > 0) { G.hitstop -= step; G.acc -= step; continue; }
         const inputs = botInputs(m, {});
         if (playing && G.me.ctrl !== 'bot') inputs[G.me.id] = G.me.alive ? sample(m, G.me, toWorld) : { spawn: Input.spawn || 0, pick: Input.pick };   // (tests can hand you to a bot)
+        if (playing) { const q = guideInputs(m, G.me); if (q) Object.assign(inputs, q); }   // (the tutorial's visitor)
         if (G.say && G.say.length && G.me && G.me.ctrl === 'human') inputs[G.me.id] = Object.assign({}, inputs[G.me.id], { say: G.say.shift() });   // a chat line (one a tick)
         stepMatch(m, inputs);
         for (const e of m.events) onEvent(e);
@@ -262,7 +264,7 @@ function frameBody(ts) {
     if (behind && !skip) G.bgT = G.time;
     const lob = !!(aimLine && aimLine.toss && aimLine.toss.spot && Input.toss.dragged); if (lob !== G.lob) { G.lob = lob; $('touch').classList.toggle('lob', lob); $('hud').classList.toggle('lob', lob); }   // (aiming a mortar on a phone: the other buttons and the rest fade, so the ring shows through)
     if (aimLine && aimLine.toss && aimLine.toss.spot) { const me = G.me, at = mortarSpot(m, me, toWorld); if (at) aimLine.toss.spot = at; }
-    if (!skip) drawWorld(V, m, { x: G.cam.x + sx, y: G.cam.y + sy }, G.fx, { time: G.time, dt, alpha: G.alpha, terrain: G.terrain, extra: G.online && G.play ? G.play.ghosts : null, viewer: G.viewer, me: playing ? G.me : null, aimLine, mtime: m.time, ghost: G.ghost, targetId: Input.aimInfo.target, lobby: !$('menu').hidden, own: !behind });
+    if (!skip) drawWorld(V, m, { x: G.cam.x + sx, y: G.cam.y + sy }, G.fx, { time: G.time, dt, alpha: G.alpha, terrain: G.terrain, extra: G.online && G.play ? G.play.ghosts : null, viewer: G.viewer, me: playing ? G.me : null, aimLine, mtime: m.time, ghost: G.ghost, targetId: Input.aimInfo.target, guide: playing && !G.paused ? Guide : null, lobby: !$('menu').hidden, own: !behind });
     took('draw', tDraw);
     if (behind && !skip) soften(V);
     else if (!behind && !$('lobbyBg').hidden) $('lobbyBg').hidden = true;
@@ -290,7 +292,7 @@ function frameBody(ts) {
       }
       else updatePieceMenu(m, G.me, null);
       if (G.time - G.miniT > 0.1) { G.miniT = G.time; drawMini(m, G.me, G.time); }
-      updateGuide(m, G.me, Input.mode === 'touch', G.time);
+      updateGuide(m, G.me, Input.mode === 'touch', G.time, !G.online);
       // the scoreboard: while Tab is held, or tapped open on a phone (tap the scores at the top)
       const showBoard = (G.boardKey || G.boardTap) && m.phase !== 'countdown' && $('results').hidden && !G.paused;
       hide($('board'), !showBoard);
@@ -1109,7 +1111,7 @@ function boot() {
   const W = globalThis.HF_NATIVE && globalThis.HF_NATIVE.full ? globalThis.HF_NATIVE : null, X = V.gfx, fps = () => { document.body.classList.toggle('noperf', !fpsMode()); G.perfLine = ''; };
   if (X) { const g = Settings.gfx || {}; X.auto = g.auto !== false; X.set(g.n ?? 3); X.tuned = () => { Settings.gfx = { n: X.level(), auto: true }; saveSettings(); drawSettings(true); }; V.noFlash = Settings.flash === false; }
   if (W && Settings.cap) W.cap(Settings.cap); if (W && Settings.window) W.full(false);
-  initSettings({ fps, look: startOver, playtest: plainRules, closed: () => { V.noFlash = Settings.flash === false; },
+  initSettings({ fps, guide: () => showRoom(), look: startOver, playtest: plainRules, closed: () => { V.noFlash = Settings.flash === false; },
     gfx: X ? { steps: X.steps, level: X.level, set: n => { X.auto = false; X.set(n); Settings.gfx = { n, auto: false }; saveSettings(); }, auto: () => X.auto, setAuto: on => { X.auto = on; if (on) X.again(); Settings.gfx = { n: X.level(), auto: on }; saveSettings(); } } : null,
     window: W ? { isFull: W.isFull, full: on => { W.full(on); Settings.window = !on; saveSettings(); }, cap: () => Settings.cap || 0, setCap: n => { Settings.cap = n; W.cap(n); saveSettings(); } } : null,
     fullBtn: !W && fsOk && !ITCH ? toggleFs : null });

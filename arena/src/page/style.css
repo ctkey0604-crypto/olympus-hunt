@@ -178,20 +178,9 @@ body.building #armoryPick{display:none}
 /* the pause menu: actions in a column; Controls opens the list beside them */
 
 /* the first-match guide, under your wood and stone */
-#guide{position:absolute;left:var(--lft);top:calc(var(--top) + 42px);width:230px;background:#130d0bdd;box-shadow:0 0 0 2px #000,inset 3px 0 0 var(--gold);padding:7px 10px 8px 12px;display:grid;gap:3px;pointer-events:none;animation:guideIn .3s ease-out}
+
 @keyframes guideIn{from{opacity:0;transform:translateX(-10px)}}
-#guide small{font-size:10px;letter-spacing:.14em;color:var(--gold)}
-#guide b{font-weight:500;font-size:14px;color:var(--bone);line-height:1.25}
-#guide i{display:block;height:5px;background:#0b0806;box-shadow:0 0 0 1px #000;position:relative}
-#guide i::after{content:'';position:absolute;left:0;top:0;bottom:0;width:var(--p);background:var(--gold);transition:width .3s}
-#guide span{font-size:11px;color:var(--bone-mute)}
-#guide.tick{box-shadow:0 0 0 2px #000,inset 3px 0 0 var(--olive),0 0 14px #9bbb5566}
-#guide.tick b{color:var(--olive)}
-#guide.tick b::before{content:'✓ ';color:var(--olive)}
-#guide.done{box-shadow:0 0 0 2px #000,inset 3px 0 0 var(--olive)}
-#guide.done b{color:var(--olive)}
-body.touch #guide{top:auto;bottom:calc(var(--bot) + 70px);left:calc(50% - 115px);width:230px}
-@media (max-height:500px){#guide{width:200px;padding:5px 8px 6px 10px}#guide b{font-size:12px}body.touch #guide{left:calc(50% - 100px);width:200px;bottom:calc(var(--bot) + 58px)}}
+
 /* callouts: your big moments, short and loud */
 
 @keyframes callPop{from{transform:scale(2.2);opacity:0}}
@@ -207,12 +196,7 @@ body.fs-ok #hLeft{left:calc(var(--lft) + 88px)}
 /* phones: the full screen icon in the lobby menu shows (other menu icons are hidden there to save room) */
 
 /* phones: the first-match guide is a slim strip under the scores, out of the way; hidden while building */
-body.touch #guide{top:calc(var(--top) + 44px);bottom:auto;left:50%;transform:translateX(-50%);width:auto;max-width:min(420px,60vw);display:flex;align-items:center;gap:8px;padding:4px 10px 4px 12px}
-body.touch #guide small{white-space:nowrap}
-body.touch #guide i{width:60px;flex:none}
-body.touch #guide span{white-space:nowrap}
-body.touch.building #guide{display:none}
-body.touch #guide{animation:none}
+
 @media (max-height:500px){body.touch #callout{top:30%}}
 /* phones, building: a slim bar right at the bottom (weapons and items step aside meanwhile), so the ground round you
    stays clear to tap */
@@ -299,7 +283,6 @@ body.building #tSpell{display:none}
 #itSpell .ic{width:16px;height:16px}
 /* phones, UI sweep 17 Dec: the guide strip clear of the clock's "Hearths safe" line and the kill feed; the team reveal
    under the top bar, so the clock and your counts stay readable during the countdown */
-body.touch #guide{top:calc(var(--top) + 60px);max-width:min(400px,50vw)}
 
 /* ---- the start: InspiraPixel's name, then the title waiting for a tap (client/start.js) ---- */
 
@@ -425,7 +408,7 @@ body.touch #toasts div{white-space:normal;max-width:min(420px,50vw);text-align:c
    elixirs and firebombs show their counts on Heal and Fire instead of a row of their own. */
 body.mats-low #hLeft,body.fs-ok.mats-low #hLeft{left:var(--lft);top:calc(var(--top) + 36px);height:22px;gap:10px}
 body.mats-low .cnt b{font-size:16px}
-body.mats-low:not(.touch) #guide{top:calc(var(--top) + 66px)}
+
 body.touch #feed{position:fixed;left:var(--lft);top:calc(var(--top) + 40px)}
 body.touch.mats-low #feed{top:calc(var(--top) + 64px)}
 body.touch #feed div{max-width:calc(25vw - var(--lft) - 4px)}
@@ -476,8 +459,7 @@ body.touch #hud{zoom:1!important;--z:1!important}   /* touch screens: the HUD at
 body.building:not(.touch) #chatLog{bottom:calc(var(--bot) + 196px)}
 body.building:not(.touch) #toasts{bottom:calc(var(--bot) + 196px)}
 /* phones: the guide strip's label on a line of its own over the step (side by side, a long step ran over it) */
-body.touch #guide{display:grid;grid-template-columns:minmax(0,1fr) auto auto;column-gap:8px;row-gap:1px;align-items:center}
-body.touch #guide small{grid-column:1/-1}
+
 @media (max-height:340px){body.touch #toasts div:nth-last-child(n+2){display:none}}   /* short phones: the newest message only */
 /* Phones: the party already stands at the left; sliding it further left for a panel pushed it off the screen */
 
@@ -524,7 +506,7 @@ body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left
 
 /* on snow: something dark behind the numbers that stand straight on the picture */
 
-body.touch #guide.done{grid-template-columns:auto}body.touch #guide.done span{white-space:normal}   /* (the last word: two lines, the title not squeezed beside it) */
+   /* (the last word: two lines, the title not squeezed beside it) */
 /* The start of a match: your party's names in the line with the rest (.party is the lobby's grid: it stacked them in a crooked column) */
 
 /* ---- the lobby: your party's chat (only while someone's in your party): bottom middle, between the tip and Play ---- */
@@ -943,3 +925,9 @@ body:has(#setBox:not([hidden])) .lobby,body:has(#setBox:not([hidden])) #spots,bo
 /* the title stands over the trees, the fire burns under it */
 #startScreen.title{place-items:start center}#startScreen.title .ss-title{margin-top:7vh;height:78vh;grid-template-rows:auto auto auto minmax(0,1fr)}#startScreen .ss-tap{align-self:end;margin:0}
 #acBox[data-view=create]{gap:9px}#acBox[data-view=create] form{gap:8px}#acBox[data-view=create] input{padding:7px 12px}#acBox[data-view=create] .ac-msg{min-height:0}
+/* ================ the tutorial's line, under the scores ================ */
+#guide{position:absolute;left:50%;top:82px;translate:-50% 0;display:grid;justify-items:center;gap:8px;width:max-content;max-width:90vw;pointer-events:none;animation:lineIn .3s ease-out}#guide[hidden]{display:none}
+#guide b{font:400 22px/1.15 var(--ui)!important;color:#fff3d2}#guide kbd{font-size:26px;margin:0 1px}
+#guide i{width:150px;height:7px;background:#3a2c24;box-shadow:0 0 0 2px var(--ink);position:relative}#guide i::after{content:"";position:absolute;left:0;top:0;bottom:0;width:var(--p);background:#ffb03c;transition:width .2s}
+#guide.tick b,#guide.done b{color:#b4d86a}#guide.done b{font-size:26px!important}
+body.touch #guide{top:calc(var(--top) + 42px);gap:5px}body.touch #guide b{font-size:16px!important}body.touch #guide i{width:110px;height:5px}

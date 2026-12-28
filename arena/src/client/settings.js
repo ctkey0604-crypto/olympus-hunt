@@ -67,7 +67,7 @@ export function initSettings(box) {
       case 'auto': box.gfx.setAuto(on); break; case 'full': box.window.full(on); break; case 'cap': box.window.setCap(+v); break; case 'fps': Settings.fps = +v; saveSettings(); if (box.fps) box.fps(); break; case 'web-full': box.fullBtn(); break;
       case 'key': S.ask = { a: b.dataset.a, i: +b.dataset.i }; S.note = 'Esc keeps it as it was.'; break; case 'keys-plain': plainKeys(); S.note = ''; break;
       case 'shake': Settings.shake = on; saveSettings(); break; case 'flash': Settings.flash = on; saveSettings(); break; case 'buzz': Settings.buzz = on; saveSettings(); if (on) navigator.vibrate(25); break;
-      case 'chat': setChatMode(v); break; case 'guide': resetGuide(); break; case 'look': box.look(); break; case 'playtest': box.playtest(); break;
+      case 'chat': setChatMode(v); break; case 'guide': resetGuide(); if (box.guide) box.guide(); break; case 'look': box.look(); break; case 'playtest': box.playtest(); break;
       case 'wipe': if (!S.sure) { S.sure = true; quiet = true; break; } Cloud.off = true; try { for (const k of [...Array(localStorage.length)].map((_, i) => localStorage.key(i))) if (k && k.startsWith('arena.') && k !== 'arena.itch.v1') localStorage.removeItem(k); } catch (err) { /* storage off: nothing saved */ } location.reload(); return;
       default: return;
     } if (!quiet) play('click', 0.5); drawSettings();

@@ -7,6 +7,7 @@ import { CUSTOM, DEFAULT_LOOK, lookFrom, unlockLevel, UNLOCKS, RARITY } from '..
 import { CRATE_LEVELS } from '../shared/progress.js';
 import { myLevel, topLevel, Dev } from './menus.js';
 import { drawSettings } from './settings.js';
+import { guideOn } from './guide.js';
 import { PLAYTEST } from '../shared/config.js';
 import { bodyFrames } from './body.js';
 import { ellipse, INK, makeSprite, PAL, flameURL } from './art.js';
@@ -93,7 +94,7 @@ function drawModes() {
     $('playBtn').textContent = R.phase === 'match' ? 'Join the match' : lead ? 'Play' : `Waiting for ${host ? host.name : 'the leader'}`;
     $('playBtn').disabled = !lead && R.phase !== 'match';
   } else {
-    $('modeNote').textContent = '';
+    $('modeNote').textContent = guideOn() ? 'Your first match shows you how to play' : '';
     $('playBtn').textContent = 'Play'; $('playBtn').disabled = false;
   }
 }

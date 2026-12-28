@@ -1,46 +1,77 @@
-// THE FIRST-MATCH GUIDE: for someone new, one small step at a time in the corner of the screen (wood, walls, an
-// armory, a weapon, a takedown), each ticked off as it happens. Once all are done it doesn't show again (Settings
-// can bring it back). Where you got to is saved with your records.
+// THE TUTORIAL: inside your first match, against gentle bots. One short line at a time under the scores, with an arrow in the world over what it's about; it goes the
+// moment you've done it, and what you've already done never shows. Nothing stops the game. Two lines wait for their moment: rolling (somebody swings at you) and healing (you're
+// hurt). Settings can start it again. Where you got to is saved with your records (guide: 20 and on, step by step; 99 done; 6 to 9: done, in the guide before this one).
 
 import { piecesOf } from './pieces.js';
 import { Records, saveRecords } from './menus.js';
 import { play } from './audio.js';
 import { cap } from './keys.js';
+import { T } from '../shared/map.js';
+import { PIECES } from '../shared/data.js';
+import { lineClear } from '../shared/physics.js';
 
-const $ = id => document.getElementById(id);
-const hasArmory = (m, team) => piecesOf(m).some(b => b.team === team && b.kind === 'armory');
-// Each step: what to do, how far along you are (val), and the goal.
+const $ = id => document.getElementById(id), K = a => `<kbd>${cap(a)}</kbd>`;
+const mine = (m, me, kind) => piecesOf(m).find(b => b.team === me.team && b.kind === kind), mid = (m, b) => ({ x: (b.tx + (PIECES[b.kind].size || 1) / 2) * m.map.tile, y: (b.ty + (PIECES[b.kind].size || 1) / 2) * m.map.tile });
+const safe = m => m.cfg.match.safeTime - (m.time - m.liveT), clock = s => Math.floor(s / 60) + ':' + String(Math.max(0, Math.ceil(s)) % 60).padStart(2, '0');
+// What the picture shows (render.js): at: where the arrow points, way: a trail of dots from you to it.
+export const Guide = { at: null, way: false, foe: 0 };
+const G = { i: -1, tick: 0, from: null, near: 0, tree: null, treeT: 0, hint: null, shown: new Set(), key: '', swing: 0, m: null };
+
+// The nearest tree you can walk to in a straight line, looked up twice a second.
+function tree(m, me, now) {
+  if (now < G.treeT && G.tree) return G.tree; G.treeT = now + 0.5; const n = m.map.n, S = m.map.tile, cx = Math.floor(me.x / S), cy = Math.floor(me.y / S); let best = null, bd = 1e9;
+  for (let y = Math.max(0, cy - 26); y <= Math.min(n - 1, cy + 26); y++) for (let x = Math.max(0, cx - 26); x <= Math.min(n - 1, cx + 26); x++) if (m.map.tiles[y * n + x] === T.TREE) { const d = Math.hypot(x - cx, y - cy); if (d < bd) { bd = d; best = { x: (x + 0.5) * S, y: (y + 1) * S, up: 34, say: 'TREE' }; } }
+  return (G.tree = best);
+}
+const theirs = (m, me) => piecesOf(m).filter(b => b.kind === 'hearth' && b.team !== me.team && m.teams[b.team].hearth).map(b => mid(m, b)).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0] || null;
+// Each step: what to do, how far along (val, of goal), where; begin: what happens as it starts (only in a match of your own: local).
 const STEPS = [
-  { text: () => 'Punch trees for wood', goal: 20, val: (m, me) => me.wood + me.built * 20 },
-  { text: t => t ? 'Tap Build, then tap the ground to wall in your Hearth' : `Press ${cap('build')}, then 1 again and again to wall in your Hearth`, goal: 3, val: (m, me) => me.built },
-  { text: () => 'Build an Armory: your team gets weapons', goal: 1, val: (m, me) => (hasArmory(m, me.team) ? 1 : 0) },
-  { text: t => `Take a weapon at your Armory${t ? '' : ` (${cap('use')})`}`, goal: 1, val: (m, me) => (me.weapons.some(w => w) ? 1 : 0) },
-  { text: () => 'Take down an enemy', goal: 1, val: (m, me) => me.kills },
+  { text: t => (t ? 'Your left thumb walks' : `${K('up')} ${K('left')} ${K('down')} ${K('right')} to walk`), goal: 1, val: (m, me) => (G.from && Math.hypot(me.x - G.from.x, me.y - G.from.y) > 40 ? 1 : 0) },
+  { text: t => (t ? 'Chop a tree with the red button' : 'Click a tree to chop it'), goal: 40, val: (m, me) => me.wood + me.built * 20, at: tree },
+  { text: () => 'This is your Hearth. Keep it burning', goal: 1, val: () => (G.near > 1.6 ? 1 : 0), at: (m, me) => { const b = mine(m, me, 'hearth'); return b ? { ...mid(m, b), up: 44, say: 'HEARTH' } : null; }, way: true },
+  { text: t => (t ? 'Tap Build and wall it in' : `${K('build')}, then <kbd>1</kbd>: wall it in`), goal: 3, val: (m, me) => me.built, begin: (m, me) => { me.wood = Math.max(me.wood, 60); } },
+  { text: t => (t ? 'Build an Armory' : `${K('build')}, then <kbd>4</kbd>: build an Armory`), goal: 1, val: (m, me) => (mine(m, me, 'armory') ? 1 : 0), begin: (m, me) => { for (const [r, n] of Object.entries(PIECES.armory.cost)) me[r] = Math.max(me[r] || 0, n); } },   // (your team gives what's missing: nobody waits)
+  { text: t => (t ? 'Take a weapon at your Armory' : `Take a weapon at your Armory: ${K('use')}`), goal: 1, val: (m, me) => (me.weapons.some(w => w) ? 1 : 0), at: (m, me) => { const b = mine(m, me, 'armory'); return b ? { ...mid(m, b), up: 40, say: 'ARMORY' } : null; }, way: true },
+  { text: t => (t ? 'An enemy! Hold the red button' : 'An enemy! Point and click'), goal: 1, val: (m, me) => me.kills, begin: visitor, at: (m, me) => { const g = m.fighters.find(f => f.id === Guide.foe && f.alive); return g ? { x: g.x, y: g.y, up: 30, say: 'ENEMY' } : null; } },
+  { text: (t, m) => (safe(m) > 0 ? `Hearths can be hurt in ${clock(safe(m))}. Get ready` : 'Raid their Hearth. Put it out!'), goal: 1, val: (m, me) => m.teams[me.team].hearths || 0, at: (m, me) => (safe(m) > 0 ? null : (p => p && { ...p, up: 44, say: 'RAID' })(theirs(m, me))), way: true },
 ];
-const G = { doneT: 0, last: -1 };
-export const guideOn = () => (Records.guide || 0) < STEPS.length;
+const HINTS = [
+  { id: 'roll', text: t => (t ? 'Roll through a hit' : `${K('roll')} rolls through a hit`), when: (m, me) => m.fighters.some(f => f.alive && f.team !== me.team && f.act && f.act.type === 'swing' && Math.hypot(f.x - me.x, f.y - me.y) < 46), done: me => me.rollT > 0, secs: 6 },
+  { id: 'heal', text: t => (t ? 'Hurt? Tap Heal' : `Hurt? ${K('heal')} heals`), when: (m, me) => me.hp < me.maxHp * 0.6, begin: (m, me) => { if (!me.items.herb && !me.items.elixir) me.items.herb = 1; }, done: me => !!me.act && me.act.type === 'use' || me.hp > me.maxHp * 0.85, secs: 9 },
+];
+const LAST = 99, now20 = g => (g >= 20 && g < 20 + STEPS.length + 1 ? g - 20 : 0);
+export const guideOn = () => { const g = Records.guide || 0; return g < 6 || (g >= 20 && g < LAST); };
 export function resetGuide() { Records.guide = 0; saveRecords(); }
 
-export function updateGuide(m, me, touch, now) {
-  const el = $('guide');
-  const i = Records.guide || 0;
-  if (!me || m.phase !== 'live' || i >= STEPS.length + 1) { if (!el.hidden) el.hidden = true; return; }
-  if (i === STEPS.length) {                          // all done: a last word, then gone for good
-    el.hidden = false;
-    if (G.last !== i) { G.last = i; G.doneT = now; el.className = 'done'; el.innerHTML = `<small>FIRST MATCH</small><b>You've got it!</b><span>Win on points: takedowns, wrecked buildings and enemy Hearths.</span>`; }
-    if (now - G.doneT > 7) { Records.guide = STEPS.length + 1; saveRecords(); el.hidden = true; }
-    return;
+// Somebody weak walks up to you: an enemy with little health, slow and with only their fists, who swings now and then.
+function visitor(m, me) {
+  const g = m.fighters.find(f => f.team !== me.team && f.ctrl === 'bot' && f.bot); if (!g) return; const S = m.map.tile;
+  for (const d of [130, 100, 70, 45]) for (let k = 0; k < 16; k++) { const a = Math.PI / 2 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 8, x = me.x + Math.cos(a) * d, y = me.y + Math.sin(a) * d; if (x < S * 2 || y < S * 2 || x > m.map.w - S * 2 || y > m.map.h - S * 2 || !lineClear(m.map, me.x, me.y, x, y, -1)) continue;
+    Object.assign(g, { x, y, px: x, py: y, alive: true, respawnT: 0, hp: 45, armor: 0, weapons: [null, null], slot: 0, act: null, cd: 0, shieldT: 0, ctrl: 'visitor' }); Guide.foe = g.id; G.swing = m.time + 1.2; return; }
+}
+export function guideInputs(m, me) {
+  const g = Guide.foe && m.fighters.find(f => f.id === Guide.foe); if (!g) return null; if (!g.alive || !me.alive) { if (!g.alive) { g.ctrl = 'bot'; Guide.foe = 0; } return null; }
+  const dx = me.x - g.x, dy = me.y - g.y, d = Math.hypot(dx, dy) || 1, aim = Math.atan2(dy, dx), go = d > 17 ? 0.75 : 0; let atk = false; if (d < 24 && m.time > G.swing) { G.swing = m.time + 1.7; atk = true; }
+  return { [g.id]: { mx: dx / d * go, my: dy / d * go, aim, atk } };
+}
+
+const put = (el, cls, html) => { const key = cls + html; if (G.key === key) return; G.key = key; el.className = cls; el.innerHTML = html; };
+export function updateGuide(m, me, touch, now, local) {
+  const el = $('guide'), off = () => { if (!el.hidden) el.hidden = true; Guide.at = null; };
+  if (G.m !== m) { Object.assign(G, { m, i: -1, tick: 0, from: null, hint: null, key: '', near: 0 }); G.shown.clear(); Guide.foe = 0; Guide.at = null; }
+  if (!me || m.phase !== 'live' || !guideOn()) return off();
+  const i = now20(Records.guide || 0), dt = Math.min(0.1, now - (G.now ?? now)); G.now = now; if (!me.alive || me.mech) return off();
+  if (i >= STEPS.length) {                           // all done: what it's about, once
+    if (G.i !== i) { G.i = i; G.tick = now; } el.hidden = false; Guide.at = null; put(el, 'done', '<b>25 points! First to 100 wins</b>'); if (now - G.tick > 6) { Records.guide = LAST; saveRecords(); off(); } return;
   }
-  const S = STEPS[i], v = Math.min(S.goal, S.val(m, me));
-  if (el.hidden === (me.alive && !me.mech)) el.hidden = !(me.alive && !me.mech);
-  if (G.last !== i) { G.last = i; G.doneT = 0; el.className = ''; }
-  const key = i + ':' + v + ':' + touch;
-  if (el.dataset.key !== key) {
-    el.dataset.key = key;
-    el.innerHTML = `<small>FIRST MATCH · ${i + 1} of ${STEPS.length}</small><b>${S.text(touch)}</b>` + (S.goal > 1 ? `<i style="--p:${Math.round((v / S.goal) * 100)}%"></i><span>${v} / ${S.goal}</span>` : '');
-  }
-  if (v >= S.goal) {                                 // ticked: a moment to see it, then the next step
-    if (!G.doneT) { G.doneT = now; el.classList.add('tick'); play('favor', 0.8); }
-    else if (now - G.doneT > 1.2) { Records.guide = i + 1; saveRecords(); }
-  }
+  // a line for this moment only
+  if (G.hint) { const h = G.hint; el.hidden = false; put(el, h.ok ? 'tick' : '', `<b>${h.of.text(touch)}</b>`); if (!h.ok && h.of.done(me)) { h.ok = now; play('favor', 0.7); } if (h.ok ? now - h.ok > 0.9 : now - h.at > h.of.secs) G.hint = null; return; }
+  if (i > 3) for (const h of HINTS) if (!G.shown.has(h.id) && h.when(m, me)) { G.shown.add(h.id); if (h.begin && local) h.begin(m, me); G.hint = { of: h, at: now, ok: 0 }; return; }
+  const S = STEPS[i], next = () => { Records.guide = 20 + i + 1; saveRecords(); };
+  if (G.i !== i) { G.i = i; G.tick = 0; G.near = 0; G.from = { x: me.x, y: me.y }; if (S.val(m, me) >= S.goal) { G.i = -1; next(); return; } if (S.begin && local) S.begin(m, me); }   // (done already: it never shows)
+  Guide.at = G.tick || !S.at ? null : S.at(m, me, now); Guide.way = !!S.way;
+  if (i === 2 && Guide.at && Math.hypot(Guide.at.x - me.x, Guide.at.y - me.y) < 74) G.near += dt;
+  const v = Math.min(S.goal, S.val(m, me)); el.hidden = false;
+  put(el, G.tick ? 'tick' : '', `<b>${S.text(touch, m)}</b>` + (S.goal > 1 ? `<i style="--p:${Math.round((v / S.goal) * 100)}%"></i>` : ''));
+  if (v >= S.goal) { if (!G.tick) { G.tick = now; play('favor', 0.8); } else if (now - G.tick > 1) next(); }
 }

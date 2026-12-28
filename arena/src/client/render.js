@@ -562,7 +562,7 @@ export function drawWorld(V, m, cam, fx, o) {
     if (fx.hurt > 0) vignette(c, V.w, V.h, `rgba(217,73,59,${Math.min(0.55, fx.hurt * 1.4)})`);
     if (me && me.alive && me.hp < 30 && !me.mech) vignette(c, V.w, V.h, `rgba(150,20,10,${0.3 + 0.15 * Math.sin(t * 6)})`);
   }
-  edgeMarkers(V, m, cam.x, cam.y, o.lobby ? null : me, t);
+  edgeMarkers(V, m, cam.x, cam.y, o.lobby ? null : me, t, o.guide);
   if (X) X.end();
 }
 
@@ -685,6 +685,15 @@ function drawOver(ctx, m, fx, o, see) {
   for (const d of m.drops) if (d.state === 'flying' && d.t < FLY) drawFlyingCrate(ctx, m, d);
   if (o.ghost) drawGhost(ui, m, o.ghost, t);
   if (me && me.alive && o.targetId && !o.ghost) drawLock(ui, m, o.targetId, alpha, t);
+  if (me && me.alive && o.guide && o.guide.at && !o.ghost) drawGuide(ui, me, o.guide, alpha, t);
+}
+// The tutorial: a gold arrow bobbing over what the line is about, and a trail of dots from you to it.
+function drawGuide(ctx, me, g, alpha, t) {
+  const { x, y, up } = g.at, mx = lerp(me.px, me.x, alpha), my = lerp(me.py, me.y, alpha), d = Math.hypot(x - mx, y - my);
+  if (g.way && d > 60) for (let r = 22 + (t * 26) % 15, n = Math.min(d - 26, 190); r < n; r += 15) { const X = Math.round(mx + (x - mx) * r / d), Y = Math.round(my + (y - my) * r / d); ctx.globalAlpha = 0.85 * Math.min(1, (n - r) / 40); ctx.fillStyle = INK; ctx.fillRect(X - 2, Y - 1, 4, 3); ctx.fillStyle = '#ffd463'; ctx.fillRect(X - 1, Y, 2, 1); }
+  ctx.globalAlpha = 1; const X = Math.round(x), Y = Math.round(y - up - 4 + Math.sin(t * 5) * 2.4);
+  for (const [col, o] of [[INK, 1], ['#ffd463', 0]]) { ctx.fillStyle = col; ctx.fillRect(X - 1 - o, Y - 6 - o, 3 + 2 * o, 5 + o); for (let k = 0; k < 5; k++) ctx.fillRect(X - 4 + k - o, Y - 1 + k, 9 - 2 * k + 2 * o, 1 + o); }
+  ctx.fillStyle = '#fff3cf'; ctx.fillRect(X - 1, Y - 6, 1, 5);
 }
 
 // A fighter's shadow. Standing in a tree's (rock's, bush's) shadow, the overlap is left out of theirs: shadows were
@@ -1385,7 +1394,7 @@ function drawAim(ctx, m, me, info, alpha, part) {
 }
 // Markers at the edge of the screen for what matters off-screen: shipments (blue), teammates, and your Hearth when
 // it's under attack (red).
-function edgeMarkers(V, m, camX, camY, me, t) {
+function edgeMarkers(V, m, camX, camY, me, t, guide) {
   const W = V.w, H = V.h, cx = camX + W / 2, cy = camY + H / 2, used = [];
   const mark = (x, y, col, label) => {
     if (x > camX + 8 && x < camX + W - 8 && y > camY + 8 && y < camY + H - 8) return;
@@ -1395,6 +1404,7 @@ function edgeMarkers(V, m, camX, camY, me, t) {
     used.push([Math.round(ex), Math.round(ey), Math.round(ex + Math.cos(a) * 2), Math.round(ey + Math.sin(a) * 2), col, label, label ? Math.round(ex - (label.length * 4 + 1) / 2) : 0]);
   };
   if (me && m.phase !== 'over') {
+    if (guide && guide.at && me.alive && Math.floor(t * 3) % 4) mark(guide.at.x, guide.at.y, '#ffd463', guide.at.say || '');   // (what the tutorial's line is about)
     for (const d of m.drops) if (d.state !== 'open' && d.team === me.team && Math.floor(t * 3) % 4 !== 0) mark(d.x, d.y, '#ebc152', Math.round(Math.hypot(d.x - me.x, d.y - me.y) / 16) + '');   // your team's crates only: the rest is clutter
     for (const g of m.golems) if (g.by === me.id && !me.mech) mark(g.x, g.y - 20, '#ebc152', 'GOLEM');   // yours, standing there waiting for you
     const hearth = piecesOf(m).find(b => b.kind === 'hearth' && b.team === me.team);

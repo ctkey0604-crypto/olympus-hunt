@@ -199,20 +199,9 @@ body.building #armoryPick{display:none}
 /* the pause menu: actions in a column; Controls opens the list beside them */
 
 /* the first-match guide, under your wood and stone */
-#guide{position:absolute;left:var(--lft);top:calc(var(--top) + 42px);width:230px;background:#130d0bdd;box-shadow:0 0 0 2px #000,inset 3px 0 0 var(--gold);padding:7px 10px 8px 12px;display:grid;gap:3px;pointer-events:none;animation:guideIn .3s ease-out}
+
 @keyframes guideIn{from{opacity:0;transform:translateX(-10px)}}
-#guide small{font-size:10px;letter-spacing:.14em;color:var(--gold)}
-#guide b{font-weight:500;font-size:14px;color:var(--bone);line-height:1.25}
-#guide i{display:block;height:5px;background:#0b0806;box-shadow:0 0 0 1px #000;position:relative}
-#guide i::after{content:'';position:absolute;left:0;top:0;bottom:0;width:var(--p);background:var(--gold);transition:width .3s}
-#guide span{font-size:11px;color:var(--bone-mute)}
-#guide.tick{box-shadow:0 0 0 2px #000,inset 3px 0 0 var(--olive),0 0 14px #9bbb5566}
-#guide.tick b{color:var(--olive)}
-#guide.tick b::before{content:'✓ ';color:var(--olive)}
-#guide.done{box-shadow:0 0 0 2px #000,inset 3px 0 0 var(--olive)}
-#guide.done b{color:var(--olive)}
-body.touch #guide{top:auto;bottom:calc(var(--bot) + 70px);left:calc(50% - 115px);width:230px}
-@media (max-height:500px){#guide{width:200px;padding:5px 8px 6px 10px}#guide b{font-size:12px}body.touch #guide{left:calc(50% - 100px);width:200px;bottom:calc(var(--bot) + 58px)}}
+
 /* callouts: your big moments, short and loud */
 
 @keyframes callPop{from{transform:scale(2.2);opacity:0}}
@@ -228,12 +217,7 @@ body.fs-ok #hLeft{left:calc(var(--lft) + 88px)}
 /* phones: the full screen icon in the lobby menu shows (other menu icons are hidden there to save room) */
 
 /* phones: the first-match guide is a slim strip under the scores, out of the way; hidden while building */
-body.touch #guide{top:calc(var(--top) + 44px);bottom:auto;left:50%;transform:translateX(-50%);width:auto;max-width:min(420px,60vw);display:flex;align-items:center;gap:8px;padding:4px 10px 4px 12px}
-body.touch #guide small{white-space:nowrap}
-body.touch #guide i{width:60px;flex:none}
-body.touch #guide span{white-space:nowrap}
-body.touch.building #guide{display:none}
-body.touch #guide{animation:none}
+
 @media (max-height:500px){body.touch #callout{top:30%}}
 /* phones, building: a slim bar right at the bottom (weapons and items step aside meanwhile), so the ground round you
    stays clear to tap */
@@ -320,7 +304,6 @@ body.building #tSpell{display:none}
 #itSpell .ic{width:16px;height:16px}
 /* phones, UI sweep 17 Dec: the guide strip clear of the clock's "Hearths safe" line and the kill feed; the team reveal
    under the top bar, so the clock and your counts stay readable during the countdown */
-body.touch #guide{top:calc(var(--top) + 60px);max-width:min(400px,50vw)}
 
 /* ---- the start: InspiraPixel's name, then the title waiting for a tap (client/start.js) ---- */
 
@@ -446,7 +429,7 @@ body.touch #toasts div{white-space:normal;max-width:min(420px,50vw);text-align:c
    elixirs and firebombs show their counts on Heal and Fire instead of a row of their own. */
 body.mats-low #hLeft,body.fs-ok.mats-low #hLeft{left:var(--lft);top:calc(var(--top) + 36px);height:22px;gap:10px}
 body.mats-low .cnt b{font-size:16px}
-body.mats-low:not(.touch) #guide{top:calc(var(--top) + 66px)}
+
 body.touch #feed{position:fixed;left:var(--lft);top:calc(var(--top) + 40px)}
 body.touch.mats-low #feed{top:calc(var(--top) + 64px)}
 body.touch #feed div{max-width:calc(25vw - var(--lft) - 4px)}
@@ -497,8 +480,7 @@ body.touch #hud{zoom:1!important;--z:1!important}   /* touch screens: the HUD at
 body.building:not(.touch) #chatLog{bottom:calc(var(--bot) + 196px)}
 body.building:not(.touch) #toasts{bottom:calc(var(--bot) + 196px)}
 /* phones: the guide strip's label on a line of its own over the step (side by side, a long step ran over it) */
-body.touch #guide{display:grid;grid-template-columns:minmax(0,1fr) auto auto;column-gap:8px;row-gap:1px;align-items:center}
-body.touch #guide small{grid-column:1/-1}
+
 @media (max-height:340px){body.touch #toasts div:nth-last-child(n+2){display:none}}   /* short phones: the newest message only */
 /* Phones: the party already stands at the left; sliding it further left for a panel pushed it off the screen */
 
@@ -545,7 +527,7 @@ body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left
 
 /* on snow: something dark behind the numbers that stand straight on the picture */
 
-body.touch #guide.done{grid-template-columns:auto}body.touch #guide.done span{white-space:normal}   /* (the last word: two lines, the title not squeezed beside it) */
+   /* (the last word: two lines, the title not squeezed beside it) */
 /* The start of a match: your party's names in the line with the rest (.party is the lobby's grid: it stacked them in a crooked column) */
 
 /* ---- the lobby: your party's chat (only while someone's in your party): bottom middle, between the tip and Play ---- */
@@ -964,6 +946,12 @@ body:has(#setBox:not([hidden])) .lobby,body:has(#setBox:not([hidden])) #spots,bo
 /* the title stands over the trees, the fire burns under it */
 #startScreen.title{place-items:start center}#startScreen.title .ss-title{margin-top:7vh;height:78vh;grid-template-rows:auto auto auto minmax(0,1fr)}#startScreen .ss-tap{align-self:end;margin:0}
 #acBox[data-view=create]{gap:9px}#acBox[data-view=create] form{gap:8px}#acBox[data-view=create] input{padding:7px 12px}#acBox[data-view=create] .ac-msg{min-height:0}
+/* ================ the tutorial's line, under the scores ================ */
+#guide{position:absolute;left:50%;top:82px;translate:-50% 0;display:grid;justify-items:center;gap:8px;width:max-content;max-width:90vw;pointer-events:none;animation:lineIn .3s ease-out}#guide[hidden]{display:none}
+#guide b{font:400 22px/1.15 var(--ui)!important;color:#fff3d2}#guide kbd{font-size:26px;margin:0 1px}
+#guide i{width:150px;height:7px;background:#3a2c24;box-shadow:0 0 0 2px var(--ink);position:relative}#guide i::after{content:"";position:absolute;left:0;top:0;bottom:0;width:var(--p);background:#ffb03c;transition:width .2s}
+#guide.tick b,#guide.done b{color:#b4d86a}#guide.done b{font-size:26px!important}
+body.touch #guide{top:calc(var(--top) + 42px);gap:5px}body.touch #guide b{font-size:16px!important}body.touch #guide i{width:110px;height:5px}
 
 </style>
 </head>
@@ -8573,7 +8561,7 @@ function drawWorld(V, m, cam, fx, o) {
     if (fx.hurt > 0) vignette(c, V.w, V.h, `rgba(217,73,59,${Math.min(0.55, fx.hurt * 1.4)})`);
     if (me && me.alive && me.hp < 30 && !me.mech) vignette(c, V.w, V.h, `rgba(150,20,10,${0.3 + 0.15 * Math.sin(t * 6)})`);
   }
-  edgeMarkers(V, m, cam.x, cam.y, o.lobby ? null : me, t);
+  edgeMarkers(V, m, cam.x, cam.y, o.lobby ? null : me, t, o.guide);
   if (X) X.end();
 }
 
@@ -8696,6 +8684,15 @@ function drawOver(ctx, m, fx, o, see) {
   for (const d of m.drops) if (d.state === 'flying' && d.t < FLY) drawFlyingCrate(ctx, m, d);
   if (o.ghost) drawGhost(ui, m, o.ghost, t);
   if (me && me.alive && o.targetId && !o.ghost) drawLock(ui, m, o.targetId, alpha, t);
+  if (me && me.alive && o.guide && o.guide.at && !o.ghost) drawGuide(ui, me, o.guide, alpha, t);
+}
+// The tutorial: a gold arrow bobbing over what the line is about, and a trail of dots from you to it.
+function drawGuide(ctx, me, g, alpha, t) {
+  const { x, y, up } = g.at, mx = lerp(me.px, me.x, alpha), my = lerp(me.py, me.y, alpha), d = Math.hypot(x - mx, y - my);
+  if (g.way && d > 60) for (let r = 22 + (t * 26) % 15, n = Math.min(d - 26, 190); r < n; r += 15) { const X = Math.round(mx + (x - mx) * r / d), Y = Math.round(my + (y - my) * r / d); ctx.globalAlpha = 0.85 * Math.min(1, (n - r) / 40); ctx.fillStyle = INK; ctx.fillRect(X - 2, Y - 1, 4, 3); ctx.fillStyle = '#ffd463'; ctx.fillRect(X - 1, Y, 2, 1); }
+  ctx.globalAlpha = 1; const X = Math.round(x), Y = Math.round(y - up - 4 + Math.sin(t * 5) * 2.4);
+  for (const [col, o] of [[INK, 1], ['#ffd463', 0]]) { ctx.fillStyle = col; ctx.fillRect(X - 1 - o, Y - 6 - o, 3 + 2 * o, 5 + o); for (let k = 0; k < 5; k++) ctx.fillRect(X - 4 + k - o, Y - 1 + k, 9 - 2 * k + 2 * o, 1 + o); }
+  ctx.fillStyle = '#fff3cf'; ctx.fillRect(X - 1, Y - 6, 1, 5);
 }
 
 // A fighter's shadow. Standing in a tree's (rock's, bush's) shadow, the overlap is left out of theirs: shadows were
@@ -9396,7 +9393,7 @@ function drawAim(ctx, m, me, info, alpha, part) {
 }
 // Markers at the edge of the screen for what matters off-screen: shipments (blue), teammates, and your Hearth when
 // it's under attack (red).
-function edgeMarkers(V, m, camX, camY, me, t) {
+function edgeMarkers(V, m, camX, camY, me, t, guide) {
   const W = V.w, H = V.h, cx = camX + W / 2, cy = camY + H / 2, used = [];
   const mark = (x, y, col, label) => {
     if (x > camX + 8 && x < camX + W - 8 && y > camY + 8 && y < camY + H - 8) return;
@@ -9406,6 +9403,7 @@ function edgeMarkers(V, m, camX, camY, me, t) {
     used.push([Math.round(ex), Math.round(ey), Math.round(ex + Math.cos(a) * 2), Math.round(ey + Math.sin(a) * 2), col, label, label ? Math.round(ex - (label.length * 4 + 1) / 2) : 0]);
   };
   if (me && m.phase !== 'over') {
+    if (guide && guide.at && me.alive && Math.floor(t * 3) % 4) mark(guide.at.x, guide.at.y, '#ffd463', guide.at.say || '');   // (what the tutorial's line is about)
     for (const d of m.drops) if (d.state !== 'open' && d.team === me.team && Math.floor(t * 3) % 4 !== 0) mark(d.x, d.y, '#ebc152', Math.round(Math.hypot(d.x - me.x, d.y - me.y) / 16) + '');   // your team's crates only: the rest is clutter
     for (const g of m.golems) if (g.by === me.id && !me.mech) mark(g.x, g.y - 20, '#ebc152', 'GOLEM');   // yours, standing there waiting for you
     const hearth = piecesOf(m).find(b => b.kind === 'hearth' && b.team === me.team);
@@ -12536,54 +12534,88 @@ const { piecesOf } = __client_pieces_js;
 const { Records, saveRecords } = __client_menus_js;
 const { play } = __client_audio_js;
 const { cap } = __client_keys_js;
-// THE FIRST-MATCH GUIDE: for someone new, one small step at a time in the corner of the screen (wood, walls, an
-// armory, a weapon, a takedown), each ticked off as it happens. Once all are done it doesn't show again (Settings
-// can bring it back). Where you got to is saved with your records.
+const { T } = __shared_map_js;
+const { PIECES } = __shared_data_js;
+const { lineClear } = __shared_physics_js;
+// THE TUTORIAL: inside your first match, against gentle bots. One short line at a time under the scores, with an arrow in the world over what it's about; it goes the
+// moment you've done it, and what you've already done never shows. Nothing stops the game. Two lines wait for their moment: rolling (somebody swings at you) and healing (you're
+// hurt). Settings can start it again. Where you got to is saved with your records (guide: 20 and on, step by step; 99 done; 6 to 9: done, in the guide before this one).
 
 
 
 
 
 
-const $ = id => document.getElementById(id);
-const hasArmory = (m, team) => piecesOf(m).some(b => b.team === team && b.kind === 'armory');
-// Each step: what to do, how far along you are (val), and the goal.
+
+
+
+const $ = id => document.getElementById(id), K = a => `<kbd>${cap(a)}</kbd>`;
+const mine = (m, me, kind) => piecesOf(m).find(b => b.team === me.team && b.kind === kind), mid = (m, b) => ({ x: (b.tx + (PIECES[b.kind].size || 1) / 2) * m.map.tile, y: (b.ty + (PIECES[b.kind].size || 1) / 2) * m.map.tile });
+const safe = m => m.cfg.match.safeTime - (m.time - m.liveT), clock = s => Math.floor(s / 60) + ':' + String(Math.max(0, Math.ceil(s)) % 60).padStart(2, '0');
+// What the picture shows (render.js): at: where the arrow points, way: a trail of dots from you to it.
+const Guide = { at: null, way: false, foe: 0 };
+const G = { i: -1, tick: 0, from: null, near: 0, tree: null, treeT: 0, hint: null, shown: new Set(), key: '', swing: 0, m: null };
+
+// The nearest tree you can walk to in a straight line, looked up twice a second.
+function tree(m, me, now) {
+  if (now < G.treeT && G.tree) return G.tree; G.treeT = now + 0.5; const n = m.map.n, S = m.map.tile, cx = Math.floor(me.x / S), cy = Math.floor(me.y / S); let best = null, bd = 1e9;
+  for (let y = Math.max(0, cy - 26); y <= Math.min(n - 1, cy + 26); y++) for (let x = Math.max(0, cx - 26); x <= Math.min(n - 1, cx + 26); x++) if (m.map.tiles[y * n + x] === T.TREE) { const d = Math.hypot(x - cx, y - cy); if (d < bd) { bd = d; best = { x: (x + 0.5) * S, y: (y + 1) * S, up: 34, say: 'TREE' }; } }
+  return (G.tree = best);
+}
+const theirs = (m, me) => piecesOf(m).filter(b => b.kind === 'hearth' && b.team !== me.team && m.teams[b.team].hearth).map(b => mid(m, b)).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0] || null;
+// Each step: what to do, how far along (val, of goal), where; begin: what happens as it starts (only in a match of your own: local).
 const STEPS = [
-  { text: () => 'Punch trees for wood', goal: 20, val: (m, me) => me.wood + me.built * 20 },
-  { text: t => t ? 'Tap Build, then tap the ground to wall in your Hearth' : `Press ${cap('build')}, then 1 again and again to wall in your Hearth`, goal: 3, val: (m, me) => me.built },
-  { text: () => 'Build an Armory: your team gets weapons', goal: 1, val: (m, me) => (hasArmory(m, me.team) ? 1 : 0) },
-  { text: t => `Take a weapon at your Armory${t ? '' : ` (${cap('use')})`}`, goal: 1, val: (m, me) => (me.weapons.some(w => w) ? 1 : 0) },
-  { text: () => 'Take down an enemy', goal: 1, val: (m, me) => me.kills },
+  { text: t => (t ? 'Your left thumb walks' : `${K('up')} ${K('left')} ${K('down')} ${K('right')} to walk`), goal: 1, val: (m, me) => (G.from && Math.hypot(me.x - G.from.x, me.y - G.from.y) > 40 ? 1 : 0) },
+  { text: t => (t ? 'Chop a tree with the red button' : 'Click a tree to chop it'), goal: 40, val: (m, me) => me.wood + me.built * 20, at: tree },
+  { text: () => 'This is your Hearth. Keep it burning', goal: 1, val: () => (G.near > 1.6 ? 1 : 0), at: (m, me) => { const b = mine(m, me, 'hearth'); return b ? { ...mid(m, b), up: 44, say: 'HEARTH' } : null; }, way: true },
+  { text: t => (t ? 'Tap Build and wall it in' : `${K('build')}, then <kbd>1</kbd>: wall it in`), goal: 3, val: (m, me) => me.built, begin: (m, me) => { me.wood = Math.max(me.wood, 60); } },
+  { text: t => (t ? 'Build an Armory' : `${K('build')}, then <kbd>4</kbd>: build an Armory`), goal: 1, val: (m, me) => (mine(m, me, 'armory') ? 1 : 0), begin: (m, me) => { for (const [r, n] of Object.entries(PIECES.armory.cost)) me[r] = Math.max(me[r] || 0, n); } },   // (your team gives what's missing: nobody waits)
+  { text: t => (t ? 'Take a weapon at your Armory' : `Take a weapon at your Armory: ${K('use')}`), goal: 1, val: (m, me) => (me.weapons.some(w => w) ? 1 : 0), at: (m, me) => { const b = mine(m, me, 'armory'); return b ? { ...mid(m, b), up: 40, say: 'ARMORY' } : null; }, way: true },
+  { text: t => (t ? 'An enemy! Hold the red button' : 'An enemy! Point and click'), goal: 1, val: (m, me) => me.kills, begin: visitor, at: (m, me) => { const g = m.fighters.find(f => f.id === Guide.foe && f.alive); return g ? { x: g.x, y: g.y, up: 30, say: 'ENEMY' } : null; } },
+  { text: (t, m) => (safe(m) > 0 ? `Hearths can be hurt in ${clock(safe(m))}. Get ready` : 'Raid their Hearth. Put it out!'), goal: 1, val: (m, me) => m.teams[me.team].hearths || 0, at: (m, me) => (safe(m) > 0 ? null : (p => p && { ...p, up: 44, say: 'RAID' })(theirs(m, me))), way: true },
 ];
-const G = { doneT: 0, last: -1 };
-const guideOn = () => (Records.guide || 0) < STEPS.length;
+const HINTS = [
+  { id: 'roll', text: t => (t ? 'Roll through a hit' : `${K('roll')} rolls through a hit`), when: (m, me) => m.fighters.some(f => f.alive && f.team !== me.team && f.act && f.act.type === 'swing' && Math.hypot(f.x - me.x, f.y - me.y) < 46), done: me => me.rollT > 0, secs: 6 },
+  { id: 'heal', text: t => (t ? 'Hurt? Tap Heal' : `Hurt? ${K('heal')} heals`), when: (m, me) => me.hp < me.maxHp * 0.6, begin: (m, me) => { if (!me.items.herb && !me.items.elixir) me.items.herb = 1; }, done: me => !!me.act && me.act.type === 'use' || me.hp > me.maxHp * 0.85, secs: 9 },
+];
+const LAST = 99, now20 = g => (g >= 20 && g < 20 + STEPS.length + 1 ? g - 20 : 0);
+const guideOn = () => { const g = Records.guide || 0; return g < 6 || (g >= 20 && g < LAST); };
 function resetGuide() { Records.guide = 0; saveRecords(); }
 
-function updateGuide(m, me, touch, now) {
-  const el = $('guide');
-  const i = Records.guide || 0;
-  if (!me || m.phase !== 'live' || i >= STEPS.length + 1) { if (!el.hidden) el.hidden = true; return; }
-  if (i === STEPS.length) {                          // all done: a last word, then gone for good
-    el.hidden = false;
-    if (G.last !== i) { G.last = i; G.doneT = now; el.className = 'done'; el.innerHTML = `<small>FIRST MATCH</small><b>You've got it!</b><span>Win on points: takedowns, wrecked buildings and enemy Hearths.</span>`; }
-    if (now - G.doneT > 7) { Records.guide = STEPS.length + 1; saveRecords(); el.hidden = true; }
-    return;
-  }
-  const S = STEPS[i], v = Math.min(S.goal, S.val(m, me));
-  if (el.hidden === (me.alive && !me.mech)) el.hidden = !(me.alive && !me.mech);
-  if (G.last !== i) { G.last = i; G.doneT = 0; el.className = ''; }
-  const key = i + ':' + v + ':' + touch;
-  if (el.dataset.key !== key) {
-    el.dataset.key = key;
-    el.innerHTML = `<small>FIRST MATCH · ${i + 1} of ${STEPS.length}</small><b>${S.text(touch)}</b>` + (S.goal > 1 ? `<i style="--p:${Math.round((v / S.goal) * 100)}%"></i><span>${v} / ${S.goal}</span>` : '');
-  }
-  if (v >= S.goal) {                                 // ticked: a moment to see it, then the next step
-    if (!G.doneT) { G.doneT = now; el.classList.add('tick'); play('favor', 0.8); }
-    else if (now - G.doneT > 1.2) { Records.guide = i + 1; saveRecords(); }
-  }
+// Somebody weak walks up to you: an enemy with little health, slow and with only their fists, who swings now and then.
+function visitor(m, me) {
+  const g = m.fighters.find(f => f.team !== me.team && f.ctrl === 'bot' && f.bot); if (!g) return; const S = m.map.tile;
+  for (const d of [130, 100, 70, 45]) for (let k = 0; k < 16; k++) { const a = Math.PI / 2 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 8, x = me.x + Math.cos(a) * d, y = me.y + Math.sin(a) * d; if (x < S * 2 || y < S * 2 || x > m.map.w - S * 2 || y > m.map.h - S * 2 || !lineClear(m.map, me.x, me.y, x, y, -1)) continue;
+    Object.assign(g, { x, y, px: x, py: y, alive: true, respawnT: 0, hp: 45, armor: 0, weapons: [null, null], slot: 0, act: null, cd: 0, shieldT: 0, ctrl: 'visitor' }); Guide.foe = g.id; G.swing = m.time + 1.2; return; }
+}
+function guideInputs(m, me) {
+  const g = Guide.foe && m.fighters.find(f => f.id === Guide.foe); if (!g) return null; if (!g.alive || !me.alive) { if (!g.alive) { g.ctrl = 'bot'; Guide.foe = 0; } return null; }
+  const dx = me.x - g.x, dy = me.y - g.y, d = Math.hypot(dx, dy) || 1, aim = Math.atan2(dy, dx), go = d > 17 ? 0.75 : 0; let atk = false; if (d < 24 && m.time > G.swing) { G.swing = m.time + 1.7; atk = true; }
+  return { [g.id]: { mx: dx / d * go, my: dy / d * go, aim, atk } };
 }
 
-return { guideOn, resetGuide, updateGuide };
+const put = (el, cls, html) => { const key = cls + html; if (G.key === key) return; G.key = key; el.className = cls; el.innerHTML = html; };
+function updateGuide(m, me, touch, now, local) {
+  const el = $('guide'), off = () => { if (!el.hidden) el.hidden = true; Guide.at = null; };
+  if (G.m !== m) { Object.assign(G, { m, i: -1, tick: 0, from: null, hint: null, key: '', near: 0 }); G.shown.clear(); Guide.foe = 0; Guide.at = null; }
+  if (!me || m.phase !== 'live' || !guideOn()) return off();
+  const i = now20(Records.guide || 0), dt = Math.min(0.1, now - (G.now ?? now)); G.now = now; if (!me.alive || me.mech) return off();
+  if (i >= STEPS.length) {                           // all done: what it's about, once
+    if (G.i !== i) { G.i = i; G.tick = now; } el.hidden = false; Guide.at = null; put(el, 'done', '<b>25 points! First to 100 wins</b>'); if (now - G.tick > 6) { Records.guide = LAST; saveRecords(); off(); } return;
+  }
+  // a line for this moment only
+  if (G.hint) { const h = G.hint; el.hidden = false; put(el, h.ok ? 'tick' : '', `<b>${h.of.text(touch)}</b>`); if (!h.ok && h.of.done(me)) { h.ok = now; play('favor', 0.7); } if (h.ok ? now - h.ok > 0.9 : now - h.at > h.of.secs) G.hint = null; return; }
+  if (i > 3) for (const h of HINTS) if (!G.shown.has(h.id) && h.when(m, me)) { G.shown.add(h.id); if (h.begin && local) h.begin(m, me); G.hint = { of: h, at: now, ok: 0 }; return; }
+  const S = STEPS[i], next = () => { Records.guide = 20 + i + 1; saveRecords(); };
+  if (G.i !== i) { G.i = i; G.tick = 0; G.near = 0; G.from = { x: me.x, y: me.y }; if (S.val(m, me) >= S.goal) { G.i = -1; next(); return; } if (S.begin && local) S.begin(m, me); }   // (done already: it never shows)
+  Guide.at = G.tick || !S.at ? null : S.at(m, me, now); Guide.way = !!S.way;
+  if (i === 2 && Guide.at && Math.hypot(Guide.at.x - me.x, Guide.at.y - me.y) < 74) G.near += dt;
+  const v = Math.min(S.goal, S.val(m, me)); el.hidden = false;
+  put(el, G.tick ? 'tick' : '', `<b>${S.text(touch, m)}</b>` + (S.goal > 1 ? `<i style="--p:${Math.round((v / S.goal) * 100)}%"></i>` : ''));
+  if (v >= S.goal) { if (!G.tick) { G.tick = now; play('favor', 0.8); } else if (now - G.tick > 1) next(); }
+}
+
+return { Guide, guideOn, resetGuide, guideInputs, updateGuide };
 })();
 
 // ---- client/online.js ----
@@ -13042,7 +13074,7 @@ function initSettings(box) {
       case 'auto': box.gfx.setAuto(on); break; case 'full': box.window.full(on); break; case 'cap': box.window.setCap(+v); break; case 'fps': Settings.fps = +v; saveSettings(); if (box.fps) box.fps(); break; case 'web-full': box.fullBtn(); break;
       case 'key': S.ask = { a: b.dataset.a, i: +b.dataset.i }; S.note = 'Esc keeps it as it was.'; break; case 'keys-plain': plainKeys(); S.note = ''; break;
       case 'shake': Settings.shake = on; saveSettings(); break; case 'flash': Settings.flash = on; saveSettings(); break; case 'buzz': Settings.buzz = on; saveSettings(); if (on) navigator.vibrate(25); break;
-      case 'chat': setChatMode(v); break; case 'guide': resetGuide(); break; case 'look': box.look(); break; case 'playtest': box.playtest(); break;
+      case 'chat': setChatMode(v); break; case 'guide': resetGuide(); if (box.guide) box.guide(); break; case 'look': box.look(); break; case 'playtest': box.playtest(); break;
       case 'wipe': if (!S.sure) { S.sure = true; quiet = true; break; } Cloud.off = true; try { for (const k of [...Array(localStorage.length)].map((_, i) => localStorage.key(i))) if (k && k.startsWith('arena.') && k !== 'arena.itch.v1') localStorage.removeItem(k); } catch (err) { /* storage off: nothing saved */ } location.reload(); return;
       default: return;
     } if (!quiet) play('click', 0.5); drawSettings();
@@ -13060,6 +13092,7 @@ const { CUSTOM, DEFAULT_LOOK, lookFrom, unlockLevel, UNLOCKS, RARITY } = __share
 const { CRATE_LEVELS } = __shared_progress_js;
 const { myLevel, topLevel, Dev } = __client_menus_js;
 const { drawSettings } = __client_settings_js;
+const { guideOn } = __client_guide_js;
 const { PLAYTEST } = __shared_config_js;
 const { bodyFrames } = __client_body_js;
 const { ellipse, INK, makeSprite, PAL, flameURL } = __client_art_js;
@@ -13069,6 +13102,7 @@ const { Cloud, cloudLine, syncSave } = __client_cloud_js;
 const { Net, Acct, checkOnline, newRoomCode, joinRoom, leaveRoom, send, iLead, signedIn, startAccount, searchNames, addFriend, answerFriend, removeFriend, inviteFriend, forgetProfile } = __client_online_js;
 // THE LOBBY: your own fort in the evening (fort.js), you and your party round the fire; what you wear (Customize) and the Friends page. Your look and name are saved
 // on this device, and with your InspiraPixel account once you're signed in.
+
 
 
 
@@ -13162,7 +13196,7 @@ function drawModes() {
     $('playBtn').textContent = R.phase === 'match' ? 'Join the match' : lead ? 'Play' : `Waiting for ${host ? host.name : 'the leader'}`;
     $('playBtn').disabled = !lead && R.phase !== 'match';
   } else {
-    $('modeNote').textContent = '';
+    $('modeNote').textContent = guideOn() ? 'Your first match shows you how to play' : '';
     $('playBtn').textContent = 'Play'; $('playBtn').disabled = false;
   }
 }
@@ -14244,7 +14278,7 @@ const { Input, bindInput, sample, setBuild, buildTile, mortarSpot, atMortar } = 
 const { sizeHud, initHud, updateHud, updatePieceMenu, drawMini, setMiniMap, feed, toast, banner, bump, itemName, esc, fmtTime } = __client_hud_js;
 const { buildMenu, Settings, saveSettings, matchRules, myLevel, Dev, setDev, howtoHTML, showResults, recordMatch, leaveCost, giveCrates, foundCrate, saveRecords, showRecords, teamTables } = __client_menus_js;
 const { initLobby, drawLobby, fortView, nextTip, lookChoices, playerName, drawLocker, showRoom, autoJoin, startOver, plainRules } = __client_lobby_js;
-const { updateGuide } = __client_guide_js;
+const { updateGuide, guideInputs, guideOn, Guide } = __client_guide_js;
 const { play, unlockAudio, setMuted, isMuted, ambience, SOUND_TEST } = __client_audio_js;
 const { burst: burstIn, chips, sparks, dust, smoke, embers, leaves, motes, star, stepParts, worldParts, setBudget, B: Budget, isWood, WOOD, STONE, EARTH, FIRE } = __client_parts_js;
 const { bodies } = __shared_physics_js;
@@ -14354,9 +14388,10 @@ function startTitle() {
 }
 function startMatch(local) {
   if (inRoom()) return onlinePlay();                 // in a room with friends: the server runs the match
-  if (local !== true && Net.ok && !Dev.on) return searchMatch();   // (local: true only when a search found nothing; a click passes an event)   // online: first, is anybody else looking for a match right now?
+  const first = guideOn() && !Dev.on;                // (the tutorial: a match of your own, with gentle bots)
+  if (local !== true && Net.ok && !Dev.on && !first) return searchMatch();   // (local: true only when a search found nothing; a click passes an event)   // online: first, is anybody else looking for a match right now?
   G.online = false;
-  const cfg = makeConfig(matchRules());
+  const cfg = makeConfig(first ? { ...matchRules(), foes: 'gentle', land: 'green' } : matchRules());
   dip(() => beginMatch(createMatch({ seed: (Math.random() * 2 ** 31) | 0, cfg, people: [{ name: playerName(), look: lookChoices(), lv: myLevel().level }] }), null));
 }
 // Matchmaking: a few seconds to find whoever else is pressing Play (they'll be on other teams), then into the match the
@@ -14492,6 +14527,7 @@ function frameBody(ts) {
         if (G.hitstop > 0) { G.hitstop -= step; G.acc -= step; continue; }
         const inputs = botInputs(m, {});
         if (playing && G.me.ctrl !== 'bot') inputs[G.me.id] = G.me.alive ? sample(m, G.me, toWorld) : { spawn: Input.spawn || 0, pick: Input.pick };   // (tests can hand you to a bot)
+        if (playing) { const q = guideInputs(m, G.me); if (q) Object.assign(inputs, q); }   // (the tutorial's visitor)
         if (G.say && G.say.length && G.me && G.me.ctrl === 'human') inputs[G.me.id] = Object.assign({}, inputs[G.me.id], { say: G.say.shift() });   // a chat line (one a tick)
         stepMatch(m, inputs);
         for (const e of m.events) onEvent(e);
@@ -14530,7 +14566,7 @@ function frameBody(ts) {
     if (behind && !skip) G.bgT = G.time;
     const lob = !!(aimLine && aimLine.toss && aimLine.toss.spot && Input.toss.dragged); if (lob !== G.lob) { G.lob = lob; $('touch').classList.toggle('lob', lob); $('hud').classList.toggle('lob', lob); }   // (aiming a mortar on a phone: the other buttons and the rest fade, so the ring shows through)
     if (aimLine && aimLine.toss && aimLine.toss.spot) { const me = G.me, at = mortarSpot(m, me, toWorld); if (at) aimLine.toss.spot = at; }
-    if (!skip) drawWorld(V, m, { x: G.cam.x + sx, y: G.cam.y + sy }, G.fx, { time: G.time, dt, alpha: G.alpha, terrain: G.terrain, extra: G.online && G.play ? G.play.ghosts : null, viewer: G.viewer, me: playing ? G.me : null, aimLine, mtime: m.time, ghost: G.ghost, targetId: Input.aimInfo.target, lobby: !$('menu').hidden, own: !behind });
+    if (!skip) drawWorld(V, m, { x: G.cam.x + sx, y: G.cam.y + sy }, G.fx, { time: G.time, dt, alpha: G.alpha, terrain: G.terrain, extra: G.online && G.play ? G.play.ghosts : null, viewer: G.viewer, me: playing ? G.me : null, aimLine, mtime: m.time, ghost: G.ghost, targetId: Input.aimInfo.target, guide: playing && !G.paused ? Guide : null, lobby: !$('menu').hidden, own: !behind });
     took('draw', tDraw);
     if (behind && !skip) soften(V);
     else if (!behind && !$('lobbyBg').hidden) $('lobbyBg').hidden = true;
@@ -14558,7 +14594,7 @@ function frameBody(ts) {
       }
       else updatePieceMenu(m, G.me, null);
       if (G.time - G.miniT > 0.1) { G.miniT = G.time; drawMini(m, G.me, G.time); }
-      updateGuide(m, G.me, Input.mode === 'touch', G.time);
+      updateGuide(m, G.me, Input.mode === 'touch', G.time, !G.online);
       // the scoreboard: while Tab is held, or tapped open on a phone (tap the scores at the top)
       const showBoard = (G.boardKey || G.boardTap) && m.phase !== 'countdown' && $('results').hidden && !G.paused;
       hide($('board'), !showBoard);
@@ -15377,7 +15413,7 @@ function boot() {
   const W = globalThis.HF_NATIVE && globalThis.HF_NATIVE.full ? globalThis.HF_NATIVE : null, X = V.gfx, fps = () => { document.body.classList.toggle('noperf', !fpsMode()); G.perfLine = ''; };
   if (X) { const g = Settings.gfx || {}; X.auto = g.auto !== false; X.set(g.n ?? 3); X.tuned = () => { Settings.gfx = { n: X.level(), auto: true }; saveSettings(); drawSettings(true); }; V.noFlash = Settings.flash === false; }
   if (W && Settings.cap) W.cap(Settings.cap); if (W && Settings.window) W.full(false);
-  initSettings({ fps, look: startOver, playtest: plainRules, closed: () => { V.noFlash = Settings.flash === false; },
+  initSettings({ fps, guide: () => showRoom(), look: startOver, playtest: plainRules, closed: () => { V.noFlash = Settings.flash === false; },
     gfx: X ? { steps: X.steps, level: X.level, set: n => { X.auto = false; X.set(n); Settings.gfx = { n, auto: false }; saveSettings(); }, auto: () => X.auto, setAuto: on => { X.auto = on; if (on) X.again(); Settings.gfx = { n: X.level(), auto: on }; saveSettings(); } } : null,
     window: W ? { isFull: W.isFull, full: on => { W.full(on); Settings.window = !on; saveSettings(); }, cap: () => Settings.cap || 0, setCap: n => { Settings.cap = n; W.cap(n); saveSettings(); } } : null,
     fullBtn: !W && fsOk && !ITCH ? toggleFs : null });
