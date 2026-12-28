@@ -8,7 +8,7 @@ import { clamp } from '../shared/util.js';
 
 const MAX = 4096, N = 12;                                // N numbers each: x y z vx vy vz life max kind size seed team
 export const Bits = { n: 0, d: new Float32Array(MAX * N), out: new Float32Array(MAX * 8), cap: 2400 };
-const R = Math.random, K = { ember: 0, spark: 1, pollen: 2, fly: 3, snow: 4, sand: 5, leaf: 6, ash: 7, flake: 8 };
+const R = Math.random, K = { ember: 0, spark: 1, pollen: 2, fly: 3, snow: 4, sand: 5, leaf: 6, ash: 7, moth: 8 };
 const hex = h => { const n = parseInt(h.slice(1), 16); return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255].map(v => v ** 2.2); };
 const FLAME = TEAMS.map(t => t.flame.map(hex)), WARM = [hex('#ff5a1c'), hex('#ff9a3c'), hex('#ffe08a')], LEAF = [hex('#6d9a3e'), hex('#c8a03a'), hex('#b8682a')], DUNE = hex('#e8cc94'), WHITE = [0.86, 0.93, 1];
 function put(kind, x, y, z, vx, vy, vz, max, size = 1, team = -1) {
@@ -23,7 +23,7 @@ export function feedBits(m, fx, x0, y0, w, h, dt, t, much, hour, wind) {
   Bits.cap = Math.round(300 + 3600 * much);
   for (const b of Object.values(m.builds)) {
     const s = sizeOf(b.kind) * TS, x = b.tx * TS + s / 2, y = b.ty * TS + s; if (!near(x, y)) continue;
-    if (b.kind === 'hearth') { const k = 0.4 + 0.6 * b.hp / b.maxHp; for (let i = often(20 * k); i > 0; i--) put(K.ember, x + (R() - 0.5) * 9, y - 6, 8 + R() * 8, (R() - 0.5) * 10, (R() - 0.5) * 4, 20 + R() * 34, 1.2 + R() * 1.9, R() < 0.16 ? 2 : 1, b.team); for (let i = often(1.4); i > 0; i--) put(K.ash, x, y - 6, 20, (R() - 0.5) * 8, 0, 16 + R() * 12, 3 + R() * 2); }
+    if (b.kind === 'hearth') { const k = 0.4 + 0.6 * b.hp / b.maxHp; for (let i = often(20 * k); i > 0; i--) put(K.ember, x + (R() - 0.5) * 9, y - 6, 8 + R() * 8, (R() - 0.5) * 10, (R() - 0.5) * 4, 20 + R() * 34, 1.2 + R() * 1.9, R() < 0.16 ? 2 : 1, b.team); if (hour > 0.8 && land !== 'snow') for (let i = often(1.1 * Math.min(1, (hour - 0.8) * 1.5)); i > 0; i--) put(K.moth, x + (R() - 0.5) * 70, y + (R() - 0.5) * 34, 18 + R() * 18, x, y - 6, 0, 5 + R() * 6, 1); for (let i = often(1.4); i > 0; i--) put(K.ash, x, y - 6, 20, (R() - 0.5) * 8, 0, 16 + R() * 12, 3 + R() * 2); }
     else if (b.kind === 'armory') { for (let i = often(3.2); i > 0; i--) put(K.ember, x + 9, y - 6, 34, (R() - 0.5) * 6, 0, 14 + R() * 16, 0.9 + R(), 1); }
     else if (b.kind === 'turret') for (let i = often(3); i > 0; i--) put(K.ember, x + (R() - 0.5) * 6, y, 44, (R() - 0.5) * 8, 0, 12 + R() * 14, 0.8 + R() * 0.8, 1, b.team);
   }
@@ -48,15 +48,17 @@ export function stepBits(dt, t, wind) {
     if (k === K.ember || k === K.ash) { d[i + 3] += (Math.sin(t * 2.6 + s) * 16 + 9 * wind - d[i + 3]) * dt * 1.6; d[i + 5] += (14 - d[i + 5]) * dt * 0.9; }
     else if (k === K.spark) { d[i + 5] -= 330 * dt; if (d[i + 2] < 0) { d[i + 2] = 0; d[i + 5] *= -0.45; d[i + 3] *= 0.6; d[i + 4] *= 0.6; } }
     else if (k === K.pollen || k === K.fly) { const q = k === K.fly ? 13 : 5; d[i + 3] += (Math.sin(t * 0.9 + s) * q + (k === K.pollen ? 6 * wind + 3 : 0) - d[i + 3]) * dt; d[i + 4] += (Math.cos(t * 0.7 + s * 1.7) * q * 0.6 - d[i + 4]) * dt; d[i + 5] += (Math.sin(t * 1.3 + s * 2.3) * 5 - d[i + 5]) * dt; }
+    else if (k === K.moth) { const q = t * (1.7 + (s % 1)) + s, r = 13 + 9 * Math.sin(t * 0.8 + s * 3); d[i] = d[i + 3] + Math.cos(q) * r + Math.sin(t * 11 + s) * 2.2; d[i + 1] = d[i + 4] + Math.sin(q) * r * 0.5; d[i + 2] = 20 + 9 * Math.sin(t * 1.9 + s * 2) + Math.sin(t * 13 + s * 5) * 1.6; }
     else if (k === K.snow) { d[i + 3] += Math.sin(t * 1.6 + s) * 10 * dt; if (d[i + 2] <= 0) { d[i + 2] = 0; d[i + 5] = 0; d[i + 3] = 0; d[i + 6] = Math.min(d[i + 6], 0.7); } }
     else if (k === K.leaf) { d[i + 3] = Math.sin(t * 2.4 + s) * 16 + 10 * wind + 5; d[i + 5] = -7 - 4 * Math.sin(t * 4.8 + s * 2); if (d[i + 2] <= 0) { d[i + 2] = 0; d[i + 3] = 0; d[i + 5] = 0; } }
-    d[i] += d[i + 3] * dt; d[i + 1] += d[i + 4] * dt; d[i + 2] += d[i + 5] * dt;
+    if (k !== K.moth) { d[i] += d[i + 3] * dt; d[i + 1] += d[i + 4] * dt; d[i + 2] += d[i + 5] * dt; }
     if (n !== j) for (let q = 0; q < N; q++) d[n * N + q] = d[i + q];
     const e = n * N, z = n * 8; let c = WHITE, al = 1, size = d[e + 9];
     if (k === K.ember || k === K.spark) { const F = d[e + 11] >= 0 ? FLAME[d[e + 11]] : WARM; c = a > 0.7 ? F[2] : a > 0.32 ? F[1] : F[0]; al = 1 + Math.min(1, a * 3) * (Math.sin(t * 17 + s * 9) > -0.75 ? 1 : 0.35); if (a < 0.4) size = 1; }
     else if (k === K.ash) { c = [0.2, 0.18, 0.17]; al = 0.5 * Math.min(1, a * 3); }
     else if (k === K.pollen) { c = [1, 0.86, 0.46]; al = 1 + 0.42 * Math.sin(Math.min(1, a) * 3.14) * (0.6 + 0.4 * Math.sin(t * 2 + s)); }
     else if (k === K.fly) { c = [0.62, 1, 0.22]; const b = Math.sin(t * 2.1 + s * 3); al = 1 + clamp(b * 1.4 - 0.1, 0, 1) * Math.min(1, a * 5); }
+    else if (k === K.moth) { c = [0.92, 0.80, 0.58]; al = 1 + 0.62 * Math.min(1, a * 5, (1 - a) * 6) * (Math.sin(t * 34 + s) > -0.2 ? 1 : 0.45); }
     else if (k === K.snow) al = 0.85 * Math.min(1, a * 8, (1 - a) * 12);
     else if (k === K.sand) { c = DUNE; al = 0.42 * Math.sin(a * 3.14); }
     else if (k === K.leaf) { c = LEAF[Math.floor(s) % 3]; al = Math.min(1, a * 5); if (Math.sin(t * 5 + s) > 0.2) size = 1; }

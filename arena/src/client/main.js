@@ -56,7 +56,7 @@ function wakeTurrets(m, fx, dt) {
   }
   for (const [id, w] of fx.wakes) if (!near.has(id) && G.time - w.last > 2) fx.wakes.delete(id);   // (not on and off at the edge of it)
 }
-const newFx = () => ({ hops: [], slashes: [], parts: [], rings: [], booms: [], spells: [], nums: [], corpses: [], flashes: new Map(), trails: new Map(), pose: new Map(), wobble: new Map(), grows: new Map(), pulse: new Map(), born: new Map(), falls: [], crumbles: [], whistled: new Set(), lobbed: new Map(), wakes: new Map(), flash: 0, hurt: 0 });
+const newFx = () => ({ hops: [], slashes: [], parts: [], rings: [], booms: [], spells: [], nums: [], corpses: [], flashes: new Map(), trails: new Map(), pose: new Map(), wobble: new Map(), grows: new Map(), pulse: new Map(), born: new Map(), falls: [], crumbles: [], whistled: new Set(), lobbed: new Map(), wakes: new Map(), burn: new Map(), flash: 0, hurt: 0 });
 const G = {
   state: 'title', m: null, me: null, viewer: null, byId: new Map(), terrain: null, cam: { x: 0, y: 0 }, shake: 0, hitstop: 0,
   paused: false, acc: 0, last: 0, time: 0, fx: newFx(), resultsAt: 0, recorded: false, titleSwitch: 0, titleOverAt: 0,

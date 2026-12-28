@@ -9,10 +9,10 @@ import { firstBlock, bodies } from '../shared/physics.js';
 import { hiddenFrom, weaponOf, spellOf, manning, blinkSpot, chargeOf } from '../shared/combat.js';
 import { hearthSafe, sizeOf, isBuilding, claimOf, pieceAt } from '../shared/build.js';
 import { lerp, clamp, angDiff } from '../shared/util.js';
-import { mechSprite, mechShift, MECH_SLAM, dropSprites, spritesKept, solidCanvas, groundShadow, buildingSprite, mortarMouth, mortarFire, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, doorTile, doorBlock, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR, h2, pixelsOf, STARRY, mkCanvas, treeKind } from './art.js';
+import { mechSprite, mechShift, MECH_SLAM, dropSprites, spritesKept, solidCanvas, groundShadow, buildingSprite, mortarMouth, mortarFire, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, battered, doorTile, doorBlock, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR, h2, pixelsOf, STARRY, mkCanvas, treeKind } from './art.js';
 import { bodyFrames, place, strideOf } from './body.js';
 import { Land, drawPrints, drawAir } from './land.js';
-import { B as Budget, drawParts, motes, dust, smoke, flames, EARTH } from './parts.js';
+import { B as Budget, drawParts, motes, dust, smoke, flames, bonfire, EARTH } from './parts.js';
 import { drawText, textSprite } from './font.js';
 import { dressed, drawAura, fireCols, spellCols, skinOf, drawSlash, drawStreak } from './skins.js';
 import { drawComet, drawGather, drawWard, drawSpellGround, drawSpell } from './spells.js';
@@ -308,7 +308,7 @@ function wear(ctx, k, v, cx, by, frac, h) {
 // A felled tree tips over from its stump, slowly then fast, and lands as a log with its crown squashed on the
 // ground; it bounces once, lies there a moment and fades.
 function drawFall(ctx, map, fl, viewer) {
-  const TS = map.tile, h = h2(fl.tx + map.seed, fl.ty), v = h % 9, cx = fl.tx * TS + 8 + ((h >> 8) % 3) - 1, by = (fl.ty + 1) * TS;
+  const TS = map.tile, h = h2(fl.tx + map.seed, fl.ty), v = h % 9, cx = fl.tx * TS + 8 + ((h >> 8) % 7) - 3, by = (fl.ty + 1) * TS;
   const after = fl.a - FALL;
   let alpha = after > LIE ? clamp(1 - (after - LIE) / FADE, 0, 1) : 1;
   if (alpha <= 0) return;
@@ -325,7 +325,7 @@ function drawFall(ctx, map, fl, viewer) {
 }
 // A broken rock: it squashes for a blink, then bursts into solid chunks that tumble, settle and fade.
 export function crumbleFx(map, tx, ty) {
-  const TS = map.tile, h = h2(tx + map.seed, ty), x = tx * TS + 8 + ((h >> 8) % 3) - 1, y = (ty + 1) * TS - 2, chunks = [];
+  const TS = map.tile, h = h2(tx + map.seed, ty), x = tx * TS + 8 + ((h >> 8) % 7) - 3, y = (ty + 1) * TS - 2, chunks = [];
   for (let i = 0; i < 9; i++) {
     const a = Math.random() * Math.PI * 2, sp = 25 + Math.random() * 55, big = i < 3;
     chunks.push({ x: x + Math.cos(a) * 3, y: y + Math.sin(a) * 2, z: 4 + Math.random() * 6, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.5, vz: 40 + Math.random() * 60,
@@ -342,7 +342,7 @@ export function stepCrumble(cr, dt) {
   return cr.a < CRUMBLE;
 }
 function drawCrumble(ctx, map, cr) {
-  const TS = map.tile, h = h2(cr.tx + map.seed, cr.ty), v = h % 9, cx = cr.tx * TS + 8 + ((h >> 8) % 3) - 1, by = (cr.ty + 1) * TS;
+  const TS = map.tile, h = h2(cr.tx + map.seed, cr.ty), v = h % 9, cx = cr.tx * TS + 8 + ((h >> 8) % 7) - 3, by = (cr.ty + 1) * TS;
   if (cr.a < 0.08) {                                  // the blink before it gives way: squashed and pale
     const s = rockSprite(v), q = 1 - cr.a / 0.08 * 0.35;
     ctx.save(); ctx.translate(cx, by); ctx.scale(1 + (1 - q) * 0.4, q); ctx.drawImage(s.c, -s.ax, -s.ay); ctx.restore();
@@ -362,7 +362,7 @@ function drawCrumble(ctx, map, cr) {
 
 export function drawWorld(V, m, cam, fx, o) {
   const ctx = V.ctx, W = V.w + 1, H = V.h + 1, t = o.time, alpha = o.alpha, map = m.map, TS = map.tile, S = V.scale;
-  o.fx = fx; lookUpSkins(m);
+  o.fx = fx; o.lit = !!(V.gfx && V.gfx.on); lookUpSkins(m);
   const X = V.gfx && V.gfx.on ? V.gfx : null, ui = X ? X.ui : ctx;   // (ui: names, bars, numbers, aiming: over the light, on a layer of their own)
   const camX = Math.floor(cam.x), camY = Math.floor(cam.y);
   V.put(V.canvas, -Math.round((cam.x - camX) * S), -Math.round((cam.y - camY) * S));
@@ -476,7 +476,7 @@ export function drawWorld(V, m, cam, fx, o) {
     for (const [i, g] of fx.grows) {                     // a tree or rock growing back: its shadow grows with it
       const v = map.tiles[i];
       if (v !== T.TREE && v !== T.ROCK) continue;
-      const tx = i % map.n, ty = Math.floor(i / map.n), hh = h2(tx + map.seed, ty), cx = tx * TS + 8 + ((hh >> 8) % 3) - 1, by = (ty + 1) * TS;
+      const tx = i % map.n, ty = Math.floor(i / map.n), hh = h2(tx + map.seed, ty), cx = tx * TS + 8 + ((hh >> 8) % 7) - 3, by = (ty + 1) * TS;
       if (!inView(cx, by)) continue;
       const s = groundShadow(v === T.TREE ? 'tree' : 'rock', hh % 9), k = backOut(clamp(g / GROW, 0, 1));
       ctx.drawImage(s.c, cx - s.ax * k, by - s.ay * k, s.c.width * k, s.c.height * k);
@@ -593,7 +593,7 @@ function drawItem(ctx, m, e, fx, o, tags) {
   if (fade < 1) ctx.globalAlpha = fade;
   // A hit makes a tree or rock shiver for a moment; one growing back swells up from the ground.
   const wob = fx.wobble.get(i), shake = wob ? Math.round(Math.sin(wob.a * 60) * 1.5 * (1 - wob.a / WOBBLE)) * wob.dir : 0;
-  const cx = bx + ((h >> 8) % 3) - 1 + shake, grow = fx.grows.get(i);
+  const cx = bx + ((h >> 8) % 7) - 3 + shake, grow = fx.grows.get(i);
   if (grow !== undefined && (e.k === T.TREE || e.k === T.ROCK)) {
     const k = backOut(clamp(grow / GROW, 0, 1));
     ctx.save(); ctx.translate(cx, by); ctx.scale(k, k); ctx.drawImage(s.c, -s.ax, -s.ay); ctx.restore();
@@ -660,7 +660,7 @@ function drawOver(ctx, m, fx, o, see) {
     if (!see(fi.x, fi.y, fi.r * 1.4, fi.r + 12)) continue;
     const k = clamp(fi.t / 0.8, 0, 1) * clamp((fi.max + 0.1 - fi.t) * 5, 0.3, 1), n = fi.hot ? 3 : 8;   // (it catches quickly, and dies down at the end)
     const F = fireArt(fi, n);
-    ctx.globalAlpha = 0.16 + 0.05 * Math.sin(t * 11 + fi.id); disc(ctx, fi.x, fi.y, fi.r * 1.35, fi.r * 0.8, '#ffb347'); ctx.globalAlpha = 1;
+    if (!o.lit) { ctx.globalAlpha = 0.16 + 0.05 * Math.sin(t * 11 + fi.id); disc(ctx, fi.x, fi.y, fi.r * 1.35, fi.r * 0.8, '#ffb347'); ctx.globalAlpha = 1; }
     for (const [x, y, i] of F.at) if (see(x, y, 14)) flames(ctx, x, y + 2, 7 - (i % 3), (8 + (i * 5) % 6) * k, t + i, flameCols(fireSkin(fi.owner)), i * 3 + fi.id);
   }
   // ---- swing trails, sparks, numbers ----
@@ -716,7 +716,7 @@ function shadeNear(map, bx, by, bw, bh, growing) {
     const v = map.tiles[ty * n + tx], kind = SHADOW_OF[v];
     if (!kind || (growing && growing.has(ty * n + tx))) continue;   // (growing back: not in the ground yet)
     const hh = h2(tx + map.seed, ty), sh = groundShadow(kind, hh % 9);
-    const sx = Math.round(tx * TS + 8 + ((hh >> 8) % 3) - 1 - sh.ax), sy = Math.round((ty + 1) * TS - (v === T.BUSH ? 3 : 0) - sh.ay);
+    const sx = Math.round(tx * TS + 8 + ((hh >> 8) % 7) - 3 - sh.ax), sy = Math.round((ty + 1) * TS - (v === T.BUSH ? 3 : 0) - sh.ay);
     if (sx < bx + bw && sx + sh.c.width > bx && sy < by + bh && sy + sh.c.height > by) out.push({ c: sh.c, x: sx, y: sy });
   }
   return out;
@@ -829,6 +829,20 @@ function safeRing(col, k) {
   for (let i = 0; i < n; i++) { const a = ((i + q * 2) / n) * Math.PI * 2; x.globalAlpha = 0.45 + 0.35 * Math.sin((i - q * 9) * Math.PI * 2 / 11 * 3); x.fillStyle = i % 2 ? '#ffffff' : col; x.fillRect(Math.round(17 + Math.cos(a) * r), Math.round(10 + Math.sin(a) * r * 0.55), 1, 1); }
   return c;
 }
+// How beaten up it looks: whole, chipped, broken, or nearly down.
+const hurtOf = b => { const k = b.hp / b.maxHp; return k > 0.8 ? 0 : k > 0.55 ? 1 : k > 0.28 ? 2 : 3; };
+// Fire takes hold of whatever wood it's burning against, and leaves it black. (Only a look: what the fire does to it is the match's own business.)
+// k: how blackened (stays); on: how strongly it's burning just now (dies down a few seconds after the fire's gone).
+export function burnOf(m, b, x, y, t, o) {
+  const B = o.fx && o.fx.burn; if (!B) return null; let q = B.get(b.id); const big = isBuilding(b.kind) ? 12 : 4;
+  if (!m.fires.length && !q) return null; if (q && q.t === t) return q;
+  let near = 0; for (const f of m.fires) if (!f.hot && f.team !== b.team && Math.hypot(f.x - x, (f.y - y) * 1.3) < f.r + big + 6) { near = 1; break; }
+  if (!q) { if (!near) return null; B.set(b.id, q = { k: 0, on: 0, t }); }
+  const dt = Math.min(0.1, t - q.t); q.t = t; if (near) { q.k = Math.min(1, q.k + dt * 0.42); q.on = Math.min(1, q.on + dt * 2.2); } else q.on = Math.max(0, q.on - dt * 0.3); q.x = x; q.y = y; q.big = big > 4; return q;
+}
+function wallFire(ctx, cx, foot, size, q, t, seed) {
+  const wide = size > 1 ? 13 : 5, n = size > 1 ? 4 : 2; for (let i = 0; i < n; i++) { const h = h2(seed, i * 7 + 3), x = cx - wide + (h % (wide * 2 + 1)), y = foot - 3 - ((h >> 5) % (size > 1 ? 24 : 13)), s = (0.55 + ((h >> 9) % 50) / 100) * q.on; if (s > 0.12) flames(ctx, x, y, size > 1 ? 9 : 7, 3 + 9 * s, t * (0.9 + (h % 3) * 0.1), FIRE_COLS, h % 19); }
+}
 function drawPieceNow(ctx, m, b, t, o, tags) {
   const map = m.map, TS = map.tile, tm = TEAMS[b.team], x0 = b.tx * TS, by = (b.ty + 1) * TS, cx = x0 + TS / 2;
   const shake = t - b.hitT < 0.15 ? (Math.floor(t * 60) % 2 ? 1 : -1) : 0;
@@ -837,7 +851,7 @@ function drawPieceNow(ctx, m, b, t, o, tags) {
   const y0 = b.ty * TS, mask = joinMask(map, b.tx, b.ty);
   if (isBuilding(b.kind)) {
     const gun = b.kind === 'mortar' ? manning(m, b) : null, lean = gun ? Math.round(Math.cos(gun.aim) * 2) : 0, left = b.kind === 'mortar' ? (b.ready || 0) - m.time : 0;   // (a mortar leans the way it's aimed; left: until it's loaded)
-    const s = buildingSprite(b.kind, tm.color, tm.shade, tm.light, lean, b.kind === 'turret' ? 1 : b.kind !== 'mortar' ? 0 : left <= 0 ? 2 : left < SHELL.every * 0.55 ? 1 : 0), bot = (b.ty + 2) * TS, pa = o.fx && o.fx.pulse.get(b.id);
+    const hurt = b.kind === 'mortar' || b.kind === 'turret' ? 0 : hurtOf(b), burn = burnOf(m, b, x0 + TS, by + 6, t, o), char = burn ? Math.round(burn.k * 3) : 0, whole = buildingSprite(b.kind, tm.color, tm.shade, tm.light, lean, b.kind === 'turret' ? 1 : b.kind !== 'mortar' ? 0 : left <= 0 ? 2 : left < SHELL.every * 0.55 ? 1 : 0), s = hurt || (char && b.kind !== 'mortar' && b.kind !== 'turret') ? battered(whole, hurt, v, true, char, false, 1) : whole, bot = (b.ty + 2) * TS, pa = o.fx && o.fx.pulse.get(b.id);
     if (pa !== undefined) {                            // a payout: a little squash and stretch
       const k = Math.sin((pa / 0.4) * Math.PI);
       ctx.save(); ctx.translate(x0 + TS, bot); ctx.scale(1 + 0.07 * k, 1 - 0.1 * k); ctx.drawImage(s.c, -TS - s.ax, -s.ay); ctx.restore();
@@ -868,36 +882,38 @@ function drawPieceNow(ctx, m, b, t, o, tags) {
         flames(ctx, mx, F.low, 9, 5 + 9 * lit, t, EMBER, b.id); ctx.restore();
       }
     }
-    if (b.hp < b.maxHp * 0.5) { pline(ctx, x0 + 8, bot - 16, x0 + 13, bot - 9, INK); pline(ctx, x0 + 13, bot - 9, x0 + 11, bot - 4, INK); }
+    if (b.hp < b.maxHp * 0.5 && !hurt) { pline(ctx, x0 + 8, bot - 16, x0 + 13, bot - 9, INK); pline(ctx, x0 + 13, bot - 9, x0 + 11, bot - 4, INK); }
+    if (burn && burn.on > 0) wallFire(ctx, x0 + TS, bot, 2, burn, t, b.id);
     if (t - b.hitT < 3) tag(tags, x0 + TS, bot - 42, c => bar(c, x0 + TS, bot - (b.kind === 'tower' ? 66 : b.kind === 'turret' ? 62 : 42), 22, b.hp / b.maxHp, tm.light));
     return;
   }
-  if (b.kind === 'wall') { const s = palisadeTile(mask, tm.color); ctx.drawImage(s.c, x0 - s.ax + shake, y0 - s.ay); }
+  const hurt = b.kind === 'hearth' ? 0 : hurtOf(b), burn = b.kind === 'hearth' ? null : burnOf(m, b, x0 + TS / 2, by - 6, t, o), char = burn ? Math.round(burn.k * 3) : 0, worn = (s, wood, through) => (hurt || (char && wood) ? battered(s, hurt, v, wood, wood ? char : 0, through) : s);
+  if (b.kind === 'wall') { const s = worn(palisadeTile(mask, tm.color), true, !!(mask & 1)); ctx.drawImage(s.c, x0 - s.ax + shake, y0 - s.ay); }
   else if (b.kind === 'stone') {
     const mask = (stoneish(b.tx, b.ty - 1) ? 1 : 0) | (stoneish(b.tx + 1, b.ty) ? 2 : 0) | (stoneish(b.tx, b.ty + 1) ? 4 : 0) | (stoneish(b.tx - 1, b.ty) ? 8 : 0);
-    const s = wallSprite(mask, v % 8, tm.color);
+    const s = worn(wallSprite(mask, v % 8, tm.color), false, !!(mask & 1));
     ctx.drawImage(s.c, x0 - s.ax + shake, by - s.ay);
   } else if (b.kind === 'door') {
     const open = m.fighters.some(f => f.alive && f.team === b.team && Math.abs(f.x - cx) < 14 && Math.abs(f.y - (by - 8)) < 14);
     const wallish = (x, y) => { const v = map.sKind[y * map.n + x]; return v >= 1 && v <= 3; };   // a door turns along its wall, stone included
     const turn = (wallish(b.tx, b.ty - 1) ? 1 : 0) | (wallish(b.tx + 1, b.ty) ? 2 : 0) | (wallish(b.tx, b.ty + 1) ? 4 : 0) | (wallish(b.tx - 1, b.ty) ? 8 : 0);
     if ((turn & 5) && !(turn & 10) && (stoneish(b.tx, b.ty - 1) || stoneish(b.tx, b.ty + 1))) {   // in an up-down stone run: a block like the stones
-      const s = doorBlock(open, tm.color, stoneish(b.tx, b.ty + 1)); ctx.drawImage(s.c, x0 - s.ax + shake, by - s.ay);
-    } else { const s = doorTile(mask, open, tm.color, turn); ctx.drawImage(s.c, x0 - s.ax + shake, y0 - s.ay); }
+      const s = worn(doorBlock(open, tm.color, stoneish(b.tx, b.ty + 1)), false, true); ctx.drawImage(s.c, x0 - s.ax + shake, by - s.ay);
+    } else { const s = worn(doorTile(mask, open, tm.color, turn), true, !!(mask & 1)); ctx.drawImage(s.c, x0 - s.ax + shake, y0 - s.ay); }
   } else if (b.kind === 'hearth') {
     const s = hearthSprite(tm.color), fl = tm.flame; ctx.drawImage(s.c, Math.round(cx - s.ax) + shake, by - s.ay - 4);
     const k = 0.4 + 0.6 * (b.hp / b.maxHp), fy = by - 9;
-    ctx.globalAlpha = 0.13 + 0.04 * Math.sin(t * 9 + b.id); disc(ctx, cx, by - 6, 22, 11, fl[1]); ctx.globalAlpha = 1;   // its glow on the ground
-    flames(ctx, cx, fy, 11, 5 + 9 * k, t, fl, b.id);       // the fire, in the team's colour, lower as it's beaten down
+    if (!o.lit) { ctx.globalAlpha = 0.13 + 0.04 * Math.sin(t * 9 + b.id); disc(ctx, cx, by - 6, 26, 13, fl[1]); ctx.globalAlpha = 1; }   // its glow on the ground (the Windows version has real light)
+    bonfire(ctx, cx, fy + 3, b.hp / b.maxHp, t, fl, b.id);       // the fire, in the team's colour, lower as it's beaten down
     if (hearthSafe(m)) {                                   // safe start: a shimmering ring nobody can get through
       const c = safeRing(tm.light, Math.floor(t * 32) % RING_N); ctx.drawImage(c, Math.round(cx) - 17, Math.round(by - 7) - 10);
     }
     if (h2(b.id, Math.floor(t * 4)) % 3 === 0) { ctx.fillStyle = fl[2]; ctx.fillRect(cx - 3 + (h2(9, Math.floor(t * 4)) % 7), fy - 12 - Math.floor((t * 20) % 6), 1, 1); }
   }
-  // cracks when badly damaged, a bar when recently hit
-  if (b.hp < b.maxHp * 0.5 && b.kind !== 'hearth') { pline(ctx, x0 + 4, by - 14, x0 + 8, by - 8, INK); pline(ctx, x0 + 8, by - 8, x0 + 6, by - 4, INK); }
+  if (burn && burn.on > 0 && b.kind !== 'stone') wallFire(ctx, cx, by, 1, burn, t, b.id);
+  // a bar when recently hit
   if (t - b.hitT < 3 || (b.kind === 'hearth' && b.hp < b.maxHp)) {
-    const top = b.kind === 'hearth' ? by - 46 : by - 32;
+    const top = b.kind === 'hearth' ? by - 56 : by - 32;
     tag(tags, cx, top, c => bar(c, cx, top, b.kind === 'hearth' ? 22 : 14, b.hp / b.maxHp, b.kind === 'hearth' ? tm.flame[1] : tm.light));
   }
 }

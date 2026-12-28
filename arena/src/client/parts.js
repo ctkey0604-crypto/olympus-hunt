@@ -153,6 +153,27 @@ export function flames(ctx, cx, y, w, h, t, cols, seed = 0) {
   ctx.drawImage(c, Math.round(cx - w / 2) - 1, Math.round(y) - c.height);
 }
 
+// A HEARTH'S FIRE: a bonfire, not a candle. Tongues of flame climb, sway, thin out and tear loose at the top; a pale heart at the bottom. k: how
+// big it burns (0 to 1: how whole the Hearth is). Worked out once for each colour and size, as a loop of 18 pictures, each made the first time it's shown.
+const BON = 18, BW = 27, BH = 44, bonArt = new Map();
+const lat = (x, y, s) => { let n = (x * 374761393 + y * 668265263 + s * 1274126177) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
+const smoothNoise = (x, y, per, s) => { const xi = Math.floor(x), yi = Math.floor(y), u = x - xi, v = y - yi, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v), w = q => ((q % per) + per) % per; const p = (i, j) => lat(xi + i, w(yi + j), s); return (p(0, 0) * (1 - a) + p(1, 0) * a) * (1 - b) + (p(0, 1) * (1 - a) + p(1, 1) * a) * b; };
+const darker = (h, k) => { const n = parseInt(h.slice(1), 16); return '#' + [n >> 16, (n >> 8) & 255, n & 255].map(v => Math.round(v * k).toString(16).padStart(2, '0')).join(''); };
+function bonPic(cols, lvl, f) {
+  let L = bonArt.get(cols); if (!L) { if (bonArt.size > 16) bonArt.clear(); bonArt.set(cols, L = []); } const F = L[lvl] || (L[lvl] = []); if (F[f]) return F[f];
+  const c = document.createElement('canvas'); c.width = BW; c.height = BH; const g = c.getContext('2d'), tall = 15 + lvl * 3.4, wide = 7 + lvl * 0.85, mid = (BW - 1) / 2, q = f / BON, I = new Float32Array(BW * BH);
+  for (let j = 0; j < BH; j++) for (let i = 0; i < BW; i++) {
+    const up = BH - 2 - j, v = up / tall; if (up < 0 || v > 1.3) continue;
+    const sway = Math.sin(q * 6.2832 + v * 3.1) * 1.9 * v + Math.sin(q * 12.5664 - v * 5) * 0.8 * v, x = i - mid - sway;
+    const w = wide * (v < 0.16 ? 0.72 + v * 1.75 : Math.pow(Math.max(0, 1.16 - v) / 1.0, 0.72)), n = smoothNoise(x * 0.27 + 40, up * 0.17 - q * 6, 6, 3) * 0.62 + smoothNoise(x * 0.55 + 90, up * 0.36 - q * 12, 12, 8) * 0.38;   // (each goes a whole number of turns: the loop has no seam)
+    I[j * BW + i] = 0.78 * (1 - Math.abs(x) / Math.max(0.5, w)) + (n - 0.5) * (0.5 + 1.7 * v) - v * 0.30 + 0.12;
+  }
+  const at = (i, j) => (i < 0 || j < 0 || i >= BW || j >= BH ? 0 : I[j * BW + i]), rim = darker(cols[0], 0.42);
+  for (let j = 0; j < BH; j++) for (let i = 0; i < BW; i++) { const a = at(i, j); let col = null; if (a > 0.72) col = '#fff6d0'; else if (a > 0.47) col = cols[2]; else if (a > 0.22) col = cols[1]; else if (a > 0.02) col = cols[0]; else if (at(i - 1, j) > 0.02 || at(i + 1, j) > 0.02 || at(i, j - 1) > 0.02) col = rim; if (col) { g.fillStyle = col; g.fillRect(i, j, 1, 1); } }
+  return (F[f] = c);
+}
+export function bonfire(ctx, cx, y, k, t, cols, seed = 0) { ctx.drawImage(bonPic(cols, Math.max(0, Math.min(7, Math.round(k * 7))), Math.floor(t * 20 + seed * 5) % BON), Math.round(cx - BW / 2), Math.round(y) - BH + 2); }
+
 // What the world gives off by itself, where you can see it: Hearths, firebombs, badly damaged pieces, leaves in the wind.
 export function worldParts(P, m, view, dt) {
   const seen = (x, y, pad = 20) => x > view.x - pad && x < view.x + view.w + pad && y > view.y - pad && y < view.y + view.h + pad;

@@ -8,8 +8,8 @@ const v = (...a) => a;
 export const HOURS = {
   green: [
     { sky: v(0.40, 0.48, 0.62), sun: v(1.38, 1.02, 0.52), dir: v(-0.84, 0.24, 0.50), shade: 0.48, cloud: 0.5, mist: 0.0, mistCol: v(0.5, 0.5, 0.42), lift: v(0.008, 0.012, 0.034), gain: v(1.03, 1.0, 0.95), contrast: 1.08, satur: 1.10, edge: 0.18, glow: 0.5 },
-    { sky: v(0.30, 0.31, 0.54), sun: v(1.55, 0.72, 0.26), dir: v(-0.90, 0.20, 0.36), shade: 0.42, cloud: 0.35, mist: 0.30, mistCol: v(0.30, 0.17, 0.12), lift: v(0.022, 0.008, 0.055), gain: v(1.05, 0.98, 0.94), contrast: 1.09, satur: 1.14, edge: 0.24, glow: 0.7 },
-    { sky: v(0.15, 0.21, 0.40), sun: v(0.20, 0.29, 0.50), dir: v(-0.62, 0.30, 0.60), shade: 0.34, cloud: 0.35, mist: 0.36, mistCol: v(0.045, 0.075, 0.15), lift: v(0.010, 0.018, 0.055), gain: v(0.98, 1.0, 1.06), contrast: 1.08, satur: 1.08, edge: 0.32, glow: 0.9 },
+    { sky: v(0.30, 0.31, 0.54), sun: v(1.5, 0.78, 0.32), dir: v(-0.90, 0.20, 0.36), shade: 0.42, cloud: 0.35, mist: 0.30, mistCol: v(0.30, 0.17, 0.12), lift: v(0.022, 0.008, 0.055), gain: v(1.05, 0.98, 0.94), contrast: 1.09, satur: 1.14, edge: 0.24, glow: 0.55 },
+    { sky: v(0.15, 0.21, 0.40), sun: v(0.20, 0.29, 0.50), dir: v(-0.62, 0.30, 0.60), shade: 0.34, cloud: 0.35, mist: 0.36, mistCol: v(0.045, 0.075, 0.15), lift: v(0.010, 0.018, 0.055), gain: v(0.98, 1.0, 1.06), contrast: 1.08, satur: 1.08, edge: 0.32, glow: 0.55 },
   ],
   snow: [
     { sky: v(0.46, 0.52, 0.64), sun: v(0.72, 0.60, 0.46), dir: v(-0.84, 0.20, 0.45), shade: 0.48, cloud: 0.4, mist: 0.10, mistCol: v(0.5, 0.56, 0.66), lift: v(0.0, 0.006, 0.02), gain: v(1.0, 1.0, 1.02), contrast: 1.08, satur: 1.05, edge: 0.18, glow: 0.5 },

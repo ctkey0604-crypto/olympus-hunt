@@ -33,6 +33,7 @@ export function findLights(m, fx, o, x0, y0, w, h, extra) {
   }
   for (const tm of m.teams) if (!tm.hearth) { const f = m.map.forts[tm.id]; add(f.x, f.y - 3, 4, 34, [0.8, 0.16, 0.05], 0.45 * waver(t * 0.6, tm.id)); }      // ashes
   for (const fi of m.fires) { const k = clamp(fi.t / 0.8, 0, 1) * clamp((fi.max + 0.1 - fi.t) * 5, 0.3, 1); add(fi.x, fi.y, 9, fi.r * 3.6 + 26, WARM, (fi.hot ? 0.7 : 1.7) * k * waver(t * 1.4, fi.id)); }
+  if (fx.burn) for (const [id, q] of fx.burn) if (q.on > 0.05 && t - q.t < 0.2) add(q.x, q.y + 3, 12, q.big ? 74 : 46, WARM, q.on * (q.big ? 1.3 : 0.7) * waver(t * 1.4, id), q.big ? 1 : 0);
   for (const shots of [m.projectiles, o.extra]) if (shots) for (const p of shots) {
     if (p.hide || p.done || p.kind === 'arrow') continue; const x = lerp(p.px ?? p.x, p.x, o.alpha), y = lerp(p.py ?? p.y, p.y, o.alpha);
     if (p.kind === 'fireball' || p.s === 'bolt' || p.s === 'cinder') add(x, y, p.s === 'cinder' ? 5 : 11, p.s === 'cinder' ? 30 : p.s === 'bolt' ? 120 : 86, HOT, (p.s === 'cinder' ? 0.7 : 1.7) * waver(t * 2, p.id || 1));
@@ -67,7 +68,7 @@ export function drawFootprints(c, m, o, x0, y0, w, h, own) {
   const tx0 = Math.max(0, Math.floor((x0 - MARGIN) / TS)), tx1 = Math.min(n - 1, Math.floor((x0 + w + MARGIN) / TS)), ty0 = Math.max(0, Math.floor((y0 - MARGIN) / TS)), ty1 = Math.min(n - 1, Math.floor((y0 + h + MARGIN) / TS));
   for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
     const i = ty * n + tx, v = map.tiles[i], x = tx * TS, y = ty * TS;
-    if (v === T.TREE) { const hh = h2(tx + map.seed, ty), cx = x + 8 + ((hh >> 8) % 3) - 1, bare = map.land === 'snow' && hh % 9 % 3 === 2; round(cx, y + 13, 3, 2.5, `rgb(${tall(22)},0,0)`); round(cx, y + 11, bare ? 7 : 12, bare ? 5 : 9, `rgb(0,${tall(bare ? 22 : 12)},${tall(bare ? 34 : 44)})`); }
+    if (v === T.TREE) { const hh = h2(tx + map.seed, ty), cx = x + 8 + ((hh >> 8) % 7) - 3, bare = map.land === 'snow' && hh % 9 % 3 === 2; round(cx, y + 13, 3, 2.5, `rgb(${tall(22)},0,0)`); round(cx, y + 11, bare ? 7 : 12, bare ? 5 : 9, `rgb(0,${tall(bare ? 22 : 12)},${tall(bare ? 34 : 44)})`); }
     else if (v === T.ROCK) round(x + 8, y + 11, 8, 5, `rgb(${tall(11)},0,0)`);
     else if (v === T.WALL) box(x, y + 2, TS, TS - 3, 20);
     else if (v === T.BUSH) round(x + 8, y + 10, 7, 4, `rgb(${tall(8)},0,0)`);

@@ -239,6 +239,7 @@ function makeTree(v, shadow = true) {
   return cached(nature('tree') + v + (shadow ? '' : 'ns'), 40, 52, 20, 47, (x, sx, sy) => {
     const kind = treeKind(v), R = seeded(v * 977 + 13);
     if (Land.desert) { (kind === 2 ? cactus : palm)(x, sx, sy, v); return; }
+    if (kind === 2 && !Land.snow) { greenPine(x, sx, sy, v, R); return; }
     if (kind === 2) {                                 // pine
       /* (shadow: groundShadow) */
       x.fillStyle = INK; x.fillRect(sx - 2, sy - 6, 4, 7); x.fillStyle = '#5a3a22'; x.fillRect(sx - 1, sy - 6, 2, 6);
@@ -254,15 +255,45 @@ function makeTree(v, shadow = true) {
       return;
     }
     if (Land.snow) { birch(x, sx, sy, R); return; }
-    const olive = kind === 1;
-    /* (shadow: groundShadow) */
-    x.fillStyle = INK; x.fillRect(sx - 3, sy - 12, 6, 13);
-    x.fillStyle = olive ? '#7a6a55' : '#6b4528'; x.fillRect(sx - 2, sy - 12, 4, 12); x.fillStyle = olive ? '#5a4d3c' : '#4e321d'; x.fillRect(sx + 1, sy - 12, 1, 12);
-    const cy = sy - 22, c = olive ? ['#4e5a3a', '#6b7a52', '#8a9a6c', '#a9b88a'] : ['#35521f', '#446a28', '#5a8634', '#6d9a3e'];
-    ellipse(x, sx, cy, 13, 11, INK); ellipse(x, sx, cy, 12, 10, c[0]); ellipse(x, sx - 2, cy - 2, 9, 7, c[1]); ellipse(x, sx - 4, cy - 4, 5, 3, c[2]);
-    for (let i = 0; i < 14; i++) { x.fillStyle = R() < 0.5 ? c[3] : olive ? '#3e4a2c' : '#2c441a'; x.fillRect(Math.round(sx - 9 + R() * 18), Math.round(cy - 8 + R() * 14), 1, 1); }
-    if (olive) for (let i = 0; i < 5; i++) { x.fillStyle = '#3a2f4a'; x.fillRect(Math.round(sx - 7 + R() * 14), Math.round(cy - 4 + R() * 8), 1, 1); }
+    leafy(x, sx, sy, GREENS[v % 9], R);
   });
+}
+// THE GREEN LAND'S TREES. Crowns are built out of clumps of leaves, back ones first, each round and lit from the top left with ragged edges, so no two kinds
+// have the same outline: spreading oaks, tall airy birches with pale bark, a blossom tree now and then; and pines, spruces and firs (greenPine).
+// c: shade, middle, light, brightest. at: the clumps (x, y from the crown's middle, how wide, how tall). bark: dark, middle, light.
+const OAK = ['#2f4a1c', '#426628', '#568233', '#74a043'], BARK = ['#4e321d', '#6b4528', '#85603a'], PALE = ['#a39a8c', '#cfc8bb', '#e9e4da'];
+const GREENS = {
+  0: { c: OAK, cy: 23, bark: BARK, thick: 6, at: [[1, -8, 8, 6], [-8, -3, 6, 6], [8, -4, 6, 5], [-4, 3, 8, 5], [6, 3, 7, 5]] },
+  3: { c: ['#33521f', '#4a7029', '#638d35', '#86ad4a'], cy: 25, bark: BARK, thick: 5, at: [[-2, -10, 6, 5], [5, -6, 7, 5], [-8, -2, 6, 5], [0, -1, 8, 6], [8, 3, 5, 4], [-5, 4, 6, 4]] },
+  6: { c: ['#25472b', '#356238', '#4b7d45', '#6d9c55'], cy: 22, bark: BARK, thick: 6, at: [[0, -7, 10, 5], [-9, -1, 5, 5], [9, -1, 5, 5], [0, 2, 11, 6]] },
+  1: { c: ['#59701f', '#7a942c', '#9db442', '#c6d266'], cy: 25, bark: PALE, thick: 4, pale: 1, at: [[0, -13, 5, 5], [-5, -7, 6, 5], [5, -6, 6, 5], [-3, 0, 7, 5], [5, 2, 6, 5]] },
+  4: { c: ['#4d6b26', '#6a8c33', '#8bac45', '#b2cb63'], cy: 25, bark: PALE, thick: 4, pale: 1, at: [[1, -12, 6, 5], [-5, -5, 6, 6], [6, -3, 5, 6], [0, 2, 8, 5]] },
+  7: { c: ['#8a4f66', '#c07f95', '#e6aebb', '#fbe3e6'], cy: 22, bark: ['#3d2a28', '#5c423c', '#7a5b50'], thick: 4, blossom: 1, at: [[0, -7, 8, 5], [-8, -2, 6, 5], [8, -3, 6, 5], [-3, 3, 7, 4], [6, 3, 6, 4]] },
+};
+function clump(x, X, Y, rx, ry, c, R) {
+  ellipse(x, X, Y, rx, ry, c[0]); ellipse(x, X - 1, Y - 1, rx - 1, ry - 1, c[1]); ellipse(x, X - 2, Y - 2, Math.max(1, rx - 3), Math.max(1, ry - 3), c[2]);
+  for (let i = 0, n = rx * ry * 0.55; i < n; i++) { const a = R() * 6.2832, d = Math.sqrt(R()), u = Math.cos(a) * d, w = Math.sin(a) * d, l = -u * 0.6 - w * 0.8 + (R() - 0.5) * 0.7; x.fillStyle = l > 0.55 ? c[3] : l > 0.15 ? c[2] : l > -0.3 ? c[1] : c[0]; x.fillRect(Math.round(X + u * rx), Math.round(Y + w * ry), R() < 0.4 ? 2 : 1, 1); }
+}
+function leafy(x, sx, sy, K, R) {
+  const cy = sy - K.cy, t = K.thick, l = sx - (t >> 1), [bd, bm, bl] = K.bark, low = 18;
+  x.fillStyle = INK; x.fillRect(l - 1, sy - low, t + 2, low + 1); x.fillRect(l - 2, sy - 2, t + 4, 3);                                         // the trunk, wider at the root
+  x.fillStyle = bm; x.fillRect(l, sy - low, t, low); x.fillRect(l - 1, sy - 1, t + 2, 1); x.fillStyle = bl; x.fillRect(l, sy - low, 1, low); x.fillStyle = bd; x.fillRect(l + t - 1, sy - low, 1, low); if (t > 4) x.fillRect(l + 2, sy - 8, 1, 4);
+  if (K.pale) for (let i = 0; i < 5; i++) { x.fillStyle = '#4a433d'; x.fillRect(l + ((R() * 3) | 0), sy - 3 - i * 3, 2, 1); }
+  for (const [ox, oy, rx, ry] of K.at) ellipse(x, sx + ox, cy + oy, rx + 1, ry + 1, INK);
+  for (const [ox, oy, rx, ry] of K.at) { x.globalAlpha = 0.45; ellipse(x, sx + ox + 1, cy + oy + 1, rx, ry, K.c[0]); x.globalAlpha = 1; clump(x, sx + ox, cy + oy, rx, ry, K.c, R); }     // (each clump shades the ones behind it)
+  for (const [ox, oy, rx, ry] of K.at) for (let i = 0; i < 4; i++) { const an = 0.5 + R() * 2.2, X = Math.round(sx + ox + Math.cos(an) * (rx + 0.4)), Y = Math.round(cy + oy + Math.sin(an) * (ry + 0.4)); if (K.at.some(([a, b, c, d]) => ((X - sx - a) / (c + 1)) ** 2 + ((Y - cy - b) / (d + 1)) ** 2 < 0.98 && (a !== ox || b !== oy))) continue; x.fillStyle = INK; x.fillRect(X, Y, 1, 1); }   // ragged below
+  if (K.blossom) for (let i = 0; i < 9; i++) { x.fillStyle = R() < 0.5 ? '#6d9a3e' : '#4f7a34'; const p = K.at[(R() * 5) | 0]; x.fillRect(Math.round(sx + p[0] + (R() - 0.5) * p[2] * 1.4), Math.round(cy + p[1] + (R() - 0.5) * p[3] * 1.4), 2, 1); }
+}
+function greenPine(x, sx, sy, v, R) {
+  const n = v % 9, [tiers, wide, step, high, c] = n === 5 ? [5, 9, 6, 9, ['#1d3a30', '#285043', '#3a6a54', '#5a8a68']] : n === 8 ? [3, 13, 9, 13, ['#22391c', '#30502a', '#457038', '#6a934a']] : [4, 11, 7, 10, ['#1f351b', '#2b4a25', '#3d6532', '#5f8a43']];
+  x.fillStyle = INK; x.fillRect(sx - 3, sy - 7, 6, 8); x.fillStyle = '#5a3a22'; x.fillRect(sx - 2, sy - 7, 4, 7); x.fillStyle = '#7a5232'; x.fillRect(sx - 2, sy - 7, 1, 7);
+  for (let i = 0; i < tiers; i++) {
+    const y = sy - 5 - i * step, w = Math.round(wide * (1 - i / (tiers + 0.9))) + 1, saw = k => ((k * 5 + i * 3 + n) % 4 === 0 ? 1 : (k * 3 + n) % 3 === 0 ? 0 : -1);
+    for (let k = 0; k <= high; k++) { const ww = Math.max(1, Math.round((w * (k + 1)) / (high + 1)) + (k > 2 ? saw(k) : 0)); x.fillStyle = INK; x.fillRect(sx - ww - 1, y - high + k, ww * 2 + 2, 1); }
+    for (let k = 0; k < high; k++) { const ww = Math.max(1, Math.round((w * (k + 1)) / (high + 1)) + (k > 2 ? saw(k) : 0)); x.fillStyle = c[0]; x.fillRect(sx - ww, y - high + k + 1, ww * 2, 1); x.fillStyle = c[1]; x.fillRect(sx - ww, y - high + k + 1, Math.round(ww * 1.3), 1); if (k > 1) { x.fillStyle = c[2]; x.fillRect(sx - ww, y - high + k + 1, Math.max(1, Math.round(ww * 0.55)), 1); } }
+    for (let k = 0; k < w; k++) { const X = sx - w + 1 + ((R() * w * 1.7) | 0), Y = y - 1 - ((R() * (high - 3)) | 0); if (Math.abs(X - sx) < (w * (high - (y - Y))) / high) { x.fillStyle = X < sx ? c[3] : c[1]; x.fillRect(X, Y, 1, 2); } }      // needles catching the light
+    x.fillStyle = INK; for (let k = -w + 2; k < w; k += 3) x.fillRect(sx + k, y, 1, 1);
+  }
 }
 export const rockSprite = v => quick('rock', v, makeRockSprite);
 function makeRockSprite(v) {
@@ -284,7 +315,7 @@ function makeRockSprite(v) {
 // dir 1 lies to the right of the stump, -1 to the left. The anchor (ax, ay) is the stump end of the log.
 export function fallenSprite(v, dir) {
   return cached(nature('fallen') + v + '_' + dir, 64, 30, dir > 0 ? 4 : 59, 22, (x, sx, sy) => {
-    const kind = treeKind(v), olive = kind === 1, pine = kind === 2, R = seeded(v * 977 + 13);
+    const kind = treeKind(v), G = !Land.snow && !Land.desert && GREENS[v % 9], olive = kind === 1 && !G, pine = kind === 2, R = seeded(v * 977 + 13);
     const X = (d) => sx + d * dir, len = pine ? 20 : 17, cx = X(len + 10), cy = sy - 4;
     if (Land.desert && pine) {                       // a cactus on its side
       ellipse(x, X(17), sy + 1, 19, 3, 'rgba(0,0,0,.28)'); const bar = (a, b, w, h) => { const l = Math.min(X(a), X(a + w)); x.fillStyle = INK; x.fillRect(l - 1, cy + b - 1, w + 2, h + 2); x.fillStyle = '#4c7a3c'; x.fillRect(l, cy + b, w, h); x.fillStyle = '#8fbc66'; x.fillRect(l, cy + b, w, 1); x.fillStyle = '#355a2c'; x.fillRect(l, cy + b + h - 1, w, 1); };
@@ -295,10 +326,10 @@ export function fallenSprite(v, dir) {
     // the log
     const lo = Math.min(X(0), X(len)), hi = Math.max(X(0), X(len));
     x.fillStyle = INK; x.fillRect(lo, cy - 3, hi - lo + 1, 6);
-    x.fillStyle = olive ? '#7a6a55' : '#6b4528'; x.fillRect(lo, cy - 2, hi - lo + 1, 4);
-    x.fillStyle = olive ? '#5a4d3c' : '#4e321d'; x.fillRect(lo, cy + 1, hi - lo + 1, 1);
-    x.fillStyle = olive ? '#8f7f68' : '#8a5a34'; x.fillRect(lo, cy - 2, hi - lo + 1, 1);
-    for (let i = 3; i < len; i += 5) { x.fillStyle = olive ? '#5a4d3c' : '#4e321d'; x.fillRect(X(i), cy - 1, 1, 1); }
+    const bk = G ? G.bark : olive ? ['#5a4d3c', '#7a6a55', '#8f7f68'] : ['#4e321d', '#6b4528', '#8a5a34']; x.fillStyle = bk[1]; x.fillRect(lo, cy - 2, hi - lo + 1, 4);
+    x.fillStyle = bk[0]; x.fillRect(lo, cy + 1, hi - lo + 1, 1);
+    x.fillStyle = bk[2]; x.fillRect(lo, cy - 2, hi - lo + 1, 1);
+    for (let i = 3; i < len; i += 5) { x.fillStyle = G && G.pale ? '#4a433d' : bk[0]; x.fillRect(X(i), cy - 1, 1, 1); }
     // the cut end, showing its rings
     x.fillStyle = INK; x.fillRect(X(0) - (dir > 0 ? 1 : 0), cy - 3, 2, 6);
     x.fillStyle = '#d8b98a'; x.fillRect(X(0) + (dir > 0 ? 0 : 0), cy - 2, 1, 4); x.fillStyle = '#b58a5a'; x.fillRect(X(0), cy - 1, 1, 2);
@@ -310,21 +341,19 @@ export function fallenSprite(v, dir) {
     } else if (Land.snow) {                          // a birch: its branches on the ground
       for (const [a, b] of [[14, -6], [16, 3], [9, -8], [18, -2]]) { pline(x, X(len - 2), cy + 1, X(len + a - 6), cy + b + 1, INK); pline(x, X(len - 2), cy, X(len + a - 6), cy + b, '#a59d94'); pline(x, X(len + 2), cy - 1, X(len + a - 6), cy + b - 1, SNOW[1]); }
     } else {
-      const c = olive ? ['#4e5a3a', '#6b7a52', '#8a9a6c', '#a9b88a'] : ['#35521f', '#446a28', '#5a8634', '#6d9a3e'];
-      ellipse(x, cx, cy, 13, 8, INK); ellipse(x, cx, cy, 12, 7, c[0]); ellipse(x, cx - dir, cy - 2, 9, 5, c[1]); ellipse(x, cx - 2 * dir, cy - 3, 5, 2, c[2]);
-      for (let i = 0; i < 12; i++) { x.fillStyle = R() < 0.5 ? c[3] : olive ? '#3e4a2c' : '#2c441a'; x.fillRect(Math.round(cx - 9 + R() * 18), Math.round(cy - 5 + R() * 10), 1, 1); }
+      const c = (G || GREENS[0]).c, at = [[-6, -3, 6, 4], [4, -4, 7, 4], [-4, 2, 7, 4], [6, 2, 6, 4]]; for (const [ox, oy, rx, ry] of at) ellipse(x, cx + ox, cy + oy, rx + 1, ry + 1, INK); for (const [ox, oy, rx, ry] of at) clump(x, cx + ox, cy + oy, rx, ry, c, R);
     }
   });
 }
 // What a felled tree leaves: a stump with its rings showing. Pines leave a thinner one.
 export const stumpSprite = v => quick('stump', v, makeStumpSprite);
 function makeStumpSprite(v) {
-  return cached(nature('stump') + v % 3, 20, 16, 10, 12, (x, sx, sy) => {
-    const kind = treeKind(v), olive = kind === 1, w = kind === 2 ? 2 : 3;
+  return cached(nature('stump') + v % 9, 20, 16, 10, 12, (x, sx, sy) => {
+    const kind = treeKind(v), olive = kind === 1, w = kind === 2 ? 2 : 3, birchy = !Land.snow && !Land.desert && v % 3 === 1 && v % 9 !== 7;
     /* (shadow: groundShadow) */
     x.fillStyle = INK; x.fillRect(sx - w - 1, sy - 5, w * 2 + 2, 6);
-    x.fillStyle = olive ? '#7a6a55' : '#6b4528'; x.fillRect(sx - w, sy - 3, w * 2, 3);
-    x.fillStyle = olive ? '#5a4d3c' : '#4e321d'; x.fillRect(sx + w - 1, sy - 3, 1, 3); x.fillRect(sx - w, sy - 1, w * 2, 1);
+    x.fillStyle = birchy ? '#cfc8bb' : olive ? '#7a6a55' : '#6b4528'; x.fillRect(sx - w, sy - 3, w * 2, 3);
+    x.fillStyle = birchy ? '#8a8175' : olive ? '#5a4d3c' : '#4e321d'; x.fillRect(sx + w - 1, sy - 3, 1, 3); x.fillRect(sx - w, sy - 1, w * 2, 1);
     ellipse(x, sx, sy - 5, w + 1, 1, INK); ellipse(x, sx, sy - 5, w, 1, '#d8b98a');
     x.fillStyle = '#b58a5a'; x.fillRect(sx - 1, sy - 5, 2, 1);
     x.fillStyle = Land.snow ? SNOW[0] : Land.desert ? '#8a8a45' : '#5a8634'; x.fillRect(sx - w - 2, sy, 1, 1); x.fillRect(sx + w + 1, sy - 1, 1, 2);   // a few shoots already
@@ -471,6 +500,36 @@ export function doorTile(mask, open, band, turn = mask) {
     }
   });
 }
+// BATTERED: any wall or building as it looks after a beating. lvl 1 to 3: logs snapped off short with raw pale wood at the break, stones cracked and
+// knocked out, splinters and rubble at its foot; more the worse it is. char: how blackened by fire (0 to 3). Worked out from the whole one's own pixels
+// the first time it's needed. through: more wall joins on above, so nothing is broken off its top there.
+const HURT = new WeakMap();
+export function battered(s, lvl, seed, wood, char = 0, through = false, tall = 0) {
+  let M = HURT.get(s.c); if (!M) HURT.set(s.c, M = new Map()); const key = lvl * 64 + (seed % 4) * 4 + char + (through ? 1024 : 0); const had = M.get(key); if (had) return had;
+  const w = s.c.width, h = s.c.height, src = pixelsOf(s.c), px = new Uint8ClampedArray(src), R = seeded(seed % 4 * 977 + lvl * 13 + 5), at = (x, y) => (y * w + x) * 4;
+  const on = (x, y) => x >= 0 && y >= 0 && x < w && y < h && px[at(x, y) + 3] > 200, set = (x, y, c) => { if (x < 0 || y < 0 || x >= w || y >= h) return; const i = at(x, y), n = parseInt(c.slice(1), 16); px[i] = n >> 16; px[i + 1] = (n >> 8) & 255; px[i + 2] = n & 255; px[i + 3] = 255; }, gone = (x, y) => { if (on(x, y)) px[at(x, y) + 3] = 0; };
+  const top = x => { for (let y = 0; y < h; y++) if (on(x, y)) return y; return -1; }, foot = x => { for (let y = h - 1; y >= 0; y--) if (on(x, y)) return y; return -1; };
+  const raw = wood ? '#e6c48c' : '#d4cab3', dark = wood ? '#3a2416' : '#5d5648', cols = []; for (let x = 1; x < w - 1; x += wood ? 4 : 5) if (top(x + 1) >= 0) cols.push(x);
+  // broken off at the top
+  if (lvl && !tall) for (let n = [0, 1, 2, 4][lvl]; n > 0 && cols.length && !through; n--) {
+    const x0 = cols.splice((R() * cols.length) | 0, 1)[0], t0 = top(x0 + 1), room = foot(x0 + 1) - t0, cut = Math.min(room - 7, Math.round(2 + lvl * 1.6 + R() * 3)); if (cut < 2) continue;
+    for (let x = x0; x < x0 + (wood ? 4 : 5); x++) { const t = top(x); if (t < 0) continue; const e = t0 + cut + ((R() * 3) | 0) - 1; for (let y = t; y < e; y++) gone(x, y); if (on(x, e)) { set(x, e, INK); if (on(x, e + 1)) set(x, e + 1, raw); if (wood && R() < 0.6 && on(x, e + 2)) set(x, e + 2, raw); } }
+  }
+  if (lvl && !tall) for (let x = 0; x < w; x++) { const t = top(x); if (t < 0) continue; const a = top(x - 1), b = top(x + 1), n = Math.min(a < 0 ? 99 : a, b < 0 ? 99 : b); if (n < 99 && n > t + 2) for (let y = t; y < n - 1; y++) gone(x, y); }      // (no thin line left standing by a break)
+  // a building: holes in its roof, dark inside, the rafters showing, tiles hanging at the edge
+  if (tall && lvl) for (let n = lvl; n > 0; n--) {
+    const X = (w * 0.24 + R() * w * 0.5) | 0, t = top(X); if (t < 0) continue; const Y = t + 4 + (R() * 7) | 0, rx = 2 + lvl * 0.8 + R() * 1.6, ry = 1.6 + lvl * 0.5 + R();
+    for (let y = -6; y <= 6; y++) for (let x = -8; x <= 8; x++) { const d = (x / rx) ** 2 + (y / ry) ** 2 + (((x * 7 + y * 13 + n * 5) & 3) - 1.5) * 0.16; if (!on(X + x, Y + y) || !on(X + x, Y + y - 1) || !on(X + x - 1, Y + y) || !on(X + x + 1, Y + y)) continue; if (d < 1) set(X + x, Y + y, (x + 40) % 4 === 0 ? '#6b4528' : '#1c1512'); else if (d < 1.5 && R() < 0.6) set(X + x, Y + y, R() < 0.5 ? raw : dark); }
+  }
+  // splits and cracks down it, each with a lit edge
+  for (let n = lvl + 1 + (tall ? 2 : 0); n > 0 && lvl; n--) { let x = 2 + (R() * (w - 4)) | 0, y = top(x); if (y < 0) continue; y += 2 + (R() * Math.max(1, foot(x) - y - 6)) | 0; for (let k = 3 + R() * (2 + lvl * 2); k > 0; k--) { if (on(x, y)) { set(x, y, dark); if (on(x + 1, y) && R() < 0.42) set(x + 1, y, raw); } y++; if (R() < (wood ? 0.25 : 0.6)) x += R() < 0.5 ? -1 : 1; } }
+  // knocked right through, when it's nearly down
+  if (lvl === 3) for (let n = tall ? 3 : 1; n > 0; n--) { const x = 4 + (R() * (w - 9)) | 0, t = top(x), f = foot(x); if (t < 0 || f - t < 12) continue; const y = t + 5 + (R() * (f - t - 11)) | 0; for (let a = -1; a <= 2; a++) for (let b = -1; b <= 2; b++) if (on(x + a, y + b)) set(x + a, y + b, a === -1 || b === -1 ? raw : '#1c1512'); }
+  // splinters and rubble at the foot of it
+  for (let n = lvl * 3; n > 0; n--) { const x = 1 + (R() * (w - 3)) | 0, f = foot(x); if (f > 2) { set(x, f, INK); set(x, f - 1, R() < 0.5 ? raw : wood ? '#a3713f' : '#a99d86'); if (wood) set(x + 1, f - 1, raw); } }
+  if (char) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = at(x, y); if (!px[i + 3]) continue; const f = foot(x), k = Math.min(0.86, (0.22 + 0.2 * char) * (0.72 + 0.5 * R()) + (y < f - 9 ? 0.08 * char : 0)); for (let q = 0; q < 3; q++) px[i + q] = px[i + q] * (1 - k) + [30, 24, 24][q] * k; }
+  const c = mkCanvas(w, h); cx2(c).putImageData(new ImageData(px, w, h), 0, 0); const out = { ...s, c }; M.set(key, out); return out;
+}
 // A door in an up-down wall of stone: a stone block like its neighbours (same top and front as wallSprite), with a
 // passage straight through it from side to side, stone posts north and south of it, and the wooden door standing in
 // the passage (seen from above: its top edge, a thick plank with iron studs). Open (a teammate passing): the door
@@ -518,10 +577,12 @@ export function hearthSprite(band) {
     x.fillStyle = INK; x.fillRect(sx + 6, sy - 38, 3, 34); x.fillStyle = '#6b4528'; x.fillRect(sx + 7, sy - 37, 1, 32);
     x.fillStyle = INK; x.fillRect(sx + 8, sy - 37, 11, 10); x.fillStyle = band; x.fillRect(sx + 9, sy - 36, 9, 8);
     x.fillStyle = 'rgba(0,0,0,.2)'; x.fillRect(sx + 9, sy - 30, 9, 2);
-    ellipse(x, sx, sy - 1, 11, 6, 'rgba(0,0,0,.3)');
-    ellipse(x, sx, sy - 3, 10, 6, INK); ellipse(x, sx, sy - 3, 9, 5, '#77716a'); ellipse(x, sx, sy - 4, 6, 3, '#2a1e19');
-    const R = seeded(5);
-    for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; x.fillStyle = R() < 0.5 ? '#a39d91' : '#8d8780'; x.fillRect(Math.round(sx + Math.cos(a) * 8), Math.round(sy - 3 + Math.sin(a) * 4.5), 2, 1); }
+    ellipse(x, sx, sy - 1, 14, 7, 'rgba(0,0,0,.3)'); ellipse(x, sx, sy - 3, 11, 6, '#2a1e19');                  // a bed of ash and coals
+    const R = seeded(5), stone = i => { const a = (i / 13) * Math.PI * 2 + 0.24, X = Math.round(sx + Math.cos(a) * 11.5), Y = Math.round(sy - 3 + Math.sin(a) * 6), w = 5 + (R() * 2 | 0), big = Math.sin(a) > 0 ? 1 : 0; x.fillStyle = INK; x.fillRect(X - (w >> 1) - 1, Y - 2 - big, w + 2, 5 + big); x.fillStyle = R() < 0.5 ? '#8d8780' : '#77716a'; x.fillRect(X - (w >> 1), Y - 1 - big, w, 3 + big); x.fillStyle = '#b5aea2'; x.fillRect(X - (w >> 1), Y - 1 - big, w - 1, 1); x.fillStyle = '#5a554f'; x.fillRect(X - (w >> 1), Y + 1, w, 1); };
+    const ring = [...Array(13).keys()].sort((a, b) => Math.sin(a / 13 * 6.2832 + 0.24) - Math.sin(b / 13 * 6.2832 + 0.24)); for (const i of ring.slice(0, 6)) stone(i);                      // big stones round it, the back ones first
+    const log = (x0, y0, x1, y1) => { for (const [d, c] of [[-1, INK], [2, INK], [0, '#7a5232'], [1, '#4e321d']]) pline(x, sx + x0, sy + y0 + d, sx + x1, sy + y1 + d, c); };
+    log(-9, -4, 2, -13); log(9, -4, -2, -13); log(-6, -2, 1, -12); log(6, -2, 0, -12); x.fillStyle = '#ff8a2b'; for (const [a, b] of [[-4, -4], [0, -3], [3, -5], [-1, -6], [5, -3]]) x.fillRect(sx + a, sy + b, 2, 1);   // logs leaning together, coals under them
+    for (const i of ring.slice(6)) stone(i);
   });
 }
 // THE 2x2 BUILDINGS, seen a little from above like everything else. The canvas puts the footprint's left edge at

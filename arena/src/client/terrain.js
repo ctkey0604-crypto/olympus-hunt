@@ -154,7 +154,7 @@ export function makeTerrain(map) {
     for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
       const v = map.tiles[ty * n + tx], kind = SHADOW_OF[v];
       if (!kind || (api.growing && api.growing.has(ty * n + tx))) continue;
-      const hh = h2(tx + seed, ty), sx = tx * TS + 8 + ((hh >> 8) % 3) - 1, sy = (ty + 1) * TS - (v === T.BUSH ? 3 : 0), sh = groundShadow(kind, hh % 9);
+      const hh = h2(tx + seed, ty), sx = tx * TS + 8 + ((hh >> 8) % 7) - 3, sy = (ty + 1) * TS - (v === T.BUSH ? 3 : 0), sh = groundShadow(kind, hh % 9);
       lx.drawImage(sh.c, Math.round(sx - sh.ax - ox), Math.round(sy - sh.ay - oy)); any = true;
     }
     if (any) { x.globalAlpha = 0.3; x.drawImage(L, ax, ay, bx2 - ax, by2 - ay, ax, ay, bx2 - ax, by2 - ay); x.globalAlpha = 1; }
