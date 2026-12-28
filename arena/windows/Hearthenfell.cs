@@ -205,6 +205,7 @@ class Game : Form
         ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;   // TLS 1.2 (older .NET doesn't ask for it by itself)
         http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate }) { Timeout = TimeSpan.FromSeconds(60) };
         http.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", AppName); http.DefaultRequestHeaders.TryAddWithoutValidation("Cache-Control", "no-cache");
+        http.DefaultRequestHeaders.TryAddWithoutValidation("Accept", "*/*");   // (the page exactly as it was built: asked for as text/html, or without this, Cloudflare adds its visitor counter, and a change to that would look like a new version)
         NetworkChange.NetworkAddressChanged += delegate { wake.TrySetResult(true); };   // (a cable, a Wi-Fi: ask at once)
         int often = new Uri(site).IsLoopback ? 4 : 20 * 60; DateTime last = DateTime.MinValue;
         while (!IsDisposed)
