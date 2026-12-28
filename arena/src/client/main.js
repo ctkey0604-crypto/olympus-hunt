@@ -32,6 +32,7 @@ import { iconURL, SPELL_COL, STARRY, mortarMouth, weaponURL, ARMS_LIST } from '.
 import { initCrates, drawCrates, resultCrates } from './crates.js';
 import { fireCols, spellCols, skinOf, slashTime, chopSide } from './skins.js';
 import { bodyFrames, newFaces, makeFaces, looksKept } from './body.js';
+import { STRIDE } from './gait.js';
 import { showStart, starting, startPlace } from './start.js';
 import { dip, dipping, reveal } from './fade.js';
 import { Net, Acct, send, inRoom, iLead, hubRoom, joinRoom, leaveRoom, answerFriend, findMatch, cancelFind, finding, serverAnswers } from './online.js';
@@ -497,7 +498,9 @@ function footsteps() {
       sfx('mechStep', x, y, mine ? 0.5 : 0.8); dust(G.fx.parts, x, y + 4, 2, 22, EARTH, 4); if (!mine) G.shake = Math.max(G.shake, v * 1.2);
       continue;
     }
-    if (s.d < (f.sprinting ? 19 : 15)) continue;
+    // a step is heard as the foot you see comes down (two a stride: gait.js); of somebody nobody's drawing, by the ground they cover
+    const st = G.fx.pose.get(f.id), seen = st && st.x !== undefined && Math.hypot(st.x - x, st.y - y) < 12, half = seen ? Math.floor((st.walk || 0) * 2) : -1, was = s.half; s.half = half;
+    if (seen && was >= 0 ? half === was : s.d < (f.sprinting ? STRIDE.run : STRIDE.walk) / 2) continue;
     s.d = 0;
     if (!mine) { if (G.time - (G.stepT ?? -9) < gap || where(x, y)[0] < 0.35 || hiddenFrom(m, f, G.viewer)) continue; G.stepT = G.time; }
     const t = m.map.tiles[Math.floor(y / m.map.tile) * m.map.n + Math.floor(x / m.map.tile)];

@@ -26,7 +26,7 @@ export function liven(people, seats, t, edge, still) {
   for (const [id, q] of Life) {
     const p = q.p, [sx, sy, d0, f0] = seats[p.seat % seats.length], held = p.dir !== undefined, away = q.act === 'stroll' && t < q.until - 1.1, gx = q.gone ? Math.sign(sx) * (edge + 12) : held ? sx : sx + (away ? q.off[0] : 0), gy = q.gone ? sy + 18 : held ? sy : sy + (away ? q.off[1] : 0);
     const dx = gx - q.x, dy = gy - q.y, far = Math.hypot(dx, dy), run = far > 46 || (q.run && far > 14), v = still ? 1e4 : run ? 66 : 27; q.run = run; q.moving = far > 0.6;
-    if (q.moving) { const s = Math.min(far, v * dt); q.x += dx / far * s; q.y += dy / far * s; q.walk = (q.walk + s / (run ? 38 : 30)) % 1; } else { q.x = gx; q.y = gy; if (q.gone) { Life.delete(id); continue; } }
+    if (q.moving) { const s = Math.min(far, v * dt); q.x += dx / far * s; q.y += dy / far * s; q.walk = (q.walk + s / (run ? 44 : 30)) % 1; } else { q.x = gx; q.y = gy; if (q.gone) { Life.delete(id); continue; } }
     if (!held && !q.moving && t > q.until) pick(q, all.length < 2, t);
     let dir = d0, flip = f0; const other = all.length > 1 ? (q.act === 'wave' && q.at) || all[(all.indexOf(q) + 1 + Math.floor(q.ph)) % all.length] : null;
     if (held) { dir = p.dir; flip = p.flip; } else if (q.moving) [dir, flip] = facing(dx, dy * 1.4);

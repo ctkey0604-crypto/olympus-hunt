@@ -5,14 +5,14 @@
 import { piecesOf } from './pieces.js';
 import { Birds, drawBird, birdShadow, birdDepth } from './birds.js';
 import { T } from '../shared/map.js';
-import { VIEW, ARM, shoulderAt, swingArm, reachArm } from './gait.js';
+import { VIEW, ARM, STRIDE, shoulderAt, swingArm, reachArm } from './gait.js';
 import { WEAPONS, RARITY, TEAMS, PIECES, SPELLS, BUILDINGS } from '../shared/data.js';
 import { firstBlock, bodies } from '../shared/physics.js';
 import { hiddenFrom, weaponOf, spellOf, manning, blinkSpot, chargeOf } from '../shared/combat.js';
 import { hearthSafe, sizeOf, isBuilding, claimOf, pieceAt } from '../shared/build.js';
 import { lerp, clamp, angDiff } from '../shared/util.js';
 import { mechSprite, mechShift, MECH_SLAM, dropSprites, spritesKept, solidCanvas, groundShadow, buildingSprite, mortarMouth, mortarFire, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, battered, PANES, hearthFlag, doorTile, doorBlock, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR, h2, pixelsOf, STARRY, mkCanvas, treeKind } from './art.js';
-import { bodyFrames, place, putArm, dress } from './body.js';
+import { bodyFrames, place, putArm, dress, waistOf, hipsOf } from './body.js';
 import { Land, drawPrints, drawAir } from './land.js';
 import { B as Budget, drawParts, motes, dust, smoke, flames, bonfire, EARTH } from './parts.js';
 import { drawText, textSprite } from './font.js';
@@ -232,7 +232,7 @@ function poseOf(m, f, t, st) {
   let [dir, flip] = OCT[st.oct];
   const a = f.act, W = weaponOf(f), D = WEAPONS[W.w];
   // A drawn bow turns to the nearest straight view (it's drawn side on, toward you and away).
-  if (a && a.type === 'draw' && (dir === 'fdiag' || dir === 'bdiag')) { if (Math.abs(s) > 0.8) { dir = s > 0 ? 'front' : 'back'; flip = false; } else { dir = 'side'; flip = c < 0; } }
+  if (((a && a.type === 'draw') || (st.up > 0.3 && W.w === 'bow' && !(a && a.type === 'swing'))) && (dir === 'fdiag' || dir === 'bdiag')) { if (Math.abs(s) > 0.8) { dir = s > 0 ? 'front' : 'back'; flip = false; } else { dir = 'side'; flip = c < 0; } }
   const sway = f.moving ? Math.sin((st.walk || 0) * 6.2832) * (f.sprinting ? 0.26 : 0.13) * (0.6 + 0.8 * (HEFT[W.w] || 0)) : Math.sin(t * 2 + f.id) * 0.04;   // (in time with your steps)
   const out = { dir, flip, frame: 'idle', w: W.w, r: W.r, ang: carryAngle(W.w, look, dir, flip) + sway, ext: 0, draw: 0, roll: -1, k: STIFF[W.w] || 200, edge: 0, how: -1, step: 0, go: false, run: false, rel: 0 };
   // A roll: how far through it (0 to 1), on the screen's own clock so it's smooth between rules ticks (and between
@@ -959,8 +959,8 @@ function nextPose(m, f, fx, o, x, y) {
   if (far && !st.round) st.round = angDiff(st.face, DOWN) >= 0 ? 1 : -1; else if (Math.abs(off) < 1.2) st.round = 0;
   const left = st.round && Math.sign(off) !== st.round ? off + st.round * Math.PI * 2 : off, k = 1 - Math.exp(-dt * (a && (a.type === 'swing' || a.type === 'draw') ? 60 : TURN));
   st.face = angDiff(0, st.face + left * k);
-  // How far the feet have come: a step every 15 px walking and 19 running, as you hear them (two steps a stride).
-  if (st.x !== undefined) { const d = Math.hypot(x - st.x, y - st.y); if (d < 12) st.walk = ((st.walk || 0) + d / (f.sprinting ? 38 : 30)) % 1; }
+  // How far the feet have come (gait.js; two steps a stride, heard as they land: main.js, footsteps).
+  if (st.x !== undefined) { const d = Math.hypot(x - st.x, y - st.y); if (d < 12) st.walk = ((st.walk || 0) + d / (f.sprinting ? STRIDE.run : STRIDE.walk)) % 1; }
   const vx = st.x === undefined || dt <= 0 ? 0 : clamp((x - st.x) / dt, -260, 260), vy = st.x === undefined || dt <= 0 ? 0 : clamp((y - st.y) / dt, -260, 260);
   st.x = x; st.y = y;
   const pose = poseOf(m, f, o.time, st); weight(m, f, st, pose, vx, vy, dt, o.time);
@@ -973,21 +973,60 @@ function nextPose(m, f, fx, o, x, y) {
     st.vel += (k * diff - damp * st.vel) * dt; st.ang += st.vel * dt;
     if (Math.abs(diff) > 2.6) { st.ang = pose.ang - Math.sign(diff) * 2.6; }        // never trails more than a turn behind
   }
+  // how far the hands have come from carrying it to using it (a blow, a drawn bow; the bow stays up a moment after the shot)
+  st.up = clamp((st.up || 0) + dt * ((a && (a.type === 'swing' || a.type === 'draw')) || (pose.w === 'bow' && st.twang > 0.12) ? 15 : -6), 0, 1); pose.up = st.up * st.up * (3 - 2 * st.up);
+  if (pose.draw > 0) st.drew = pose.draw; pose.loose = pose.w === 'bow' && !pose.draw && pose.up > 0 ? st.drew || 0 : 0;
   L.wx = L.vx; L.wy = L.vy; pose.ang = st.ang; recoil(f, st, pose, dt, o.time, H);
   return (st.pose = pose);
 }
 // Out of breath: bent over, hands on the knees (a picture of its own).
 function drawPant(ctx, F, pose, x, y, white) { const fr = F[pose.dir].pant, p = place(fr, Math.round(x), Math.round(y), pose.flip); ctx.drawImage(white ? (pose.flip ? fr.wf : fr.wn) : pose.flip ? fr.f : fr.n, p.dx, p.dy); pose.atX = p.hx - Math.round(x); pose.atY = p.hy - Math.round(y); return p; }
-// Someone with a bow, as they always were (Connor, 28 Dec: leave the bow the way it was): the arms are part of the body's own pictures, the bow turns with the aim. Only the legs are new.
+// Someone with a bow. The bow itself, its angles and where it's held are as they always were (Connor, 28 Dec: "revert back to the original"); the arms are new: one holds it (side on, the
+// far one), the other swings as you go, then takes the string, draws it back with the elbow behind, and lets go (Connor: "use both arms that require it... especially the bow").
+const away = view => view === 'back' || view === 'bdiag', lerp2 = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
 function drawArcher(ctx, F, f, pose, x, y, white) {
-  const drawn = f.act && f.act.type === 'draw', body = F[pose.dir][drawn ? 'hit' : 'idle'] || F[pose.dir].idle, fr = pose.go ? body.go({ run: pose.run, rel: pose.rel, step: pose.step, painted: true }) : body, X = Math.round(x), Y = Math.round(y), p = place(fr, X, Y, pose.flip), ux = pose.ux || 0, uy = pose.uy || 0; p.hx += ux; p.hy += uy; pose.atX = p.hx - X; pose.atY = p.hy - Y;
-  const s = Math.sin(pose.ang), behind = pose.dir === 'back' || ((pose.dir === 'side' || pose.dir === 'fdiag') && s < -0.35) || (pose.dir === 'bdiag' && s < 0.3), reach = drawn ? 0 : 1.2;   // (the hand drifts a little toward where the bow points)
-  const bow = () => drawWeapon(ctx, 'bow', pose.r, p.hx + Math.cos(pose.ang) * reach, p.hy + s * reach, pose.ang, 0, Math.max(0, pose.draw), s < 0 ? -1 : 1);
-  if (behind) bow(); drawBody(ctx, white ? (pose.flip ? fr.wf : fr.wn) : pose.flip ? fr.f : fr.n, p.dx, p.dy, fr.foot + 1, ux, uy); if (!behind) bow(); return p;
+  const X = Math.round(x), Y = Math.round(y), view = pose.dir, flip = pose.flip, fl = flip ? -1 : 1, V = VIEW[view], up = pose.up || 0, still = !pose.go, side = view === 'side', uy = pose.uy || 0, ux = clamp((pose.ux || 0) * fl + (side ? Math.round(up) : 0), -2, 2);
+  const fr = F[view].idle.go({ still, wide: still && up > 0.3, run: pose.run, rel: pose.rel, step: pose.step }), p = place(fr, X, Y, flip), ang = flip ? Math.PI - pose.ang : pose.ang, ca = Math.cos(ang), sa = Math.sin(ang), hit = (F[view].hit || F.side.hit), lean = fr.lean, rise = fr.rise;
+  const bs = side ? -1 : V.arm, S = s => { const q = shoulderAt(view, s, lean, rise); return [q[0] + ux, q[1] + uy]; }, A = S(bs), B = S(-bs), low = [fr.hand[0] - fr.ox + ux, fr.hand[1] - fr.foot + uy], high = [hit.hand[0] - hit.ox + lean + (pose.ux || 0) * fl, hit.hand[1] - hit.foot - rise + uy], H = up ? lerp2(low, high, up) : low;
+  p.hx = X + fl * H[0]; p.hy = Y + H[1]; pose.atX = p.hx - X; pose.atY = p.hy - Y;
+  const reach = 1.2 * (1 - up), behind = view === 'back' || ((side || view === 'fdiag') && sa < -0.35) || (view === 'bdiag' && sa < 0.3), bow = () => drawWeapon(ctx, 'bow', pose.r, p.hx + fl * ca * reach, p.hy + sa * reach, pose.ang, 0, Math.max(0, pose.draw), sa < 0 ? -1 : 1);
+  const holding = reachArm(H[0] - A[0], H[1] - A[1], 1, 7.5), rest = swingArm(view, -bs, { p: still ? 0 : (pose.step + 0.5) / 8, run: pose.run, rel: pose.rel * Math.PI / 4, still });
+  if (!up && !white) {                                    // carrying it: body and arms are one picture, made once a step
+    const n = 36 + (ux + 2) * 6 + uy * 2; let R = fr.dressed[n];
+    if (!R) { const mine = [holding, A, side], theirs = [rest, B, view === 'bdiag'], under = [], over = []; for (const m of [mine, theirs]) { (m[2] ? under : over).push([...m, m[2] ? 'b' : 's']); if (!m[2]) under.push([...m, 'e']); } R = fr.dressed[n] = { pic: dress(F, fr, under, over, ux, uy) }; }
+    if (behind) bow(); ctx.drawImage(flip ? R.pic.f : R.pic.n, X + (flip ? R.pic.xf : R.pic.x), Y + R.pic.y); if (!behind) bow(); return p;
+  }
+  // the hand on the string: with it as it's drawn; let go, it springs back past the cheek; then down to your side
+  const drawn = Math.max(0, pose.draw), gone = pose.loose, k = gone || drawn, nock = [H[0] + ca * (0.6 - drawn * 3.5) - B[0], H[1] + sa * (0.6 - drawn * 3.5) - B[1]], elbow = side ? [-ca * (0.8 + 3.2 * k), -sa * (0.8 + 2 * k) - 0.4 * k] : [Math.sign(B[0]) * (0.7 + 1.3 * k), away(view) ? -0.7 * k : 0.6]; if (view === 'front') nock[1] = Math.max(nock[1], -0.3);
+  const flung = [side ? -ca * 2.6 * gone : Math.sign(B[0]) * 1.6 * gone, -1.6], to = gone ? { e: elbow, h: flung } : { e: elbow, h: nock }, pull = { e: lerp2(rest.e, to.e, up), h: lerp2(rest.h, to.h, up) }, top = white ? 'w' : 's', hidden = away(view);
+  const put = (arm, at, k) => putArm(ctx, F, arm, at, X, Y, flip, false, k);
+  if (behind) bow(); put(pull, B, hidden ? (white ? 'w' : 'b') : 'e'); put(holding, A, side ? (white ? 'w' : 'b') : 'e');
+  drawBody(ctx, white ? (flip ? fr.wf : fr.wn) : flip ? fr.f : fr.n, p.dx, p.dy, fr, ux * fl, uy);
+  if (!side) put(holding, A, top); if (!behind) bow(); if (!hidden) put(pull, B, top); return p;
+}
+// Two hands on a heavy weapon, carried and all the way through its blow: held across you, a hand at the end of the handle and one farther up. (HOLD: where, from the spot between your feet.)
+const BOTH = { axe: 2.8, mace: 2.2, scythe: 4, spear: 4.2 };  // (how far apart the hands are)
+const HOLD = { side: [4, -5], front: [1.4, -4.2], fdiag: [2.9, -4.8], back: [1.8, -5.4], bdiag: [3.6, -5.2] };
+function drawHeavy(ctx, F, f, pose, st, x, y, white, o) {
+  const X = Math.round(x), Y = Math.round(y), view = pose.dir, flip = pose.flip, fl = flip ? -1 : 1, V = VIEW[view], a = f.act, swing = a && a.type === 'swing', up = pose.up || 0, still = !pose.go, side = view === 'side', ux = (pose.ux || 0) * fl, uy = pose.uy || 0;
+  const fr = F[view].idle.go({ still, wide: still && !!swing, run: pose.run, rel: pose.rel, step: pose.step }), p = place(fr, X, Y, flip), ang = flip ? Math.PI - pose.ang : pose.ang, ca = Math.cos(ang), sa = Math.sin(ang), gap = BOTH[pose.w];
+  const S = s => { const q = shoulderAt(view, s, fr.lean, fr.rise); return [(q[0] - fr.lean) * (view === 'front' ? 0.82 : 1) + fr.lean + ux, q[1] + uy]; }, W = S(V.arm), O = S(-V.arm), mid = fr.lean + ux, G = HOLD[view], bob = still ? 0 : Math.sin((st.walk || 0) * 6.2832) * (pose.run ? 0.8 : 0.5);
+  // the hand nearer the head of it: carried, and in a blow (round the middle of the chest, a level one below the face)
+  const thrust = pose.w === 'spear', low = view === 'front' ? 1.9 : 0.9, r = thrust ? clamp(2.6 + pose.ext * 0.34, 0.6, 5) : 4.4 + Math.hypot(pose.hx || 0, pose.hy || 0) * 0.5, ext = up ? Math.max(0, pose.ext) * 0.55 : 0;
+  const carry = [mid + G[0] + bob * V.f[0] + ca * gap * 0.45, G[1] - fr.rise + uy + sa * gap * 0.45], blow = [mid + W[0] * 0.12 + ca * r, -7.2 - fr.rise + uy + sa * r * 0.88 + low * (1 - Math.abs(sa)) + (thrust && (view === 'front' || view === 'fdiag') ? 2.6 * Math.max(0, sa) : 0)], M = up ? lerp2(carry, blow, up) : carry, E = [M[0] - ca * (gap - ext), M[1] - sa * (gap - ext)];
+  p.hx = X + fl * M[0]; p.hy = Y + M[1]; pose.atX = p.hx - X; pose.atY = p.hy - Y;
+  // side on, the far arm takes the upper grip; else each hand goes to the arm on its own side
+  const [wh, oh] = side || M[0] < E[0] ? [E, M] : [M, E], arm = reachArm(wh[0] - W[0], wh[1] - W[1], 1, 6.4), other = reachArm(oh[0] - O[0], oh[1] - O[1], 1, 6.4);
+  const back = view === 'front' ? false : away(view) ? sa < 0.3 : sa < (view === 'side' ? -0.45 : -0.6), wBack = view === 'back' && back, oBack = side || (away(view) && back), top = white ? 'w' : 's', put = (A, at, far, k) => putArm(ctx, F, A, at, X, Y, flip, far, k);
+  if (wBack) for (const [A, at] of [[arm, W], [other, O]]) A.e = [Math.sign(at[0] - mid) * 0.6, sa < -0.8 && up > 0.5 ? -1.8 : 2];   // (from behind, only the sleeves show, elbows out)
+  const weapon = () => { drawWeapon(ctx, pose.w, pose.r, p.hx, p.hy, pose.ang, ext, 0, pose.edge || (Math.sin(f.aim - pose.ang) < 0 ? -1 : 1)); if (o.lit && o.hour < 1.4) glint(ctx, pose, p); };
+  if (back) weapon(); put(other, O, side, oBack ? (white ? 'w' : 'b') : 'e'); put(arm, W, false, wBack ? (white ? 'w' : 'b') : 'e');
+  drawBody(ctx, white ? (flip ? fr.wf : fr.wn) : flip ? fr.f : fr.n, p.dx, p.dy, fr, ux * fl, uy);
+  if (!back) weapon(); if (!oBack) put(other, O, false, top); else if (side && !back) { ctx.fillStyle = white ? '#ffffff' : F.skin[1]; ctx.fillRect(Math.round(X + fl * (O[0] + other.h[0])) - 1, Math.round(Y + O[1] + other.h[1]) - 1, 2, 2); }
+  if (!wBack) put(arm, W, false, top); return p;
 }
 // A fighter on their feet: the body on its legs, and two arms from the shoulders to wherever the hands are: swinging as you go, round the grip of what you hold, all the way
-// through a blow. What's behind goes first; a hand closes over its grip. (Whoever holds a bow: drawArcher.)
-const BOTH = new Set(['axe', 'mace', 'scythe', 'spear']);      // (swung with two hands)
+// through a blow. What's behind goes first; a hand closes over its grip. (A bow: drawArcher; what takes two hands: drawHeavy.)
 function drawStanding(ctx, F, f, pose, st, x, y, white, o) {
   const X = Math.round(x), Y = Math.round(y), view = pose.dir, flip = pose.flip, fl = flip ? -1 : 1, a = f.act, swing = a && a.type === 'swing', busy = a && (a.type === 'use' || a.type === 'open'), still = !pose.go, fists = pose.w === 'fists', ux = (pose.ux || 0) * fl, uy = pose.uy || 0;
   const fr = F[view].idle.go({ still, wide: still && !!swing, run: pose.run, rel: pose.rel, step: pose.step }), p = place(fr, X, Y, flip);
@@ -1006,7 +1045,7 @@ function drawStanding(ctx, F, f, pose, st, x, y, white, o) {
   const { arm, other, W, O, wBack, oBack, hx, hy } = limbs(fr, pose, ux, uy, { still, fists, p: st.walk || 0, swing: swing && a, busy }), top = white ? 'w' : 's'; at(hx, hy);
   putArm(ctx, F, other, O, X, Y, flip, oBack, oBack ? (white ? 'w' : 'b') : 'e');
   if (wBack) { if (!fists) { putArm(ctx, F, arm, W, X, Y, flip, true, 'e'); weapon(); } putArm(ctx, F, arm, W, X, Y, flip, true, white ? 'w' : fists ? 'b' : 's'); } else putArm(ctx, F, arm, W, X, Y, flip, false, 'e');
-  drawBody(ctx, white ? (flip ? fr.wf : fr.wn) : flip ? fr.f : fr.n, p.dx, p.dy, fr.foot + 1, ux * fl, uy);
+  drawBody(ctx, white ? (flip ? fr.wf : fr.wn) : flip ? fr.f : fr.n, p.dx, p.dy, fr, ux * fl, uy);
   if (!oBack) putArm(ctx, F, other, O, X, Y, flip, false, top); if (!wBack) { weapon(); putArm(ctx, F, arm, W, X, Y, flip, false, top); }
   return p;
 }
@@ -1017,9 +1056,9 @@ function limbs(fr, pose, ux, uy, { still, fists, p, swing = null, busy = false }
   if (swing) { const thrust = swing.w === 'spear' || swing.w === 'dagger' || fists; arm = thrust ? to(clamp((fists ? 2.6 : 2.4) + pose.ext * (fists ? 0.5 : 0.34), 0.8, ARM)) : to(clamp(ARM * 0.86 + Math.hypot(pose.hx || 0, pose.hy || 0), 1, ARM)); }
   else if (busy) { arm = reachArm(view === 'side' ? 2.6 : -W[0] * 0.4, 2.6); other = reachArm(view === 'side' ? 3 : -O[0] * 0.4, 2.4); }
   else arm = go(s1);
-  const hx = W[0] + arm.h[0], hy = W[1] + arm.h[1], both = swing && BOTH.has(swing.w) && !fists; if (both) other = reachArm(hx - ca * 2.6 - O[0], hy - sa * 2.6 - O[1]); if (!other) other = go(-s1);
+  const hx = W[0] + arm.h[0], hy = W[1] + arm.h[1]; if (!other) other = go(-s1);
   // behind the body: side on, the far shoulder's arm; from behind you, what reaches ahead; and whatever points up the screen
-  const up = view === 'back' || view === 'bdiag', wBack = swing ? (up ? sa < 0.3 : sa < -0.45 && view !== 'front') : view === 'back' ? arm.z < -0.4 : view === 'bdiag' ? arm.z < -1.1 : W[2] < -1 && view === 'side', oBack = both ? wBack : view === 'side' ? O[2] < 0 : view === 'fdiag' ? false : (other.z ?? 0) < -0.4;
+  const up = view === 'back' || view === 'bdiag', wBack = swing || busy ? (up ? sa < 0.3 : sa < -0.45 && view !== 'front') : false, oBack = view === 'side' ? O[2] < 0 : view === 'bdiag' ? (other.z ?? 0) < 0.2 : false;
   return { arm, other, W, O, wBack, oBack, hx, hy };
 }
 // What a blow does to the weapon that struck it. Wood and bodies hold the blade a moment; stone throws it back. A bowstring hums after the shot. (st.bite
@@ -1039,7 +1078,7 @@ function recoil(f, st, pose, dt, t, H) {
 function weight(m, f, st, pose, vx, vy, dt, t) {
   const L = st.lean || (st.lean = { x: 0, y: 0, vx: 0, vy: 0, dip: 0 }), k = 1 - Math.exp(-dt * 9), a = f.act; L.vx += (vx - L.vx) * k; L.vy += (vy - L.vy) * k;
   if (pose.roll >= 0) { L.x = L.y = 0; L.dip = 1; pose.ux = pose.uy = 0; return; } L.dip = Math.max(0, L.dip - dt * 5.5);
-  let tx = L.vx / (f.sprinting ? 105 : 150) - (vx - L.vx) / 190, ty = 0, fast = 16;
+  let tx = (L.vx - vx) / 240, ty = 0, fast = 16;   // (a steady run's lean is in its strides: gait.js)
   if (a && a.type === 'swing') { const S = WEAPONS[a.w], heavy = a.w === 'axe' || a.w === 'mace' ? 1.35 : 1; fast = 38; if (a.t < S.windup) { const p = a.t / S.windup; tx = -Math.cos(f.aim) * 1.5 * p * heavy; ty = heavy > 1 ? p : 0.55 * p; } else { const q = clamp((a.t - S.windup) / (S.active + S.recover), 0, 1); tx = Math.cos(a.aim) * 2.1 * heavy * (1 - q); ty = Math.max(0, Math.sin(a.aim)) * 1.4 * (1 - q); } }
   else if (a && a.type === 'draw') { fast = 24; tx = -Math.cos(f.aim) * 1.2; }
   const since = m.time - (f.hurtT ?? -9); if (since >= 0 && since < 0.2) { const n = Math.hypot(L.vx, L.vy) || 1; fast = 45; tx = (Math.hypot(vx, vy) > 40 ? L.vx / n : -Math.cos(f.aim)) * 2 * (1 - since / 0.2); ty = 0.8; }
@@ -1047,11 +1086,11 @@ function weight(m, f, st, pose, vx, vy, dt, t) {
   const still = !f.moving && !a && Math.abs(L.x) < 0.5, breath = still && pose.frame === 'idle' && Math.sin(t * 2.3 + f.id * 1.7) > 0.25 ? 1 : 0;
   pose.ux = Math.round(L.x); pose.uy = clamp(Math.round(L.y + L.dip * 1.2) + breath, 0, 2);
 }
-// the body in two slices: hips and legs where they are, chest and head moved (two drawing calls while it leans, one while it doesn't)
-function drawBody(ctx, img, dx, dy, foot, ux, uy) {
+// the body in three slices: legs where they are, hips along a little, chest and head moved (three drawing calls while it leans, one while it doesn't)
+function drawBody(ctx, img, dx, dy, fr, ux, uy) {
   if (!ux && !uy) { ctx.drawImage(img, dx, dy); return; }
-  const w = img.width, h = img.height, hip = clamp(foot - 4, 4, h - 2);
-  ctx.drawImage(img, 0, hip, w, h - hip, dx, dy + hip, w, h - hip); ctx.drawImage(img, 0, 0, w, hip, dx + ux, dy + uy, w, hip);
+  const w = img.width, h = img.height, [waist, seat] = waistOf(fr);
+  ctx.drawImage(img, 0, seat, w, h - seat, dx, dy + seat, w, h - seat); ctx.drawImage(img, 0, waist, w, seat - waist, dx + hipsOf(ux), dy + waist + hipsOf(uy), w, seat - waist); ctx.drawImage(img, 0, 0, w, waist, dx + ux, dy + uy, w, waist);
 }
 // A Golem's ball of fire: a boiling ball out of its chest, coming down to run low over the ground, flames streaming off it
 // and its light on the grass. Four pictures of the ball, each drawn once.
@@ -1233,7 +1272,7 @@ function drawFighter(ctx, m, f, x, y, fx, o, tags) {
     ctx.drawImage(s, bx, by);
     topY = by - 1;
   } else {
-    const p = pose.frame === 'pant' ? drawPant(ctx, F, pose, x, y, white) : pose.w === 'bow' && !(f.act && (f.act.type === 'use' || f.act.type === 'open')) ? drawArcher(ctx, F, f, pose, x, y, white) : drawStanding(ctx, F, f, pose, fx.pose.get(f.id), x, y, white, o);
+    const p = pose.frame === 'pant' ? drawPant(ctx, F, pose, x, y, white) : pose.w === 'bow' && !(f.act && (f.act.type === 'use' || f.act.type === 'open')) ? drawArcher(ctx, F, f, pose, x, y, white) : BOTH[pose.w] && !(f.act && (f.act.type === 'use' || f.act.type === 'open')) ? drawHeavy(ctx, F, f, pose, fx.pose.get(f.id), x, y, white, o) : drawStanding(ctx, F, f, pose, fx.pose.get(f.id), x, y, white, o);
     topY = p.dy - 2;
   }
   ctx.globalAlpha = 1;

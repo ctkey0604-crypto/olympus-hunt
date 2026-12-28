@@ -385,7 +385,7 @@ function framesOf(look) {
     h: look.hair[0], H: look.hair[1], s: look.skin[0], S: look.skin[1], a: look.tunic[0], A: look.tunic[1], t: look.trim || '#5a3a22', f: '#7a5232', k: look.eyes || '#1a1210',
     u: hp.u || own[0], U: hp.U || own[1], v: hp.v || own[0], V: own[1], q: hp.q || '#ffffff',
   });
-  const out = { arm: armsOf(pal) };
+  const out = { arm: armsOf(pal), skin: [pal.s, pal.S] };
   for (const [name, D] of [['side', SIDE], ['front', FRONT], ['back', BACK], ['fdiag', FDIAG], ['bdiag', BDIAG]]) {
     out[name] = {};
     for (const [k, def] of Object.entries(D)) out[name][k] = frame(styled(def, name, look.style, look.body, hat), pal, name);
@@ -420,13 +420,19 @@ function armsOf(pal) {
 }
 // Draws an arm (gait.js: elbow and hand from the shoulder B) for a fighter standing at X, Y. k: which of its pictures.
 export function putArm(ctx, F, A, B, X, Y, flip, far, k) { const s = F.arm(A.e, A.h, far), i = Math.round(B[0]); ctx.drawImage(s[flip ? k + 'f' : k], flip ? X - i + s.lf : X + i + s.l, Y + Math.round(B[1]) + s.t); }
-// A body leaning by ux, uy (chest and head; hips and legs stay) with arms on it, as ONE picture: parts, under: [arm, shoulder, far, which] behind it, over: in front. Made once for each step of
+// Where a body bends: the rows its belt and its legs begin at. The hips go along with the chest, a pixel at most (left behind, they stuck out: Connor, 28 Dec: "with their butts sticking out").
+export const waistOf = fr => { const n = Math.max(4, Math.min(fr.P.h - 3, fr.foot - 3 - (fr.rise || 0))); return [n, n + 2]; };
+export const hipsOf = u => Math.sign(u);
+// A body leaning by ux, uy (chest and head; the hips a little, the feet not at all) with arms on it, as ONE picture: parts, under: [arm, shoulder, far, which] behind it, over: in front. Made once for each step of
 // a stride and kept with it (render.js, drawStanding). One drawing call where there would be six.
-const ROOM = 8;
+const ROOM = 8, EDGE = 0xff0b0d14;
 export function dress(F, fr, under, over, ux, uy) {
   const { P } = fr, w = P.w + ROOM * 2, h = P.h + ROOM * 2, px = new Uint32Array(w * h), q = place(fr, 0, 0, false), put = (S, x, y, from = 0, to = S.h) => { for (let j = from; j < to; j++) for (let i = 0; i < S.w; i++) { const v = S.px[j * S.w + i], a = v >>> 24; if (!a) continue; const X = x + i, Y = y + j; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const n = Y * w + X, b = px[n]; if (a === 255 || !b) { px[n] = v; continue; } const k = a / 255, m = c => Math.round(((v >>> c) & 255) * k + ((b >>> c) & 255) * (1 - k)); px[n] = ((b & 0xff000000) | (m(16) << 16) | (m(8) << 8) | m(0)) >>> 0; } };
-  const arm = ([A, B, far, k]) => { const p = F.arm(A.e, A.h, far); put(p.mix(k), ROOM - q.dx + Math.round(B[0]) + p.l, ROOM - q.dy + Math.round(B[1]) + p.t); }, hip = Math.max(4, Math.min(P.h - 2, fr.foot - 3));
-  under.forEach(arm); put(P, ROOM, ROOM, hip); put(P, ROOM + ux, ROOM + uy, 0, hip); over.forEach(arm);
+  const arm = ([A, B, far, k]) => { const p = F.arm(A.e, A.h, far); put(p.mix(k), ROOM - q.dx + Math.round(B[0]) + p.l, ROOM - q.dy + Math.round(B[1]) + p.t); }, [waist, seat] = waistOf(fr);
+  const back = under.filter(a => a[3] !== 'e'), rims = under.filter(a => a[3] === 'e'); back.forEach(arm); const bare = back.length ? px.slice() : null; put(P, ROOM, ROOM, seat); put(P, ROOM + hipsOf(ux), ROOM + hipsOf(uy), waist, seat); put(P, ROOM + ux, ROOM + uy, 0, waist);
+  if (bare) for (let n = w; n < px.length - w; n++) if (px[n] === EDGE && bare[n] === EDGE && ![n - 1, n + 1, n - w, n + w].some(q => px[q] === bare[q] && px[q] && px[q] !== EDGE)) px[n] = 0;   // (an arm behind the body: its dark edge only where some arm shows, or it doubled the body's own)
+  if (rims.length) { const all = px.slice(); px.fill(0); rims.forEach(arm); for (let n = 0; n < px.length; n++) if (all[n]) px[n] = all[n]; }
+  over.forEach(arm);
   const M = trim({ w, h, px }), out = { x: q.dx - ROOM + M.x, xf: 1 + ROOM - q.dx - M.x - M.w, y: q.dy - ROOM + M.y }; lazy(out, 'n', () => pixelCanvas(M)); lazy(out, 'f', () => pixelCanvas(M, true)); return out;
 }
 // Where to draw a frame so the feet land on (x, y), and where its weapon hand ends up.
