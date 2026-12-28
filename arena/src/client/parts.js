@@ -161,7 +161,7 @@ const smoothNoise = (x, y, per, s) => { const xi = Math.floor(x), yi = Math.floo
 const darker = (h, k) => { const n = parseInt(h.slice(1), 16); return '#' + [n >> 16, (n >> 8) & 255, n & 255].map(v => Math.round(v * k).toString(16).padStart(2, '0')).join(''); };
 function bonPic(cols, lvl, f) {
   let L = bonArt.get(cols); if (!L) { if (bonArt.size > 16) bonArt.clear(); bonArt.set(cols, L = []); } const F = L[lvl] || (L[lvl] = []); if (F[f]) return F[f];
-  const c = document.createElement('canvas'); c.width = BW; c.height = BH; const g = c.getContext('2d'), tall = 15 + lvl * 3.4, wide = 7 + lvl * 0.85, mid = (BW - 1) / 2, q = f / BON, I = new Float32Array(BW * BH);
+  const c = document.createElement('canvas'); c.width = BW; c.height = BH; const g = c.getContext('2d'), tall = 11 + lvl * 2.1, wide = 5.6 + lvl * 0.45, mid = (BW - 1) / 2, q = f / BON, I = new Float32Array(BW * BH);
   for (let j = 0; j < BH; j++) for (let i = 0; i < BW; i++) {
     const up = BH - 2 - j, v = up / tall; if (up < 0 || v > 1.3) continue;
     const sway = Math.sin(q * 6.2832 + v * 3.1) * 1.9 * v + Math.sin(q * 12.5664 - v * 5) * 0.8 * v, x = i - mid - sway;

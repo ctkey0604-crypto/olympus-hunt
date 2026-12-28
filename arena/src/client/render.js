@@ -9,7 +9,7 @@ import { firstBlock, bodies } from '../shared/physics.js';
 import { hiddenFrom, weaponOf, spellOf, manning, blinkSpot, chargeOf } from '../shared/combat.js';
 import { hearthSafe, sizeOf, isBuilding, claimOf, pieceAt } from '../shared/build.js';
 import { lerp, clamp, angDiff } from '../shared/util.js';
-import { mechSprite, mechShift, MECH_SLAM, dropSprites, spritesKept, solidCanvas, groundShadow, buildingSprite, mortarMouth, mortarFire, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, battered, PANES, doorTile, doorBlock, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR, h2, pixelsOf, STARRY, mkCanvas, treeKind } from './art.js';
+import { mechSprite, mechShift, MECH_SLAM, dropSprites, spritesKept, solidCanvas, groundShadow, buildingSprite, mortarMouth, mortarFire, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, battered, PANES, hearthFlag, doorTile, doorBlock, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR, h2, pixelsOf, STARRY, mkCanvas, treeKind } from './art.js';
 import { bodyFrames, place, strideOf } from './body.js';
 import { Land, drawPrints, drawAir } from './land.js';
 import { B as Budget, drawParts, motes, dust, smoke, flames, bonfire, EARTH } from './parts.js';
@@ -906,6 +906,7 @@ function drawPieceNow(ctx, m, b, t, o, tags) {
     const k = 0.4 + 0.6 * (b.hp / b.maxHp), fy = by - 9;
     if (!o.lit) { ctx.globalAlpha = 0.13 + 0.04 * Math.sin(t * 9 + b.id); disc(ctx, cx, by - 6, 26, 13, fl[1]); ctx.globalAlpha = 1; }   // its glow on the ground (the Windows version has real light)
     bonfire(ctx, cx, fy + 3, b.hp / b.maxHp, t, fl, b.id);       // the fire, in the team's colour, lower as it's beaten down
+    hearthFlag(ctx, Math.round(cx) + 16 + shake, by - 39, t + b.id, tm.color, tm.shade, tm.light);
     if (hearthSafe(m)) {                                   // safe start: a shimmering ring nobody can get through
       const c = safeRing(tm.light, Math.floor(t * 32) % RING_N); ctx.drawImage(c, Math.round(cx) - 17, Math.round(by - 7) - 10);
     }
@@ -914,7 +915,7 @@ function drawPieceNow(ctx, m, b, t, o, tags) {
   if (burn && burn.on > 0 && b.kind !== 'stone') wallFire(ctx, cx, by, 1, burn, t, b.id);
   // a bar when recently hit
   if (t - b.hitT < 3 || (b.kind === 'hearth' && b.hp < b.maxHp)) {
-    const top = b.kind === 'hearth' ? by - 56 : by - 32;
+    const top = b.kind === 'hearth' ? by - 48 : by - 32;
     tag(tags, cx, top, c => bar(c, cx, top, b.kind === 'hearth' ? 22 : 14, b.hp / b.maxHp, b.kind === 'hearth' ? tm.flame[1] : tm.light));
   }
 }

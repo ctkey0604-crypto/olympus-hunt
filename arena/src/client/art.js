@@ -574,9 +574,7 @@ export const doorSprite = (open, band) => doorTile(10, open, band);
 // The Hearth: a ring of stones under the team's banner. The fire in it is drawn every frame.
 export function hearthSprite(band) {
   return cached('hearth' + band, 34, 46, 17, 40, (x, sx, sy) => {
-    x.fillStyle = INK; x.fillRect(sx + 6, sy - 38, 3, 34); x.fillStyle = '#6b4528'; x.fillRect(sx + 7, sy - 37, 1, 32);
-    x.fillStyle = INK; x.fillRect(sx + 8, sy - 37, 11, 10); x.fillStyle = band; x.fillRect(sx + 9, sy - 36, 9, 8);
-    x.fillStyle = 'rgba(0,0,0,.2)'; x.fillRect(sx + 9, sy - 30, 9, 2);
+    x.fillStyle = INK; x.fillRect(sx + 13, sy - 36, 3, 33); x.fillStyle = '#7a5232'; x.fillRect(sx + 14, sy - 35, 1, 31); x.fillStyle = '#ebc152'; x.fillRect(sx + 13, sy - 37, 3, 2);   // its flagpole, clear of the fire (the flag itself flies: hearthFlag)
     ellipse(x, sx, sy - 1, 14, 7, 'rgba(0,0,0,.3)'); ellipse(x, sx, sy - 3, 11, 6, '#2a1e19');                  // a bed of ash and coals
     const R = seeded(5), stone = i => { const a = (i / 13) * Math.PI * 2 + 0.24, X = Math.round(sx + Math.cos(a) * 11.5), Y = Math.round(sy - 3 + Math.sin(a) * 6), w = 5 + (R() * 2 | 0), big = Math.sin(a) > 0 ? 1 : 0; x.fillStyle = INK; x.fillRect(X - (w >> 1) - 1, Y - 2 - big, w + 2, 5 + big); x.fillStyle = R() < 0.5 ? '#8d8780' : '#77716a'; x.fillRect(X - (w >> 1), Y - 1 - big, w, 3 + big); x.fillStyle = '#b5aea2'; x.fillRect(X - (w >> 1), Y - 1 - big, w - 1, 1); x.fillStyle = '#5a554f'; x.fillRect(X - (w >> 1), Y + 1, w, 1); };
     const ring = [...Array(13).keys()].sort((a, b) => Math.sin(a / 13 * 6.2832 + 0.24) - Math.sin(b / 13 * 6.2832 + 0.24)); for (const i of ring.slice(0, 6)) stone(i);                      // big stones round it, the back ones first
@@ -584,6 +582,12 @@ export function hearthSprite(band) {
     log(-9, -4, 2, -13); log(9, -4, -2, -13); log(-6, -2, 1, -12); log(6, -2, 0, -12); x.fillStyle = '#ff8a2b'; for (const [a, b] of [[-4, -4], [0, -3], [3, -5], [-1, -6], [5, -3]]) x.fillRect(sx + a, sy + b, 2, 1);   // logs leaning together, coals under them
     for (const i of ring.slice(6)) stone(i);
   });
+}
+// The team's flag, flying beside the fire and never behind it. x, y: the top of the cloth, at the pole.
+export function hearthFlag(ctx, x, y, t, col, shade, light) {
+  const at = i => Math.round(Math.sin(t * 5.5 - i * 0.55) * 1.3 * i / 12), n = 13, tail = i => (i > 9 ? i - 9 : 0);
+  ctx.fillStyle = INK; for (let i = 0; i <= n; i++) ctx.fillRect(x + i, y + at(Math.min(i, n - 1)) - 1, 1, 11);
+  for (let i = 0; i < n; i++) { const Y = y + at(i), cut = tail(i); ctx.fillStyle = at(i) > at(i + 1) ? light : at(i) < at(i + 1) ? shade : col; ctx.fillRect(x + i, Y, 1, 9); if (cut) { ctx.fillStyle = INK; ctx.fillRect(x + i, Y + 5 - cut, 1, cut * 2 - 1); } }
 }
 // THE 2x2 BUILDINGS, seen a little from above like everything else. The canvas puts the footprint's left edge at
 // x = 4 and its bottom edge at y = 61 (ax, ay), so it draws at the building's top-left tile like any piece.
