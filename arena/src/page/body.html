@@ -5,7 +5,7 @@
 <canvas id="lobbyBg" aria-hidden="true" hidden></canvas>
 
 <div id="hud" hidden>
-  <div id="score"><div id="teams"></div><div id="clockBox"><b id="clock">30:00</b><span id="target">first to 100</span></div></div>
+  <div id="score"><div id="teams"></div><span id="target" hidden></span></div>
   <div id="hLeft">
     <span class="cnt coins" title="Coins"><img class="ic" data-icon="coins" alt="Coins"><b id="hCoins">0</b></span>
     <span class="cnt" title="Wood"><img class="ic" data-icon="wood" alt="Wood"><b id="hWood">0</b></span>
@@ -17,7 +17,7 @@
     <div id="feed" aria-live="polite"></div>
   </div>
   <div id="perfBox" hidden><div><b>What takes the time</b><button type="button" id="perfCopy">Copy</button><button type="button" id="perfX">Close</button></div><p></p><dl></dl></div>
-  <div id="board" hidden><div class="board-head"><b>Scoreboard</b><small>takedowns · falls</small></div><div id="boardTeams"></div></div>
+  <div id="board" hidden><div id="boardTeams"></div></div>
   <div id="guide" hidden></div>
   <div id="callout" hidden></div>
   <div id="toasts"></div>
@@ -27,6 +27,7 @@
   <div id="prompt" hidden></div>
   <div id="hBottom">
     <div id="bars">
+      <i id="heart" aria-hidden="true"></i>
       <div class="bar armor"><i id="armorFill"></i><span id="armorText"></span></div>
       <div class="bar hp"><s id="hpGhost"></s><i id="hpFill"></i><span id="hpText"></span></div>
       <div class="bar stam" id="stamBar"><i id="stamFill"></i></div>
@@ -36,13 +37,13 @@
       <button type="button" class="slot" id="slot1"><img alt=""><span></span></button>
     </div>
     <div id="pack">
-      <button type="button" class="item" id="itHerb"><img class="ic" data-icon="herb" alt="Herbs"><b>0</b></button>
-      <button type="button" class="item" id="itElixir"><img class="ic" data-icon="elixir" alt="Elixir"><b>0</b></button>
-      <button type="button" class="item key spell" id="itSpell" hidden></button>
-      <button type="button" class="item" id="itFire" hidden><img class="ic" data-icon="fire" alt="Firebomb"><b>0</b><kbd data-key="fire">G</kbd></button>
-      <button type="button" class="item key" id="itBuild"><img class="ic" data-icon="build" alt=""><span><kbd data-key="build">B</kbd> Build</span></button>
-      <button type="button" class="item key ship" id="itShip"><img class="ic" data-icon="coins" alt=""><span><kbd data-key="call">T</kbd> Shipment</span><b id="shipCost">120</b></button>
+      <button type="button" class="item" id="itBuild" title="Build"><img class="ic" data-icon="build" alt="Build"><kbd data-key="build">B</kbd></button>
+      <button type="button" class="item" id="itHerb" hidden></button>
+      <button type="button" class="item" id="itElixir" hidden></button>
+      <button type="button" class="item" id="itFire" hidden></button>
+      <button type="button" class="item spell" id="itSpell" hidden></button>
     </div>
+    <button type="button" id="itShip" hidden><kbd data-key="call">T</kbd> Shipment <img class="ic" data-icon="coins" alt=""><b id="shipCost">120</b></button>
   </div>
   <div id="buildBar" hidden>
     <div id="buildPieces"></div>
@@ -113,7 +114,7 @@
       <p id="modeNote"></p>
     </div>
     <section class="lobby-panel" id="lobbyPanel" hidden>
-      <header class="panel-head"><button type="button" id="panelClose" class="back">Back</button><b id="panelTitle"></b></header>
+      <header class="panel-head"><button type="button" id="panelClose" class="goback">Back</button><b id="panelTitle"></b></header>
       <div class="tab" id="tab-locker"><div id="locker"></div></div>
       <div class="tab" id="tab-crates" hidden><div id="crates"></div></div>
       <div class="tab" id="tab-friends" hidden><div id="friends"></div></div>
@@ -124,27 +125,16 @@
 </div>
 
 <div id="results" hidden>
-  <div class="res card">
-    <header class="res-head"><div id="rTitle"></div><p id="rSub"></p></header>
-    <div class="res-body">
-      <section class="res-left">
-        <div id="rTeams"></div>
-        <div id="rMvp"></div>
-      </section>
-      <section class="res-right">
-        <div class="res-xp">
-          <div class="lvrow"><span class="lvbadge" id="rLv">1</span><div class="lvinfo"><b id="rLvLabel">Level</b><div class="xpbar"><i id="rFill"></i></div><small id="rXpText"></small></div></div>
-          <ul id="rLines"></ul>
-          <div id="rUnlocks"></div>
-        </div>
-        <div id="rStats"></div>
-      </section>
-    </div>
-    <div class="row">
-      <button type="button" id="rAgain" class="big">Play again</button>
-      <button type="button" id="rCrate" class="cratebtn" hidden></button>
-      <button type="button" id="rMenu">Lobby</button>
-    </div>
+  <div class="res">
+    <header><b id="rTitle"></b><p id="rSub"></p><div id="rScores"></div></header>
+    <section class="res-left"><p id="rBest"></p><div id="rStats"></div><p id="rMvp"></p></section>
+    <section class="res-xp">
+      <div class="lvrow"><i class="lvb" id="rLv">1</i><b id="rLvLabel">Level</b><i class="xpbar"><i id="rFill"></i></i><small id="rXpText"></small></div>
+      <ul id="rLines"></ul>
+      <div id="rUnlocks"></div>
+    </section>
+    <div id="rTeams" hidden></div>
+    <footer class="words"><button type="button" id="rMenu">Lobby</button><button type="button" id="rAll">Everyone</button><button type="button" id="rCrate" hidden></button><button type="button" id="rAgain" class="big">Play again</button></footer>
   </div>
 </div>
 
@@ -154,20 +144,18 @@
 </div>
 
 <div id="pause" hidden>
-  <div class="card pause-card">
+  <div class="pause">
     <h2>Paused</h2>
-    <div class="pause-grid">
-      <div class="col">
-        <button type="button" id="pResume" class="big">Resume</button>
-        <button type="button" id="pSettings">Settings</button>
-        <button type="button" id="pControls">How to play</button>
-        <button type="button" id="pFull" class="fsonly">Full screen</button>
-        <button type="button" id="pRestart">Restart match</button>
-        <button type="button" id="pMenu">Leave match</button>
-        <p class="hint" id="pLeave"></p>
-      </div>
-      <div id="pHowto" hidden></div>
+    <div class="words">
+      <button type="button" id="pResume">Resume</button>
+      <button type="button" id="pSettings">Settings</button>
+      <button type="button" id="pControls">How to play</button>
+      <button type="button" id="pFull" class="fsonly">Full screen</button>
+      <button type="button" id="pRestart">Restart match</button>
+      <button type="button" id="pMenu">Leave match</button>
     </div>
+    <p class="hint" id="pLeave"></p>
+    <div id="pHowto" hidden></div>
   </div>
 </div>
 
@@ -185,8 +173,8 @@
   <button type="button" class="ac-link" id="acSkip">Close</button>
 </div></div>
 <div id="setBox" role="dialog" aria-modal="true" aria-label="Settings" hidden><div class="set">
-  <header><b>Settings</b><button type="button" id="setX">Done</button></header>
-  <div id="setTabs" role="tablist"></div>
+  <header><button type="button" id="setX" class="goback">Back</button><b>Settings</b></header>
+  <div id="setTabs" class="words" role="tablist"></div>
   <div id="setBody"></div>
 </div></div>
 <div id="veil" hidden></div>

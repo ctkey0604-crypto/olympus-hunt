@@ -323,7 +323,8 @@ const lastAt = new Map();                                 // name -> when, and h
 let busy = [];                                            // when each sound still going ends (no more than 28 at once)
 
 // Plays a sound. dist/pan: how far and which side of the camera it happened (0 = right here).
-export function play(name, vol = 1, pan = 0) {
+// far: 0 beside you, 1 as far as you can hear. Air takes the high tones first and leaves the echo: so does this.
+export function play(name, vol = 1, pan = 0, far = 0) {
   if (muted || !soundOn() || !SFX[name] || vol * VOL.fx <= 0.01) return false;
   const ac = A.ac, now = ac.currentTime, L = lastAt.get(name);
   if (L && now - L.t < 0.035 && vol <= L.v * 1.3) return false;
@@ -332,10 +333,10 @@ export function play(name, vol = 1, pan = 0) {
   lastAt.set(name, { t: now, v: vol }); busy.push(now + 0.35);
   const g = ac.createGain(); g.gain.value = vol * (0.92 + Math.random() * 0.16);
   let head = g;
-  if (vol < 0.6 && !DRY.has(name)) { const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1400 + 14000 * vol * vol; g.connect(f); head = f; }   // far off: duller
+  if (far > 0.04) { const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 0.4; f.frequency.value = 650 + 15000 * (1 - far) ** 3; g.connect(f); head = f; }
   if (pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = Math.max(-0.85, Math.min(0.85, pan)); head.connect(p); head = p; }
   head.connect(A.fx);
-  if (!DRY.has(name)) { const s = ac.createGain(); s.gain.value = (0.12 + 0.2 * (1 - Math.min(1, vol))) * VOL.fx; head.connect(s); s.connect(A.room); setTimeout(() => s.disconnect(), 4000); }
+  if (!DRY.has(name)) { const s = ac.createGain(); s.gain.value = (0.12 + 1.1 * far) * VOL.fx; head.connect(s); s.connect(A.room); setTimeout(() => s.disconnect(), 4000); }
   const v = TUNED.has(name) ? 1 : 0.93 + Math.random() * 0.14, takes = TAKES.get(name);
   if (takes) {                                           // recorded already: one part plays it back, a touch higher or lower
     const src = ac.createBufferSource(); src.buffer = takes[(Math.random() * takes.length) | 0]; src.playbackRate.value = v;
@@ -432,24 +433,26 @@ export function ambience({ fire = 0, firePan = 0, water = 0, waterPan = 0, wind 
   set(W.fire, fire * fire * 0.5, firePan); set(W.wind, wind * 0.1); set(W.water, water * water * 0.22, waterPan);
   wild(ac, now, { birds, land, hour, water, waterPan, flew });
 }
-// The wild: birds by day, fewer toward dusk; crickets, an owl and frogs by night; wolves far off over the snow. They hush when a fight starts.
+// The wild, always somewhere out there and never in front: birds by day, fewer toward dusk; crickets, an owl and frogs by night; wolves far off over the snow.
+// The moment there's danger they stop, those in the middle of a call too, and only start again once it's been quiet for a while. (Connor, 27 Dec: they chirped loudly right through the fights.)
 function wild(ac, now, { birds, land, hour, water, waterPan, flew }) {
   const R = Math.random, night = Math.max(0, Math.min(1, hour - 0.7)), day = Math.max(0, 1 - hour * 0.8);
   if (land === 'green' && night > 0.02 && (!W.crickets || W.crickets.ac !== ac)) { W.crickets = wildLoop(ac, 'crickets', -0.35); W.trill = wildLoop(ac, 'trill', 0.4); }
-  if (W.crickets && W.crickets.ac === ac) { const v = land === 'green' ? night * (birds ? 1 : 0.45) : 0; W.crickets.g.gain.setTargetAtTime(v * 0.75, now, 0.9); W.trill.g.gain.setTargetAtTime(v * 0.5, now, 1.4); }
-  if (flew && flew.v > 0 && !muted) once(ac, 'wings', now, flew.v * 0.5, flew.pan);
-  if (!birds || muted) return;
+  if (W.crickets && W.crickets.ac === ac) { const v = land === 'green' ? night * (birds ? 1 : 0.25) : 0; W.crickets.g.gain.setTargetAtTime(v * 0.26, now, 0.9); W.trill.g.gain.setTargetAtTime(v * 0.17, now, 1.4); }
+  if (!birds || muted) { W.tense = now; for (const g of W.calls || []) g.gain.setTargetAtTime(0, now, 0.12); W.calls = []; return; }
+  if (flew && flew.v > 0) once(ac, 'wings', now, flew.v * 0.16, flew.pan, 1 - flew.v);
+  if (now - (W.tense ?? -99) < 9) { W.bird = W.owl = W.frog = now + 2 + R() * 6; return; }
   if (now > (W.bird || 0)) {
-    if (W.bird && R() < day + 0.08 && land !== 'snow') once(ac, land === 'desert' ? (R() < 0.6 ? 'finch' : 'feebee') : ['robin', 'finch', 'sparrows', 'feebee', 'dove', 'robin', 'sparrows'][(R() * 7) | 0], now, 0.16 + R() * 0.3, R() * 1.5 - 0.75);
-    else if (W.bird && land === 'snow' && R() < 0.35) once(ac, night > 0.3 ? 'wolf' : 'feebee', now, 0.1 + R() * 0.12, R() * 1.5 - 0.75);
-    W.bird = now + (day > 0.4 ? 3 + R() * 8 : 9 + R() * 12);
+    if (W.bird && R() < day + 0.08 && land !== 'snow') once(ac, land === 'desert' ? (R() < 0.6 ? 'finch' : 'feebee') : ['robin', 'finch', 'sparrows', 'feebee', 'dove', 'robin', 'sparrows'][(R() * 7) | 0], now, 0.05 + R() * 0.06, R() * 1.6 - 0.8, 0.45 + R() * 0.45);
+    else if (W.bird && land === 'snow' && R() < 0.35) once(ac, night > 0.3 ? 'wolf' : 'feebee', now, 0.05 + R() * 0.05, R() * 1.6 - 0.8, 0.6 + R() * 0.35);
+    W.bird = now + (day > 0.4 ? 7 + R() * 14 : 14 + R() * 18);
   }
-  if (now > (W.owl || 0)) { if (W.owl && night > 0.35 && land !== 'desert') once(ac, R() < 0.6 ? 'owl' : 'tawny', now, 0.14 + R() * 0.2, R() * 1.5 - 0.75); W.owl = now + 14 + R() * 22; }
-  if (now > (W.frog || 0)) { if (W.frog && night > 0.2 && water > 0.15 && land === 'green') once(ac, 'frogs', now, water * 0.4, waterPan); W.frog = now + 4 + R() * 5; }
+  if (now > (W.owl || 0)) { if (W.owl && night > 0.35 && land !== 'desert') once(ac, R() < 0.6 ? 'owl' : 'tawny', now, 0.06 + R() * 0.07, R() * 1.6 - 0.8, 0.5 + R() * 0.4); W.owl = now + 22 + R() * 30; }
+  if (now > (W.frog || 0)) { if (W.frog && night > 0.2 && water > 0.15 && land === 'green') once(ac, 'frogs', now, water * 0.14, waterPan, 1 - water * 0.7); W.frog = now + 6 + R() * 8; }
 }
 function wildLoop(ac, name, pan) { const s = ac.createBufferSource(), g = ac.createGain(), p = ac.createStereoPanner ? ac.createStereoPanner() : null; s.buffer = wildBuffer(ac, name); s.loop = true; g.gain.value = 0; s.connect(g); if (p) { p.pan.value = pan; g.connect(p); p.connect(A.amb); } else g.connect(A.amb); s.start(); return { g, p, ac }; }
 // one call of something out there: from a side, and with some of the open air on it (the farther, the more)
-function once(ac, name, now, vol, pan) {
-  const s = ac.createBufferSource(), g = ac.createGain(), p = ac.createStereoPanner ? ac.createStereoPanner() : null, r = ac.createGain(); s.buffer = wildBuffer(ac, name); s.playbackRate.value = 0.96 + Math.random() * 0.08; g.gain.value = vol;
-  s.connect(g); if (p) { p.pan.value = Math.max(-0.8, Math.min(0.8, pan)); g.connect(p); p.connect(A.amb); } else g.connect(A.amb); r.gain.value = 0.8 * VOL.fx; g.connect(r); r.connect(A.room); s.onended = () => { g.disconnect(); r.disconnect(); }; s.start(now + 0.03);
+function once(ac, name, now, vol, pan, far = 0.6) {
+  const s = ac.createBufferSource(), g = ac.createGain(), p = ac.createStereoPanner ? ac.createStereoPanner() : null, r = ac.createGain(); s.buffer = wildBuffer(ac, name); s.playbackRate.value = 0.96 + Math.random() * 0.08; g.gain.value = vol; const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 0.4; f.frequency.value = 900 + 8000 * (1 - far) ** 2; s.connect(f); f.connect(g); (W.calls || (W.calls = [])).push(g); if (W.calls.length > 6) W.calls.shift();
+  if (p) { p.pan.value = Math.max(-0.8, Math.min(0.8, pan)); g.connect(p); p.connect(A.amb); } else g.connect(A.amb); r.gain.value = (0.5 + 1.4 * far) * VOL.fx; g.connect(r); r.connect(A.room); s.onended = () => { g.disconnect(); r.disconnect(); }; s.start(now + 0.03);
 }

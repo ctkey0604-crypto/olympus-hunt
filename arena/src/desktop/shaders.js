@@ -20,8 +20,8 @@ uniform sampler2D uCol, uGeo; uniform vec2 uAt; uniform float uT, uWind, uGrass;
 layout(location=0) out vec4 oCol; layout(location=1) out vec4 oGeo;
 vec4 geo(ivec2 q){ return texelFetch(uGeo, q, 0); }
 int push(ivec2 q, vec4 g){ if (int(g.b * 255.0 / 32.0 + 0.5) != 2) return 0; float h = g.g * 255.0; vec2 w = vec2(q) + uAt; float foot = w.y + h;
-  float gust = 0.45 + 0.9 * noise(vec2(w.x * 0.012 - uT * 0.55, foot * 0.012)); float a = sin(uT * 1.9 + foot * 0.21 + w.x * 0.045) * 0.6 + sin(uT * 3.7 + foot * 0.6 + h * 0.12) * 0.32 + 0.35;
-  return int(round(a * gust * uWind * smoothstep(5.0, 40.0, h) * 2.3)); }
+  float gust = 0.35 + 0.65 * noise(vec2(w.x * 0.006 - uT * 0.16, foot * 0.01)); float a = sin(uT * 0.62 + foot * 0.13 + w.x * 0.008) * 0.7 + 0.3;   // (a breeze, slow and small, a whole tree leaning as one: it was quick and wide enough to make you queasy, Connor, 27 Dec)
+  return int(round(a * gust * uWind * smoothstep(6.0, 44.0, h) * 1.35)); }
 // Is this bare ground that things grow on? (told by its colour, so nothing lying on it is ever grown over)
 bool grows(ivec2 q, ivec2 z, out vec3 c){ if (q.x < 0 || q.y < 0 || q.x >= z.x || q.y >= z.y) return false; if (geo(q).a > 0.5) return false; c = texelFetch(uCol, q, 0).rgb; return uLand == 0 ? c.g > c.r * 1.12 && c.g > c.b * 1.45 : uLand == 1 ? min(c.r, c.g) > 0.66 : c.r > c.b * 1.35 && c.r > 0.55; }
 // Tufts and flowers: a few on every little square of ground, more in some places than others, always the same ones. Only a look: they
@@ -32,8 +32,8 @@ void cover(ivec2 q, ivec2 z, vec3 here, inout vec4 col, inout vec4 g){
     vec2 id = at + vec2(float(i), float(j)); float r = hash(id + 3.1), r2 = hash(id * 1.7 + 9.2); vec2 b = id * cell + floor(vec2(r * 7.0, r2 * 5.0)); float up = b.y - w.y; if (up < 0.0 || up > 6.0 || b.y < best) continue;
     float thick = smoothstep(0.34, 0.72, noise(b * 0.021 + 4.0)) * (uLand == 0 ? 0.62 : uLand == 1 ? 0.07 : 0.10) + (uLand == 0 ? 0.05 : 0.0); float r3 = hash(id * 2.3 + 1.7); if (r3 > thick * uGrass) continue;
     vec3 root; if (!grows(ivec2(b - uAt), z, root)) continue;
-    float gust = noise(vec2(b.x * 0.013 - uT * 0.75, b.y * 0.02)); float bend = 0.0; for (int k = 0; k < uPushes; k++) { vec4 s = uPush[k]; vec2 d = (b - s.xy) * vec2(1.0, 1.5); float far = length(d); if (far < s.z) bend += (d.x < 0.0 ? -1.0 : 1.0) * (1.0 - far / s.z) * s.w; }      // (grass gives way to feet, swings and blasts)
-    bend = clamp(bend, -3.0, 3.0); float lean = floor(((sin(uT * 2.3 + b.x * 0.16 + b.y * 0.1) * 0.35 + gust * 1.5 - 0.35) * uWind + bend * 1.5) * up * 0.42 + 0.5); float x = w.x - b.x - lean; float tall = max(2.0, 3.0 + floor(r2 * 3.0) - floor(abs(bend)));
+    float gust = noise(vec2(b.x * 0.010 - uT * 0.24, b.y * 0.016)); float bend = 0.0; for (int k = 0; k < uPushes; k++) { vec4 s = uPush[k]; vec2 d = (b - s.xy) * vec2(1.0, 1.5); float far = length(d); if (far < s.z) bend += (d.x < 0.0 ? -1.0 : 1.0) * (1.0 - far / s.z) * s.w; }      // (grass gives way to feet, swings and blasts)
+    bend = clamp(bend, -3.0, 3.0); float lean = floor(((sin(uT * 0.9 + b.x * 0.05 + b.y * 0.04) * 0.3 + gust * 0.9 - 0.2) * uWind + bend * 1.5) * up * 0.42 + 0.5); float x = w.x - b.x - lean; float tall = max(2.0, 3.0 + floor(r2 * 3.0) - floor(abs(bend)));
     bool flower = uLand == 0 && r > 0.74 && noise(b * 0.017 + 31.0) > 0.62; bool on = false; float tip = up / tall;
     if (abs(x) < 0.5 && up <= tall) on = true; if (abs(x + 1.0 + floor(up * 0.4)) < 0.5 && up <= tall - 1.0 && up > 0.0) on = true; if (abs(x - 1.0 - floor(up * 0.4)) < 0.5 && up <= tall - 2.0 + floor(r3 * 30.0 - floor(r3 * 30.0) + 0.5) && up > 0.0) on = true;
     if (flower) { vec3 pet = hash(id * 5.1) < 0.45 ? vec3(0.95, 0.93, 0.86) : hash(id * 5.1) < 0.75 ? vec3(0.72, 0.60, 0.92) : vec3(0.96, 0.78, 0.42); vec2 d = vec2(x, up - tall); if (abs(d.x) + abs(d.y) < 1.5) { col = vec4(abs(d.x) + abs(d.y) < 0.5 ? vec3(0.93, 0.68, 0.24) : pet, 1.0); g = vec4(136.0 / 255.0, up / 255.0, 32.0 / 255.0, 1.0); best = b.y; continue; } if (up > tall || abs(x) > 0.5) on = false; }

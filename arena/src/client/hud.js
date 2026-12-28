@@ -10,7 +10,7 @@ import { buildCheck, countOf, sizeOf, pieceAt } from '../shared/build.js';
 import { ITCH } from './itch.js';
 import { cap } from './keys.js';
 const armory = (m, team) => piecesOf(m).find(b => b.team === team && b.kind === 'armory');
-import { iconURL, palisadeSprite, wallSprite, doorSprite, buildingSprite, removeIcon, pixelsOf } from './art.js';
+import { iconURL, palisadeSprite, wallSprite, doorSprite, buildingSprite, removeIcon, pixelsOf, flameURL, embersURL, heartURL } from './art.js';
 
 const $ = id => document.getElementById(id);
 // The HUD's size: as designed on a phone held sideways, a step bigger on a laptop or Chromebook and more on a big
@@ -18,12 +18,12 @@ const $ = id => document.getElementById(id);
 let screenW = 0;                                         // (kept: asking the browser for it lays the page out again, and it's wanted every frame)
 export function sizeHud() {
   screenW = innerWidth;
-  const z = innerHeight <= 500 ? 1 : Math.max(1, Math.min(ITCH ? 3.6 : 1.6, innerHeight / 600, innerWidth / 1066));
+  const z = innerHeight <= 500 ? 1 : Math.max(0.8, Math.min(4, innerHeight / 600, innerWidth / 1000));
   for (const id of ['hud', 'pause', 'results']) { const el = $(id); if (el) { el.style.zoom = z; el.style.setProperty('--z', z); } }
   // the lobby and what lies over it: laid out for 1067 by 600, drawn bigger the bigger the screen (a phone: as it is)
   { const lz = innerHeight <= 500 ? 1 : Math.max(0.8, Math.min(4, innerHeight / 600, innerWidth / 1000)), root = document.documentElement; root.style.setProperty('--ow', Math.max(1, Math.round(1.6 * lz)) / lz + 'px');   // (--ow: how thick the dark edge round words is, in whole screen pixels)
     for (const el of [document.querySelector('.lobby'), $('spots'), $('mmBox'), $('lobbyMsg'), $('partyChat'), $('inviteBox')]) if (el) { el.style.zoom = lz; el.style.setProperty('--z', lz); } $('menu').style.setProperty('--z', lz); }
-  for (const id of ['account', 'setBox']) { const el = $(id), az = innerHeight <= 500 ? 1 : Math.max(1, Math.min(ITCH ? 3 : 1.6, innerHeight / 720, innerWidth / 900)); if (el) { el.firstElementChild.style.zoom = az; el.style.setProperty('--z', az); } }
+  for (const id of ['account', 'setBox']) { const el = $(id), az = innerHeight <= 500 ? 1 : Math.max(0.8, Math.min(4, innerHeight / (id === 'account' ? 680 : 600), innerWidth / 1000)); if (el) { el.firstElementChild.style.zoom = az; el.style.setProperty('--z', az); } }
   return z;
 }
 // (what the HUD is really drawn at: on touch screens it stays 1, so it lines up with the thumb buttons, which aren't zoomed)
@@ -87,8 +87,8 @@ export function initHud(m, me, onPiece, onSpawn, onPick, onAct, onTake) {
   for (const img of document.querySelectorAll('img[data-icon]')) img.src = iconURL(img.dataset.icon);
   for (const k of Object.keys(cache)) delete cache[k];
   $('feed').textContent = ''; $('toasts').textContent = ''; $('banner').hidden = true;
-  $('teams').innerHTML = m.teams.map(t => `<div class="tm${t.id === me.team ? ' you' : ''}" id="tm${t.id}" style="--c:${t.color}"><i></i><b>0</b></div>`).join('');
-  $('target').textContent = 'first to ' + m.cfg.match.killsToWin;
+  $('teams').innerHTML = m.teams.map(t => `<div class="tm${t.id === me.team ? ' you' : ''}" id="tm${t.id}" style="--c:${t.color};--fl:${flameURL(TEAMS[t.id].shade, TEAMS[t.id].color, TEAMS[t.id].light)}"><i></i><b>0</b></div>`).join('');
+  const R = document.documentElement.style; R.setProperty('--embers', embersURL()); R.setProperty('--heart', heartURL());
   $('buildPieces').innerHTML = BUILD_MENU.map((k, i) => {
     const P = PIECES[k];
     return `<button type="button" class="bp" data-k="${k}" title="${esc(P.name)}"><kbd>${keyOf(i)}</kbd><span class="pic"><img src="${pieceURL(k, me.team)}" alt=""></span><span class="txt"><b>${esc(P.name)}</b><span class="nm">${esc(SHORT[k] || P.name)}</span><em>${costHTML(P.cost, me)}</em></span></button>`;
@@ -100,6 +100,7 @@ export function initHud(m, me, onPiece, onSpawn, onPick, onAct, onTake) {
 // (a narrow screen, a big pile of coins). Checked a few times a second: a forced layout, but a small one.
 let matsT = 0, matsFor = '';
 function fitMats(key) {
+  if (!document.body.classList.contains('touch')) { document.body.classList.remove('mats-low'); return; }   // (a computer has them at the bottom right)
   const now = performance.now();
   if (now - matsT < (key === matsFor ? 3000 : 250)) return;   // (only when a number or the screen changed; and now and then, in case)
   matsT = now; matsFor = key;
@@ -116,12 +117,11 @@ export function updateHud(m, me, o) {
   for (const t of m.teams) {
     const el = $('tm' + t.id);
     const k = 'tm' + t.id + ':' + t.score + (t.hearth ? '' : '*') + (t.score === lead && lead > 0 ? 'L' : '');
-    if (cache['tm' + t.id] !== k) { cache['tm' + t.id] = k; el.querySelector('b').textContent = t.score; el.classList.toggle('lead', t.score === lead && lead > 0); el.classList.toggle('out', !t.hearth); el.title = t.name + (t.hearth ? '' : ' (Hearth out)'); }
+    if (cache['tm' + t.id] !== k) { cache['tm' + t.id] = k; el.querySelector('b').textContent = t.score; el.classList.toggle('lead', t.score === lead && lead > 0); el.classList.toggle('out', !t.hearth); for (const [c, at] of [['warm', 0.5], ['hot', 0.75], ['burning', 0.9]]) el.classList.toggle(c, t.score >= at * m.cfg.match.killsToWin); el.title = t.name + (t.hearth ? '' : ' (Hearth out)'); }
   }
-  set('clock', 'text', fmtTime(timeLeft(m)));
   const safeLeft = m.phase === 'live' ? m.cfg.match.safeTime - (m.time - m.liveT) : m.phase === 'countdown' ? m.cfg.match.safeTime : 0;
-  set('target', 'text', m.phase === 'over' ? 'match over' : safeLeft > 0 ? 'Hearths safe ' + fmtTime(safeLeft) : 'first to ' + m.cfg.match.killsToWin);
-  cls('target', 'safe', safeLeft > 0);
+  const left = timeLeft(m), line = m.phase === 'over' ? '' : safeLeft > 0 ? 'Hearths are safe · ' + fmtTime(safeLeft) : left < 120 ? fmtTime(left) + ' left' : '';   // (a clock only when time matters)
+  set('target', 'text', line); set('target', 'hidden', !line);
   set('hCoins', 'text', String(me.coins)); set('hWood', 'text', String(me.wood)); set('hStone', 'text', String(me.stone));
   fitMats(me.coins + '|' + me.wood + '|' + me.stone + '|' + lead + '|' + screenW);
 
@@ -135,6 +135,7 @@ export function updateHud(m, me, o) {
   cls('stamBar', 'tired', me.exhausted);
   cls('hpFill', 'low', false); $('hpFill').parentElement.classList.toggle('low', hp < 30 && me.alive);
   // weapons
+  set('slot1', 'hidden', !me.weapons[1] && me.slot !== 1); set('slot0', 'hidden', !me.weapons[0] && !!me.weapons[1] && me.slot !== 0);   // (nothing in it: nothing to show)
   for (let i = 0; i < 2; i++) {
     const w = me.weapons[i], id = 'slot' + i, el = $(id);
     const key = w ? w.w + w.r : 'none';
@@ -148,9 +149,9 @@ export function updateHud(m, me, o) {
     }
     cls(id, 'on', me.slot === i);
   }
-  set('itHerb', 'html', `<img class="ic" src="${iconURL('herb')}" alt="Herbs"><b>${me.items.herb}</b>`);
-  set('itElixir', 'html', `<img class="ic" src="${iconURL('elixir')}" alt="Elixir"><b>${me.items.elixir}</b>`);
-  cls('itHerb', 'zero', !me.items.herb); cls('itElixir', 'zero', !me.items.elixir);
+  set('itHerb', 'html', `<img class="ic" src="${iconURL('herb')}" alt="Herbs"><b>${me.items.herb}</b><kbd>${cap('heal')}</kbd>`);
+  set('itElixir', 'html', `<img class="ic" src="${iconURL('elixir')}" alt="Elixir"><b>${me.items.elixir}</b>${me.items.herb ? '' : `<kbd>${cap('heal')}</kbd>`}`);
+  set('itHerb', 'hidden', !me.items.herb); set('itElixir', 'hidden', !me.items.elixir);
   set('itFire', 'html', `<img class="ic" src="${iconURL('fire')}" alt="Firebomb"><b>${me.items.fire}</b><kbd>${cap('fire')}</kbd>`);
   set('itFire', 'hidden', !me.items.fire); set('tFire', 'hidden', !me.items.fire || !me.alive);
   // phones: what you carry shows on its button (no row of items there)
@@ -167,13 +168,13 @@ export function updateHud(m, me, o) {
   // the spell scroll you carry (one at a time): R, or the Spell button. At a mortar: its own trigger (click, or the big button), with the seconds until it's loaded.
   const gun = me.alive && me.act && me.act.type === 'man' ? me.act : null; cls('hud', 'gun', !!gun); cls('touch', 'gun', !!gun);
   const sp = gun ? 'gun' : spellOf(me), S = gun ? { short: 'Mortar' } : sp && SPELLS[sp], wait = gun ? Math.max(0, Math.ceil(gun.ready - m.time)) : ME ? Math.max(0, Math.ceil(ME.boltT - m.time)) : 0, pic = gun ? 'mortar' : 'spell_' + sp;
-  set('itSpell', 'html', S ? `<img class="ic" src="${iconURL(pic)}" alt=""><span><kbd>${gun ? 'Click' : cap('cast')}</kbd> ${S.short}${wait ? ' ' + wait : ''}</span>` : '');
+  set('itSpell', 'html', S ? `<img class="ic" src="${iconURL(pic)}" alt="${S.short}">${wait ? `<b>${wait}</b>` : ''}<kbd>${gun ? 'Click' : cap('cast')}</kbd>` : '');
   set('itSpell', 'hidden', !S); set('tSpell', 'hidden', !S || !me.alive);
   if (S) set('tSpell', 'html', `<img class="bi" src="${iconURL(pic)}" alt=""><small>${wait || (gun ? 'Drag to aim' : S.short)}</small>`);
   cls('tSpell', 'off', wait > 0);
   const cost = shipCost(m), can = m.cfg.shipment.on && me.coins >= cost && !ownDrop(m, me) && m.phase === 'live';
   set('shipCost', 'text', String(cost)); set('tShipCost', 'text', String(cost));
-  cls('itShip', 'ready', can); cls('tShip', 'off', !can);
+  set('itShip', 'hidden', !can); cls('tShip', 'off', !can);
 
   // the build bar
   set('buildBar', 'hidden', !o.building || !me.alive);

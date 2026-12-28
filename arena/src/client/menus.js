@@ -7,6 +7,7 @@ import { cratesFor, CRATE_WINS, winsPaid, matchXP, levelOf, lossXP, settleXP, qu
 import { esc, fmtTime } from './hud.js';
 import { bodyFrames } from './body.js';
 import { play } from './audio.js';
+import { flameURL } from './art.js';
 import { cap } from './keys.js';
 
 const $ = id => document.getElementById(id);
@@ -198,6 +199,7 @@ export function howtoHTML(touch) {
     ['The Golem', 'A stone giant you drive. Buy it from Build, then get in. Slow and very tough: to stop one, build Turrets and hit the crystal on its back'],
     ['Shipment', `${K('call')} (costs coins)`],
     ['Scoreboard', `Hold ${K('board')}`],
+    ['Chat', '<kbd>Enter</kbd>'],
     ['Pause', `<kbd>Esc</kbd> · ${K('mute')} mutes`],
   ];
   return rows.map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join('') +
@@ -222,12 +224,12 @@ export function teamTables(m, me, live = false) {
     const T = TEAMS[t.id], place = 1 + order.filter(o => o.score > t.score).length;
     const ppl = m.fighters.filter(f => f.team === t.id).sort((a, b) => contrib(m, b) - contrib(m, a) || b.kills - a.kills);
     const out = live && !t.hearth ? `<p class="hout">Hearth out${t.hearthBackT ? ', back in ' + fmtTime(t.hearthBackT - m.time) : ''}</p>` : '';
-    return `<div class="rteam${t.id === me.team ? ' you' : ''}" style="--c:${T.color};--c-light:${T.light}"><header><span>${esc(t.name)} <em>${ord(place)}</em></span><b>${t.score}</b></header>${out}<ol>`
-      + ppl.map(f => `<li class="${f === me ? 'me' : ''}${f.party && f !== me ? ' party' : ''}${live && !f.alive ? ' down' : ''}"><span>${esc(f.name)}</span><small title="takedowns · falls">${f.kills} · ${f.deaths}</small></li>`).join('') + '</ol></div>';
+    return `<div class="rteam${t.id === me.team ? ' you' : ''}" style="--c:${T.color};--c-light:${T.light}"><header><span>${esc(t.name)} <em>${ord(place)}</em></span><b>${t.score}</b></header>${out}<ol><li class="head"><i></i><i title="takedowns">got</i><i title="falls">fell</i></li>`
+      + ppl.map(f => `<li class="${f === me ? 'me' : ''}${f.party && f !== me ? ' party' : ''}${live && !f.alive ? ' down' : ''}"><span>${esc(f.name)}</span><b>${f.kills}</b><s>${f.deaths}</s></li>`).join('') + '</ol></div>';
   }).join('');
 }
 let anim = 0;
-export function showResults(m, me, prog) {
+export function showResults(m, me, prog, moment) {
   const won = m.winner === me.team, draw = m.winner === -2;
   $('rTitle').textContent = draw ? 'A draw' : won ? 'Victory!' : 'Defeat';
   $('rTitle').className = won ? 'win' : draw ? '' : 'lose';
@@ -237,26 +239,23 @@ export function showResults(m, me, prog) {
   else if (wt && wt.score >= m.cfg.match.killsToWin) how = `${wt.name} reached ${m.cfg.match.killsToWin} points`;
   $('rSub').textContent = `${how} · ${fmtTime(m.time - m.liveT)}`;
 
-  // every team, best first, with its players
-  $('rTeams').style.setProperty('--n', m.teams.length);
+  $('rScores').innerHTML = m.teams.slice().sort((a, b) => b.score - a.score).map(t => `<span class="tm${t.id === me.team ? ' you' : ''}" style="--fl:${flameURL(TEAMS[t.id].shade, TEAMS[t.id].color, TEAMS[t.id].light)}"><i></i><b>${t.score}</b></span>`).join('');
+  $('rBest').innerHTML = moment ? `Best moment: <b>${esc(moment.text)}</b>` : ''; $('rBest').hidden = !moment;
+
+  // every team, best first, with its players: behind "Everyone"
+  $('rTeams').hidden = true; $('rAll').classList.remove('on'); $('rTeams').style.setProperty('--n', m.teams.length);
   $('rTeams').innerHTML = teamTables(m, me);
 
   // the match's best player
   const best = m.fighters.slice().sort((a, b) => contrib(m, b) - contrib(m, a) || b.kills - a.kills)[0];
   const mvp = $('rMvp');
   mvp.hidden = !best || contrib(m, best) <= 0;
-  if (!mvp.hidden) {
-    const bits = [];
-    if (best.kills) bits.push(`${best.kills} takedown${best.kills === 1 ? '' : 's'}`);
-    if (best.hearthsOut) bits.push(`${best.hearthsOut} Hearth${best.hearthsOut === 1 ? '' : 's'} put out`);
-    if (best.wrecked) bits.push(`${best.wrecked} building${best.wrecked === 1 ? '' : 's'} wrecked`);
-    mvp.innerHTML = `<canvas width="24" height="24"></canvas><div><b>BEST PLAYER</b><strong style="color:${TEAMS[best.team].light}">${best === me ? 'You!' : esc(best.name)}</strong><small>${bits.join(' · ')}</small></div>`;
-    portrait(mvp.querySelector('canvas'), best.look);
-  }
+  if (!mvp.hidden) mvp.innerHTML = best === me ? 'You were the best player of the match' : `Best player: <b style="color:${TEAMS[best.team].light}">${esc(best.name)}</b>, ${best.kills} takedown${best.kills === 1 ? '' : 's'}`;
 
   // your match in numbers
   const st = (v, l) => `<span><b>${v}</b>${l}</span>`;
-  $('rStats').innerHTML = st(me.kills, me.kills === 1 ? 'takedown' : 'takedowns') + st(me.deaths, me.deaths === 1 ? 'fall' : 'falls') + st(Math.round(me.dmgDealt), 'damage') + st(me.built, 'built') + st(me.chests, me.chests === 1 ? 'chest' : 'chests') + st(me.coinsEarned, 'coins');
+  const got = [[me.kills, 'takedown'], [me.deaths, 'fall'], [me.hearthsOut, 'Hearth put out', 'Hearths put out'], [me.wrecked, 'building wrecked', 'buildings wrecked'], [me.built, 'piece built', 'pieces built'], [me.coinsEarned, 'coin'], [Math.round(me.dmgDealt), 'damage', 'damage']];
+  $('rStats').innerHTML = got.filter(([v], i) => v || i < 2).map(([v, one, many]) => st(v, v === 1 ? one : many || one + 's')).join('');
 
   // what you earned: the lines one by one, then the bar fills (and levels up)
   const box = document.querySelector('.res-xp');
@@ -270,7 +269,8 @@ export function showResults(m, me, prog) {
   if (prog.after.level < prog.before.level) lines.push(`<li class="keep" style="--d:${(tEnd + 0.12).toFixed(2)}s"><span>You keep everything you've unlocked</span></li>`);
   $('rLines').innerHTML = lines.join('');
   const myLook = Object.assign({}, DEFAULT_LOOK, Settings.look || {}), fillAt = tEnd + 0.2, dur = 1.1 + Math.min(1.4, Math.abs(prog.after.level - prog.before.level) * 0.5);
-  $('rUnlocks').innerHTML = (prog.crates.length ? `<div class="unlock" style="--d:${(fillAt + dur).toFixed(2)}s"><i class="cratepic" aria-hidden="true"></i><div><b>${[...new Set(prog.crates)].join(' · ').toUpperCase()}</b><span>${prog.crates.length > 1 ? prog.crates.length + ' crates' : 'A crate'}</span></div></div>` : '') + prog.unlocked.map((u, i) => `<div class="unlock" style="--d:${(fillAt + dur + i * 0.15).toFixed(2)}s"><canvas width="24" height="24"></canvas><div><b>UNLOCKED</b><span>${esc(u.name)}</span></div></div>`).join('');
+  // what's new, each under its own sign: a level's prize, or a crate
+  $('rUnlocks').innerHTML = prog.unlocked.map((u, i) => `<div class="unlock lv" style="--d:${(fillAt + dur + i * 0.15).toFixed(2)}s"><i class="lvb">${u.level}</i><canvas width="24" height="24"></canvas><span><small>Level reward</small>${esc(u.name)}</span></div>`).join('') + (prog.crates.length ? `<div class="unlock cr" style="--d:${(fillAt + dur + 0.2).toFixed(2)}s"><i class="cratepic" aria-hidden="true"></i><span><small>${esc([...new Set(prog.crates)].join(', '))}</small>${prog.crates.length > 1 ? prog.crates.length + ' crates' : 'A crate'}</span></div>` : '');
   [...$('rUnlocks').querySelectorAll('canvas')].forEach((cv, i) => { const u = prog.unlocked[i]; portrait(cv, lookFrom(Object.assign({}, myLook, { [u.k]: u.i }))); });
   const badge = $('rLv'), label = $('rLvLabel'), fill = $('rFill'), text = $('rXpText');
   const show = xp => { const L = levelOf(xp); badge.textContent = L.level; fill.style.width = ((L.into / L.need) * 100).toFixed(1) + '%'; text.textContent = `${L.into} / ${L.need} XP`; return L.level; };

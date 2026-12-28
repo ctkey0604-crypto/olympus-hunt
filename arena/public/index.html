@@ -42,116 +42,29 @@ body{background:var(--glaze);color:var(--bone);font:15px/1.4 var(--ui);font-vari
 button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 kbd{font:inherit;font-size:.85em;padding:0 .35em;border:1px solid var(--bone-mute);border-bottom-width:2px;border-radius:3px;color:var(--bone)}
-img.ic,.slot img,.bp img{image-rendering:pixelated}
+img.ic{image-rendering:pixelated}
 
 #game{position:fixed;left:0;top:0;display:block;image-rendering:pixelated;image-rendering:crisp-edges;cursor:crosshair;touch-action:none}
 
 /* ---------------- HUD ---------------- */
-#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 1px 0 #000,1px 0 0 #000,-1px 0 0 #000,0 -1px 0 #000}
-#score{position:absolute;left:50%;top:var(--top);transform:translateX(-50%);display:flex;align-items:center;gap:10px}
-#teams{display:flex;gap:4px}
-.tm{display:flex;align-items:center;gap:6px;min-width:56px;height:30px;padding:0 8px 0 6px;background:#000b;box-shadow:0 0 0 1px #000;border-radius:2px;text-shadow:none}
-.tm i{width:10px;height:10px;background:var(--c);box-shadow:0 0 0 1px #000}
-.tm b{font-family:var(--display);font-size:22px;font-weight:400;line-height:1}
-.tm.you{box-shadow:0 0 0 1px #000,inset 0 0 0 2px var(--c)}
-.tm.lead b{color:var(--gold)}
-.tm.out i{animation:pulse .6s steps(2) infinite}
-#clockBox{display:grid;justify-items:center;line-height:1}
-#clock{font-family:var(--display);font-size:22px;font-weight:400}
-#target{font-size:10px;color:var(--bone-mute)}
-#hLeft{position:absolute;left:calc(var(--lft) + 46px);top:var(--top);display:flex;gap:12px;align-items:center;height:32px}
-.cnt{display:flex;align-items:center;gap:4px}
-.cnt img{width:14px;height:14px}
-.cnt b{font-family:var(--display);font-size:20px;font-weight:400;line-height:1}
-.cnt.coins b{color:var(--gold)}
-.cnt.bump b{animation:bump .4s steps(4)}
+
 @keyframes bump{30%{transform:scale(1.35)}}
-#hRight{position:absolute;right:var(--rgt);top:var(--top);display:grid;justify-items:end;gap:8px}
-#mini{width:clamp(92px,calc(var(--u)*24),140px);height:auto;aspect-ratio:1;image-rendering:pixelated;background:#0b0806;box-shadow:0 0 0 2px #000,0 0 0 3px var(--line)}
-#feed{display:grid;gap:3px;justify-items:end;font-size:12px;max-width:260px}
-#feed div{background:#000a;padding:2px 7px;border-radius:2px;animation:feedIn .25s steps(3);white-space:nowrap;text-shadow:none}
-#feed div.out{opacity:0;transition:opacity .5s}
-#feed .me{color:var(--gold)}
-#feed img{width:12px;height:12px;vertical-align:-1px;margin:0 3px;image-rendering:pixelated}
-#feed i{display:inline-block;width:7px;height:7px;margin-right:4px;background:var(--c);box-shadow:0 0 0 1px #000}
+
 @keyframes feedIn{from{transform:translateX(12px);opacity:0}}
-#toasts{position:absolute;left:50%;bottom:calc(var(--bot) + 100px);transform:translateX(-50%);display:grid;gap:4px;justify-items:center}
-#toasts div{font-size:14px;background:#000b;padding:3px 10px;border-radius:2px;text-shadow:none;animation:feedIn .2s steps(3);white-space:nowrap}
-#toasts div.gold{color:var(--gold)}
-#toasts div.bad{color:#ffb38a}
-#banner{position:absolute;left:0;right:0;top:22%;text-align:center}
-#bannerMain{font-family:var(--display);font-size:clamp(34px,calc(var(--u)*9),76px);line-height:1;color:var(--bone);letter-spacing:.02em;animation:bannerIn .45s steps(5)}
-#banner.gold #bannerMain{color:var(--gold)}
-#banner.red #bannerMain{color:#ff8a6c}
-#bannerSub{display:inline-block;margin-top:8px;padding:3px 12px;background:#0d0907cc;box-shadow:0 0 0 1px #000;border-radius:2px;font-size:clamp(13px,calc(var(--u)*2.4),18px);color:var(--bone);text-shadow:none}
-#bannerSub:empty{display:none}
+
 #hud:has(#banner:not([hidden])) #guide{visibility:hidden}   /* the start banner and the guide never sit on each other */
 @keyframes bannerIn{from{transform:scale(1.4);opacity:0}}
-#count{position:absolute;left:0;right:0;top:14%;text-align:center;font-family:var(--display);font-size:clamp(60px,calc(var(--u)*16),140px);line-height:1;color:var(--gold)}
-#count small{display:block;font-family:var(--ui);font-size:16px;color:var(--bone-dim)}
-#prompt{position:absolute;left:50%;bottom:calc(var(--bot) + 76px);transform:translateX(-50%);background:#000c;padding:4px 12px;border-radius:2px;font-size:15px;white-space:nowrap;text-shadow:none;box-shadow:0 0 0 1px var(--line)}
-#prompt .r0{color:#d8ccb4}#prompt .r1{color:var(--olive)}#prompt .r2{color:var(--aegean)}#prompt .r3{color:var(--gold)}
-#prompt .dim{color:var(--bone-mute)}
 
-#hBottom{position:absolute;left:50%;bottom:var(--bot);transform:translateX(-50%);display:flex;align-items:flex-end;gap:12px}
-#bars{display:grid;gap:3px;width:clamp(150px,calc(var(--u)*30),230px)}
-.bar{position:relative;height:15px;background:#000b;box-shadow:0 0 0 1px #000,inset 0 0 0 1px #ffffff14}
-.bar.armor{height:7px}
-.bar.stam{height:6px}
-.bar i,.bar s{position:absolute;left:0;top:0;bottom:0;width:0}
-.bar.hp i{background:var(--blood);box-shadow:inset 0 -3px 0 #0004;transition:width .12s steps(3)}
-.bar.hp s{background:#fff6d8;transition:width .5s .25s}
-.bar.armor i{background:#a7c4d8;box-shadow:inset 0 -2px 0 #0003}
-.bar.stam i{width:100%;transform-origin:left;background:#ebc152;box-shadow:inset 0 -2px 0 #0003}
-.bar.stam.tired i{background:#8a6a3a}
-.bar.stam.tired{animation:shake .3s steps(2) 2}
 @keyframes shake{50%{transform:translateX(2px)}}
-.bar span{position:absolute;inset:0;display:flex;align-items:center;padding-left:5px;font-size:12px;font-weight:600}
-.bar.armor span{font-size:8px;line-height:1}
-.bar.low i{animation:pulse .6s steps(2) infinite}
+
 @keyframes pulse{50%{background:#ff7a5c}}
-#slots{display:flex;gap:6px;pointer-events:auto}
-.slot{position:relative;width:54px;height:46px;padding:0;display:grid;place-items:center;background:#000b;border:0;box-shadow:0 0 0 1px #000,inset 0 0 0 2px #ffffff12;border-radius:2px}
-.slot img{width:30px;height:30px}
-.slot span{position:absolute;left:0;right:0;bottom:1px;font-size:9px;text-align:center;color:var(--bone-dim);line-height:1}
-.slot.on{box-shadow:0 0 0 1px #000,inset 0 0 0 2px var(--gold);background:#2a1e19dd}
-.slot.r1 span{color:var(--olive)}.slot.r2 span{color:var(--aegean)}.slot.r3 span{color:var(--gold)}
-.slot.empty img{opacity:.5}
-#pack{display:flex;gap:6px;pointer-events:auto;align-items:flex-end}
-.item{display:flex;align-items:center;gap:4px;height:34px;padding:0 8px;background:#000b;border:0;border-radius:2px;box-shadow:0 0 0 1px #000;font-size:15px;text-shadow:none}
-.item img{width:18px;height:18px}
-.item b{font-weight:600}
-.item.zero{opacity:.45}
-.item.key{gap:6px;font-size:12px;color:var(--bone-dim)}
-.item.ship b{color:var(--gold);font-size:14px}
-.item.ship.ready{box-shadow:0 0 0 1px #000,inset 0 0 0 2px var(--aegean);color:var(--bone)}
-#pauseBtn{position:absolute;left:var(--lft);top:var(--top);width:36px;height:32px;padding:0;display:flex;gap:4px;align-items:center;justify-content:center;pointer-events:auto;background:var(--glaze-3);border:0;box-shadow:0 0 0 1px var(--line);border-radius:2px}
-#pauseBtn i{width:4px;height:13px;background:var(--bone)}
 
 /* the build bar: the four pieces, what they cost, and why a spot won't take one */
-#buildBar{position:absolute;left:50%;bottom:calc(var(--bot) + 64px);transform:translateX(-50%);display:grid;gap:4px;justify-items:center;pointer-events:auto;text-shadow:none}
-#buildBar{width:max-content;max-width:96vw}
-#buildPieces{display:flex;flex-wrap:wrap;justify-content:center;gap:4px}
+
 /* a build card: the picture, its name, and its cost with a resource icon per part (red: you don't have enough) */
-.bp{position:relative;display:grid;grid-template-rows:auto auto auto;justify-items:center;align-content:start;gap:2px;width:min(78px,calc((96vw / var(--z,1) - 40px) / 11));padding:6px 3px 5px;background:#0d0907e6;border:0;border-radius:2px;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line);line-height:1.1}
-.bp .pic{display:block;width:100%;height:42px}
-.bp .pic img{display:block;width:calc(100% - 8px);height:100%;margin:0 auto;object-fit:contain;image-rendering:auto}   /* (every picture in the same box) */
-.bp .txt{display:grid;gap:2px;justify-items:center}
-.bp b{font-weight:500;font-size:11px;color:var(--bone-dim);white-space:nowrap}
-.bp em{display:flex;flex-wrap:wrap;justify-content:center;gap:1px 6px;font-style:normal;font-size:11px}
-.bp em i{display:inline-flex;align-items:center;gap:2px;font-style:normal;color:var(--bone)}
-.bp em i img{width:12px;height:12px}
-.bp em i.no{color:#ff5f4a}
-.bp.short .pic{opacity:.5}
-.bp kbd{position:absolute;left:3px;top:3px;font-size:9px;padding:0 3px}
-.bp.on{box-shadow:0 0 0 1px #000,inset 0 0 0 2px var(--gold);background:#2a1e19f0}
-.bp.on b{color:var(--bone)}
-.bp.full{opacity:.45}
-.bp:hover:not(.on){box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--bone-mute)}
-#buildInfo{display:flex;gap:8px;align-items:center;background:#000c;padding:3px 4px 3px 10px;border-radius:2px;font-size:12px}
-#buildWhy{color:var(--bone-dim)}
-#buildWhy.bad{color:#ffb38a}
-#buildDone{background:var(--glaze-3);border:0;box-shadow:inset 0 0 0 1px var(--line);border-radius:2px;padding:3px 10px;font-size:12px}
+
+   /* (every picture in the same box) */
+
 body.building #hBottom #pack{display:none}
 body.building #prompt{display:none}
 body.building.touch #banner{right:calc(var(--gr) + var(--cell) * 4 + var(--gap) * 3 + 8px)}   /* (beside the grid) */
@@ -159,21 +72,12 @@ body.building.touch #banner.start{display:none}   /* phones: the start banner gi
 
 /* coming back: who got you, and a countdown (big messages wait behind it) */
 #hud.down #banner{visibility:hidden}
-#respawn{position:absolute;left:50%;top:24%;transform:translateX(-50%);display:grid;gap:8px;justify-items:center;pointer-events:auto;text-shadow:none;
-  background:rgba(16,11,8,.6);border-radius:10px;padding:10px 18px 12px;width:max-content;max-width:94vw}
-@media (max-height:500px){#respawn{top:calc(var(--top) + 56px);gap:6px;padding:6px 14px 8px}#respawnText{gap:2px}#respawn #weaponPick button{width:38px;height:38px;place-content:center}#respawn #weaponPick{gap:3px;flex-wrap:nowrap}#respawn #weaponPick span{display:none}}
-#respawnText{display:grid;gap:5px;justify-items:center;text-align:center;font-size:14px;line-height:1.3}
-#respawnText em{font-style:normal}
-#respawnText .how{font-size:16px;color:var(--bone)}
-#respawnText .how .ic{width:16px;height:16px;vertical-align:-3px;image-rendering:pixelated}
-#respawnText .back{font-family:var(--display);font-size:clamp(26px,calc(var(--u)*6),48px);line-height:1;margin-top:6px;text-shadow:0 2px 0 #000}
+
 #game{transition:filter .5s}
 #game.down,#game.down~#gameMarks{filter:grayscale(.8) brightness(.8)}
 /* your own fighter, and the markers at the edge: canvases of their own, moved by real pixels (createView in render.js) */
 #gameMe,#gameMarks{position:fixed;left:0;top:0;image-rendering:pixelated;image-rendering:crisp-edges;pointer-events:none}
 #game,#gameMe{will-change:transform}   /* (moved every frame: the browser needn't sort its layers out again each time) */
-#respawnText small{display:block;font-family:var(--ui);font-size:13px;color:var(--bone-dim);margin-top:4px;text-align:center}
-#respawnText .spill{font-style:normal;font-size:13px;color:var(--bone-dim);margin-left:6px;white-space:nowrap}#respawnText .spill .ic{width:12px;height:12px;vertical-align:-2px}
 
 /* ---------------- touch controls ---------------- */
 #touch{position:fixed;inset:0;pointer-events:none}
@@ -220,21 +124,11 @@ body.touch #feed{position:fixed;left:var(--lft)}
 body.touch.building #slots{display:none}
 
 /* ---------------- menus ---------------- */
-#results,#pause,#rotate{position:fixed;inset:0;display:grid;place-items:center;overflow:auto;
+#rotate{position:fixed;inset:0;display:grid;place-items:center;overflow:auto;
   padding:var(--top) max(14px,env(safe-area-inset-right)) var(--bot) max(14px,env(safe-area-inset-left))}
 
 #pieceMenu[hidden]{display:none}
 
-.word{background:var(--glaze-2);border:0;border-radius:2px;padding:6px 9px;font-size:13px;color:var(--bone);box-shadow:inset 0 0 0 1px var(--line)}
-.word.on{background:var(--clay);color:#fff8ec;box-shadow:inset 0 0 0 1px #000}
-.word:disabled{opacity:.45}
-#lkName{width:100%;max-width:180px;background:var(--glaze-2);border:0;border-radius:2px;padding:7px 9px;color:var(--bone);font:inherit;font-size:14px;box-shadow:inset 0 0 0 1px var(--line)}
-
-button.big{background:var(--clay);border:0;border-radius:2px;padding:12px 38px;font-family:var(--display);font-size:30px;line-height:1;color:#fff8ec;box-shadow:0 4px 0 var(--clay-lo),0 0 0 2px #000;text-shadow:0 2px 0 var(--clay-lo)}
-button.big:hover{background:var(--clay-hi)}
-button.big:active{transform:translateY(3px);box-shadow:0 1px 0 var(--clay-lo),0 0 0 2px #000}
-
-.hint{margin:0 0 10px;font-size:13px;color:var(--bone-mute)}
 #ptRows{display:grid;gap:6px}
 .pt{display:grid;grid-template-columns:minmax(90px,.8fr) minmax(0,2fr);gap:8px;align-items:center;font-size:14px}
 .pt>span{color:var(--bone-dim)}
@@ -242,38 +136,13 @@ button.big:active{transform:translateY(3px);box-shadow:0 1px 0 var(--clay-lo),0 
 .seg button{flex:1;min-height:36px;background:var(--glaze-2);border:0;border-radius:2px;font-size:13px;box-shadow:inset 0 0 0 1px var(--line);padding:4px 6px}
 .seg button.on{background:var(--clay);color:#fff8ec;box-shadow:inset 0 0 0 1px #000}
 button.small{margin-top:10px;background:none;border:0;color:var(--bone-mute);text-decoration:underline;font-size:13px;padding:6px 0}
-#howto,#pHowto{display:grid;gap:5px;font-size:13px}
-#howto div,#pHowto div{display:grid;grid-template-columns:minmax(80px,.7fr) minmax(0,2fr);gap:8px}
-#howto b,#pHowto b{color:var(--bone-dim);font-weight:500}
-#howto p,#pHowto p{margin:6px 0 0;color:var(--bone-mute);font-size:12px}
 
-.card{background:#130d0bf2;box-shadow:0 0 0 2px #000,0 0 0 3px var(--line),0 20px 60px #000c;padding:18px 22px;text-align:center;max-width:min(560px,100%)}
-.row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;align-items:center}
-.row button:not(.big),.col button:not(.big){background:var(--glaze-3);border:0;border-radius:2px;padding:10px 18px;box-shadow:inset 0 0 0 1px var(--line);min-height:44px}
-#pause{background:#130d0bb0}
-#pause .card{max-height:calc(100vh / var(--z,1) - 20px);overflow:auto;touch-action:pan-y}
-#pause h2{margin:0 0 10px;font-family:var(--display);font-weight:400;font-size:44px;line-height:1}
-.col{display:grid;gap:8px;margin-bottom:14px}
-#pHowto{text-align:left}
 #rotate{background:var(--glaze);z-index:5}
 #rotate .phone{width:38px;height:62px;margin:0 auto 12px;border-radius:5px;box-shadow:inset 0 0 0 3px var(--bone);animation:turn 2s steps(6) infinite}
 @keyframes turn{40%,100%{transform:rotate(-90deg)}}
-@media (max-height:430px){
-  .tm{height:26px;min-width:48px}.tm b{font-size:19px}#clock{font-size:19px}.cnt b{font-size:17px}
-  
-  .card{padding:12px 16px}
-}
+
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-#target.safe{color:var(--gold,#ebc152)}
-#spawnPick{display:flex;gap:4px;flex-wrap:wrap;justify-content:center}
-#spawnPick:empty{display:none}
-#spawnPick button{padding:6px 10px;background:#000c;border:0;border-radius:2px;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line);color:var(--bone);font-size:12px}
-#spawnPick button.on{box-shadow:0 0 0 1px #000,inset 0 0 0 2px var(--gold);background:#2a1e19e8}
-#weaponPick{display:flex;gap:4px;flex-wrap:wrap;justify-content:center;align-items:center;max-width:430px}
-#weaponPick:empty{display:none}
-#weaponPick button{display:grid;justify-items:center;gap:2px;width:56px;padding:4px 2px;background:#000c;border:0;border-radius:2px;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line);font-size:10px;color:var(--bone)}
-#weaponPick button img{width:22px;height:22px;image-rendering:pixelated}
-#weaponPick button.on{box-shadow:0 0 0 1px #000,inset 0 0 0 2px var(--gold);background:#2a1e19e8}
+
 #pieceMenu{position:absolute;transform:translate(-50%,-100%);display:grid;gap:4px;justify-items:center;min-width:150px;max-width:230px;padding:7px 8px;background:rgba(16,11,8,.9);border-radius:6px;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line);pointer-events:auto;text-align:center;z-index:5}
 #pieceMenu b{font-size:13px;color:var(--bone)}
 #pieceMenu span{font-size:11px;color:var(--bone-dim);line-height:1.25}
@@ -288,167 +157,47 @@ button.small{margin-top:10px;background:none;border:0;color:var(--bone-mute);tex
 #touch:has(#tUp:not([hidden])) #tShip{display:none}
 /* (the glow is a picture that fades in and out: a changing shadow would be painted again every frame, blur and all) */
 @keyframes buildHint{0%,100%{opacity:0}50%{opacity:1}}
-#itBuild.hint,#tBuild.hint{box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line)}
-#itBuild.hint{position:relative}
-#itBuild.hint::after,#tBuild.hint::after{content:'';position:absolute;inset:0;border-radius:inherit;box-shadow:0 0 0 2px #ebc152,0 0 12px #ebc152aa;pointer-events:none;will-change:opacity;animation:buildHint 1.1s ease-in-out infinite}
+#tBuild.hint{box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line)}
+
+#tBuild.hint::after{content:'';position:absolute;inset:0;border-radius:inherit;box-shadow:0 0 0 2px #ebc152,0 0 12px #ebc152aa;pointer-events:none;will-change:opacity;animation:buildHint 1.1s ease-in-out infinite}
 #stickBase.live,#stickBase.live #stickKnob{will-change:transform}   /* under your thumb: moved without painting it again */
 #pieceMenu.below{transform:translate(-50%,0)}
 
-#armoryPick{position:absolute;left:50%;bottom:calc(var(--bot) + 108px);transform:translateX(-50%);display:flex;gap:4px;pointer-events:auto}
-#armoryPick[hidden]{display:none}
-#armoryPick button{display:grid;justify-items:center;gap:2px;width:58px;padding:5px 2px 4px;background:#000c;border:0;border-radius:3px;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line);font-size:10px;color:var(--bone)}
-#armoryPick button img{width:24px;height:24px;image-rendering:pixelated}
-#armoryPick button.on{box-shadow:0 0 0 1px #000,inset 0 0 0 2px var(--r,var(--gold))}
-#armoryPick button.has{opacity:.55}
 body.touch #armoryPick{bottom:calc(var(--bot) + 120px)}
 body.building #armoryPick{display:none}
 /* ---- the lobby, finished ---- */
-
-.card{background:#130d0bd9;box-shadow:0 0 0 2px #000,0 0 0 3px var(--line);border-radius:4px;padding:8px 12px}
 
 @keyframes playGlow{0%,100%{box-shadow:0 4px 0 var(--clay-lo),0 0 0 2px #000,0 0 0 #ffd46300}50%{box-shadow:0 4px 0 var(--clay-lo),0 0 0 2px #000,0 0 18px #ffd46366}}
 
 /* ---- the lobby, more finished: a quiet backdrop, a stage, silhouettes, a bigger logo, icons ---- */
 #game{transition:filter .4s}
 
-.card{box-shadow:0 0 0 2px #000,0 0 0 3px var(--line),0 6px 18px #0007}
-
 /* the longer name (Hearthenfell): the title sizes itself to the room left beside the menu */
 
 /* progress: your level, XP and today's challenges, down the left of the lobby */
 
-.lvrow{display:flex;gap:10px;align-items:center}
-.lvbadge{flex:none;display:grid;place-items:center;width:42px;height:42px;background:var(--glaze-3);box-shadow:0 0 0 2px #000,inset 0 0 0 2px var(--gold),inset 0 -4px 0 #0006;font-family:var(--display);font-size:26px;color:var(--gold);text-shadow:0 2px 0 #000}
-.lvinfo{flex:1;display:grid;gap:3px;min-width:0}
-.lvinfo b{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--bone-mute);font-weight:500}
-.xpbar{height:8px;background:#0b0806;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line);overflow:hidden}
-.xpbar i{display:block;height:100%;width:0;background:linear-gradient(#f5d77a,var(--gold) 50%,#a8842a);transition:width .5s}
-.lvinfo small{font-size:12px;color:var(--bone-dim)}
-
 /* locked choices in Customize: dimmed, with the level they open at */
 
-.word.locked{opacity:1;color:var(--bone-mute);background:#0f0b09;cursor:not-allowed}
-.word.locked small{margin-left:5px;font-size:10px;color:var(--gold);opacity:.8}
 /* the party: you in the middle, friends either side (two equal columns), all on a dais sized to fit (lobby.js) */
 
 /* ---- the end of a match: who won, who did what, and what you earned ---- */
-#results{background:#0b080699;backdrop-filter:blur(2px)}
-.res.card{width:min(980px,96vw);max-width:none;max-height:calc(100vh / var(--z,1) - 16px);overflow:auto;padding:16px 20px 18px;text-align:left;display:grid;gap:12px;animation:resIn .35s ease-out both}
-@keyframes resIn{from{opacity:0;transform:translateY(14px) scale(.98)}}
-.res-head{text-align:center;display:grid;gap:2px}
-#rTitle{font-family:var(--display);font-size:clamp(44px,calc(var(--u)*11),84px);line-height:.9;color:var(--bone);text-shadow:0 4px 0 #000}
-#rTitle.win{color:var(--gold)}
-#rTitle.lose{color:#d8c7b0}
-#rSub{margin:0;color:var(--bone-dim);font-size:14px}
-.res-body{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px;align-items:start}
-.res-left,.res-right{display:grid;gap:10px;min-width:0}
-#rTeams{display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap:8px}
-.rteam{background:var(--glaze-2);box-shadow:inset 0 0 0 1px var(--line),inset 0 3px 0 var(--c);padding:8px 8px 6px;display:grid;gap:4px;align-content:start;min-width:0}
-.rteam.you{box-shadow:inset 0 0 0 2px var(--c),inset 0 3px 0 var(--c)}
-.rteam header{display:flex;align-items:baseline;justify-content:space-between;gap:6px}
-.rteam header b{font-family:var(--display);font-weight:400;font-size:30px;line-height:1;color:var(--bone)}
-.rteam header span{font-size:12px;color:var(--c-light,var(--bone-dim));text-transform:uppercase;letter-spacing:.1em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rteam header em{font-style:normal;font-size:11px;color:var(--bone-mute)}
-.rteam ol{list-style:none;margin:0;padding:0;display:grid;gap:1px}
-.rteam li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;font-size:12px;color:var(--bone-dim);padding:2px 4px}
-.rteam li span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rteam li small{color:var(--bone-mute);font-size:11px;white-space:nowrap}
-.rteam li.me{background:#ffffff12;color:var(--bone)}
 
-.rteam li .ic{width:10px;height:10px;vertical-align:-1px;image-rendering:pixelated}
-#rMvp{display:flex;gap:12px;align-items:center;background:var(--glaze-2);box-shadow:inset 0 0 0 1px var(--line);padding:6px 12px 6px 6px}
-#rMvp canvas{width:72px;height:72px;image-rendering:pixelated;flex:none;background:radial-gradient(ellipse at 50% 80%,#ebc15233,transparent 65%)}
-#rMvp b{display:block;font-size:11px;letter-spacing:.16em;color:var(--gold);font-weight:500}
-#rMvp strong{display:block;font-family:var(--display);font-weight:400;font-size:26px;line-height:1.1}
-#rMvp small{color:var(--bone-dim);font-size:12px}
-.res-xp{background:var(--glaze-2);box-shadow:inset 0 0 0 1px var(--line);padding:10px 12px;display:grid;gap:8px}
-.res-xp .lvbadge{transition:transform .2s}
-.res-xp .lvbadge.up{animation:lvUp .6s ease-out}
+@keyframes resIn{from{opacity:0;transform:translateY(14px) scale(.98)}}
+
 @keyframes lvUp{30%{transform:scale(1.35);box-shadow:0 0 0 2px #000,inset 0 0 0 2px var(--gold),0 0 24px var(--gold)}}
-#rLvLabel.up{color:var(--gold)}
-#rLines{list-style:none;margin:0;padding:0;display:grid;gap:3px;font-size:13px}
-#rLines li{display:flex;justify-content:space-between;gap:8px;color:var(--bone-dim);opacity:0;animation:lineIn .3s ease-out forwards;animation-delay:var(--d)}
-#rLines li b{color:var(--bone);font-weight:500;white-space:nowrap}
-#rLines li.gold,#rLines li.gold b{color:var(--gold)}
-#rLines li.bad,#rLines li.bad b,#rLines li.total.down b{color:#d99a86}
-#rLines li.keep{color:var(--bone-mute);font-size:12px}
-#rLines li.total{border-top:1px solid var(--line);padding-top:4px;margin-top:2px;color:var(--bone)}
-#rLines li.total b{font-family:var(--display);font-weight:400;font-size:22px;line-height:1;color:var(--gold)}
+
 @keyframes lineIn{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:none}}
-#rUnlocks{display:flex;gap:8px;flex-wrap:wrap}
-#rUnlocks:empty{display:none}
-.unlock{display:flex;align-items:center;gap:8px;background:#ebc15214;box-shadow:inset 0 0 0 1px #ebc15266;padding:4px 10px 4px 4px;opacity:0;animation:lineIn .4s ease-out forwards;animation-delay:var(--d)}
-.unlock canvas{width:48px;height:48px;image-rendering:pixelated}
-.unlock b{display:block;font-size:10px;letter-spacing:.14em;color:var(--gold);font-weight:500}
-.unlock span{font-size:14px;color:var(--bone)}
-#rStats{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--bone-mute);padding:0 2px}
-#rStats b{font-family:var(--display);font-weight:400;font-size:18px;color:var(--bone);margin-right:3px}
-.res .row{justify-content:center}
-@media (max-height:500px),(max-width:700px){
-  .res.card{padding:8px 10px 10px;gap:6px}
-  #rTitle{font-size:36px}#rSub{font-size:12px}
-  .res-body{gap:8px}
-  .rteam{padding:5px 5px 4px}.rteam header b{font-size:22px}
-  .rteam li{font-size:11px;padding:1px 2px}.rteam li:nth-child(n+4):not(.me){display:none}
-  #rMvp canvas{width:48px;height:48px}#rMvp strong{font-size:18px}
-  .res-xp{padding:6px 8px;gap:5px}#rLines{font-size:11px;gap:1px}#rLines li.total b{font-size:18px}
-  #rStats{display:none}
-  .unlock canvas{width:36px;height:36px}
-  .res .row .big{font-size:22px;padding:6px 18px}
-}
-#rMvp[hidden],.res-xp[hidden]{display:none}
-@media (max-height:500px){
-  #rLines{grid-template-columns:1fr 1fr;column-gap:12px}#rLines li.gold,#rLines li.bad,#rLines li.keep,#rLines li.total{grid-column:1/-1}   /* the lines in two columns, so every one shows */
-  #rLines li{font-size:10px}
-  .res.card{max-height:calc(100vh - 8px)}
-  .res-head{gap:0}#rTitle{font-size:32px}
-  .rteam header b{font-size:20px}
-  .unlock{padding:2px 8px 2px 2px}.unlock span{font-size:12px}
-  .res .row button:not(.big){min-height:36px;padding:6px 14px}
-}
+
 /* the team reveal before a match: a band in your team's colour across the screen */
-#count{top:16%;color:var(--bone);font-size:16px;pointer-events:none}
-#count .intro{display:grid;justify-items:center;gap:2px;padding:14px 16px 16px;background:linear-gradient(90deg,transparent,var(--band) 22%,var(--band) 78%,transparent);box-shadow:0 2px 0 #0006;animation:bandIn .45s cubic-bezier(.2,.9,.3,1.2) both}
+
 @keyframes bandIn{from{opacity:0;transform:scaleX(.3)}}
-#count .intro small{font-family:var(--ui);font-size:13px;letter-spacing:.2em;text-transform:uppercase;color:var(--light)}
-#count .tname{font-family:var(--display);font-weight:400;font-size:clamp(56px,calc(var(--u)*13),120px);line-height:.85;color:#fff;text-shadow:0 4px 0 #000,0 0 30px var(--c);text-transform:uppercase;letter-spacing:.04em}
-#count .mates{margin:4px 0 0;font-family:var(--ui);font-size:14px;color:var(--bone)}
-#count .mates .party{color:var(--gold)}
-#count .goal{margin:2px 0 0;font-family:var(--ui);font-size:13px;color:var(--bone-dim)}
-#count .num{margin-top:6px;font-family:var(--display);font-size:clamp(40px,calc(var(--u)*8),72px);line-height:1;color:var(--gold);text-shadow:0 3px 0 #000}
-#count .num.pop{animation:numPop .4s ease-out}
+
 @keyframes numPop{from{transform:scale(1.6);opacity:.4}}
-@media (max-height:500px){#count{top:8%}#count .intro{padding:8px 10px 10px}#count .tname{font-size:48px}#count .mates,#count .goal{font-size:11px}#count .num{font-size:34px;margin-top:2px}}
-#count{top:7%}
-#count .intro{padding:8px 16px 10px}
-#count .tname{font-size:clamp(48px,calc(var(--u)*10),96px)}
-#count .num{margin-top:2px;font-size:clamp(34px,calc(var(--u)*6),56px)}
-@media (max-height:500px){#count{top:2%}#count .intro{padding:4px 10px 6px;gap:0}#count .intro small{font-size:10px}#count .tname{font-size:38px}#count .goal{display:none}#count .num{font-size:28px}}
 
 /* the scoreboard during a match (hold Tab, or tap the scores at the top) */
-#score{cursor:pointer;pointer-events:auto}
-#board{position:absolute;left:50%;top:calc(var(--top) + 52px);transform:translateX(-50%);width:min(860px,94vw);max-height:calc(100% - var(--top) - 150px);overflow:auto;background:#130d0bee;box-shadow:0 0 0 2px #000,0 0 0 3px var(--line),0 14px 40px #000a;padding:10px 12px;display:grid;gap:8px;z-index:6;pointer-events:auto}
-.board-head{display:flex;justify-content:space-between;align-items:baseline}
-.board-head b{font-family:var(--display);font-weight:400;font-size:22px;color:var(--bone)}
-.board-head small{font-size:11px;color:var(--bone-mute)}
-#boardTeams{display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap:8px}
-.rteam .hout{margin:0;font-size:11px;color:var(--blood)}
-.rteam li.down span{opacity:.5}
-@media (max-height:500px){#board{top:calc(var(--top) + 40px);max-height:calc(100% - var(--top) - 60px);padding:6px 8px}.board-head b{font-size:16px}#board .rteam li{font-size:11px;padding:1px 2px}#board .rteam header b{font-size:18px}}
-@media (max-height:500px){#board .rteam li:nth-child(n+4){display:grid}}
-#board .rteam li{font-size:13px}
-@media (max-height:500px){#board .rteam li{font-size:11px}}
+
 /* the pause menu: actions in a column; Controls opens the list beside them */
-.pause-card{width:min(340px,94vw);max-width:none;transition:width .2s}
-#pause.wide .pause-card{width:min(860px,96vw)}
-.pause-grid{display:grid;gap:14px}
-#pause.wide .pause-grid{grid-template-columns:300px minmax(0,1fr)}
-.pause-card .col{margin-bottom:0}
-.pause-card .pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.pause-card .hint{margin:2px 0 0;font-size:11px;color:var(--bone-mute)}
-#pHowto{max-height:calc(100vh / var(--z,1) - 140px);overflow:auto;font-size:13px}
-@media (max-height:500px){#pause h2{font-size:30px;margin-bottom:6px}.pause-card .col{gap:5px}.pause-card .col button:not(.big){min-height:34px;padding:6px 12px}#pause .big{font-size:22px;padding:6px 18px}#pause.wide .pause-grid{grid-template-columns:220px minmax(0,1fr)}#pHowto{max-height:calc(100vh - 80px);font-size:11px}}
-.pause-grid{align-items:start}
+
 /* the first-match guide, under your wood and stone */
 #guide{position:absolute;left:var(--lft);top:calc(var(--top) + 42px);width:230px;background:#130d0bdd;box-shadow:0 0 0 2px #000,inset 3px 0 0 var(--gold);padding:7px 10px 8px 12px;display:grid;gap:3px;pointer-events:none;animation:guideIn .3s ease-out}
 @keyframes guideIn{from{opacity:0;transform:translateX(-10px)}}
@@ -465,14 +214,10 @@ body.building #armoryPick{display:none}
 body.touch #guide{top:auto;bottom:calc(var(--bot) + 70px);left:calc(50% - 115px);width:230px}
 @media (max-height:500px){#guide{width:200px;padding:5px 8px 6px 10px}#guide b{font-size:12px}body.touch #guide{left:calc(50% - 100px);width:200px;bottom:calc(var(--bot) + 58px)}}
 /* callouts: your big moments, short and loud */
-#callout{position:absolute;left:0;right:0;top:24%;display:grid;justify-items:center;gap:0;pointer-events:none;text-align:center}
-#callout b{font-family:var(--display);font-weight:400;font-size:clamp(34px,calc(var(--u)*7),60px);line-height:1;color:var(--gold);text-transform:uppercase;letter-spacing:.03em;text-shadow:0 3px 0 #000,2px 0 0 #000,-2px 0 0 #000,0 -2px 0 #000,0 0 18px #ebc15255}
-#callout small{font-size:13px;color:var(--bone);text-shadow:0 1px 0 #000,1px 0 0 #000,-1px 0 0 #000}
-#callout.pop b{animation:callPop .5s cubic-bezier(.2,1.6,.4,1)}
-#callout.pop{animation:callOut 1.7s ease-in forwards}
+
 @keyframes callPop{from{transform:scale(2.2);opacity:0}}
 @keyframes callOut{0%,75%{opacity:1}100%{opacity:0;transform:translateY(-12px)}}
-@media (max-height:500px){#callout{top:20%}#callout b{font-size:30px}#callout small{font-size:11px}}
+
 /* full screen: a button beside pause in a match, one at the end of the lobby menu, and one in the pause menu */
 body:not(.fs-ok) .fsonly{display:none!important}
 body.fs-on .ic-full,body:not(.fs-on) .ic-exit{display:none}
@@ -495,8 +240,7 @@ body.touch #guide{animation:none}
 body.touch.building #slots,body.touch.building #pack{display:none}
 
 /* Settings: deleting saved data, and the privacy and credits text */
-.word.danger{color:#ffb38a}
-.word.danger.sure{background:#7f2618;color:var(--bone);box-shadow:inset 0 0 0 1px #d9493b}
+
 details.about{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
 details.about summary{cursor:pointer;color:var(--gold);font-size:13px}
 details.about h3{font-size:14px;color:var(--gold);margin:10px 0 2px}
@@ -510,11 +254,9 @@ body.touch.building #toasts{bottom:calc(var(--bot) + 150px)}
 /* friends: a dot for who's online, buttons at the end of each row; an invite at the top of the lobby */
 
 a.word{text-decoration:none;display:inline-block}
-#inviteBox{position:fixed;left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);z-index:6;display:flex;gap:10px;align-items:center;padding:8px 10px 8px 14px;background:#130d0bf0;box-shadow:0 0 0 2px #000,inset 0 0 0 1px var(--gold),0 6px 20px #000a;border-radius:3px;animation:guideIn .3s ease-out}
-#inviteBox b{color:var(--gold)}
 
-#inviteBox{top:calc(max(14px,env(safe-area-inset-top)) + 72px)}   /* under the lobby menu, so its buttons stay free */
-@media (max-height:500px){#inviteBox{top:calc(max(8px,env(safe-area-inset-top)) + 48px)}}
+   /* under the lobby menu, so its buttons stay free */
+
 body.touch #feed div{max-width:34vw;overflow:hidden;text-overflow:ellipsis}   /* (left of the guide strip) */
 /* developer-only things (the Playtest panel): hidden unless developer mode is on */
 body:not(.dev) .devonly{display:none!important}
@@ -530,7 +272,7 @@ body:not(.dev) .devonly{display:none!important}
 #chatBtn{position:absolute;left:calc(var(--lft) + 42px);top:var(--top);width:36px;height:32px;padding:0;display:grid;place-items:center;pointer-events:auto;background:var(--glaze-3);border:0;box-shadow:0 0 0 1px var(--line);border-radius:2px;cursor:pointer}
 #chatBtn img{width:18px;height:14px;image-rendering:pixelated}
 body.fs-ok #chatBtn{left:calc(var(--lft) + 84px)}
-#hLeft{left:calc(var(--lft) + 88px)}
+
 body.fs-ok #hLeft{left:calc(var(--lft) + 130px)}
 #chatLog{position:absolute;left:var(--lft);bottom:calc(var(--bot) + 64px);width:min(360px,34vw);display:grid;gap:3px;align-content:end;pointer-events:none;font:13px/1.3 var(--ui);z-index:3}
 #chatLog p{margin:0;width:fit-content;max-width:100%;background:#000a;padding:2px 7px;color:var(--bone);overflow-wrap:anywhere;animation:chatFade 1.5s linear forwards}
@@ -566,10 +308,9 @@ body.chatting #moveZone{pointer-events:none}
 body.chatting #guide{visibility:hidden}
 
 /* a short message in the lobby (invite sent, they're not online...): the match's toasts are hidden there */
-#lobbyMsg{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:7;padding:7px 14px;background:#130d0bf0;color:var(--bone);font:13px/1.3 var(--ui);box-shadow:0 0 0 2px #000,inset 0 0 0 1px var(--line);border-radius:3px;pointer-events:none;animation:guideIn .25s ease-out;max-width:90vw;text-align:center}
 
 /* frames a second and ping: small and dim under the minimap (Settings can hide it) */
-#perf{position:relative;pointer-events:auto;touch-action:manipulation;border:0;background:none;padding:0;text-shadow:inherit;font:12px/1 var(--ui);color:var(--bone-dim);letter-spacing:.02em;margin-top:-4px;white-space:nowrap}
+
 #perf::after{content:'';position:absolute;inset:-9px -6px -16px -16px}   /* a finger's size to tap, without taking any more room */
 /* tapped: what takes the time (perf.js) */
 #perfBox{position:absolute;right:calc(var(--rgt) + clamp(92px,calc(var(--u)*24),140px) + 8px);top:calc(var(--top) + 18px);z-index:4;width:264px;padding:7px 9px;pointer-events:auto;background:#130d0bee;box-shadow:0 0 0 2px #000,0 0 0 3px var(--line);font:11px/1.35 var(--ui);color:var(--bone-dim);text-shadow:none}
@@ -602,10 +343,7 @@ body.touch:has(#perfBox:not([hidden])) #feed{visibility:hidden}
 
    /* the match behind the lobby, softened (soften in main.js) */
 /* Play, online: finding whoever else is looking for a match right now */
-#mmBox{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9;display:flex;align-items:center;gap:14px;padding:14px 16px;background:var(--glaze);color:var(--bone);font:14px/1.3 var(--ui);box-shadow:0 0 0 2px #000,inset 0 0 0 1px var(--gold),0 10px 40px #000c;border-radius:3px}
-#mmBox b{display:block;font-family:var(--display);font-weight:400;font-size:20px;color:var(--gold)}
-#mmBox span{color:var(--bone-dim);font-size:13px}
-#mmBox .spin{width:14px;height:14px;background:var(--gold);animation:mmSpin 1s steps(4) infinite}
+
 @keyframes mmSpin{to{transform:rotate(360deg)}}
 #tSpell{right:max(252px,calc(env(safe-area-inset-right) + 238px));bottom:max(124px,calc(env(safe-area-inset-bottom) + 116px));width:48px;height:48px;font-size:11px;box-shadow:inset 0 0 0 3px #b68cffaa!important}   /* the spell scroll you carry */
 body.building #tSpell{display:none}
@@ -613,7 +351,6 @@ body.building #tSpell{display:none}
 /* phones, UI sweep 17 Dec: the guide strip clear of the clock's "Hearths safe" line and the kill feed; the team reveal
    under the top bar, so the clock and your counts stay readable during the countdown */
 body.touch #guide{top:calc(var(--top) + 60px);max-width:min(400px,50vw)}
-@media (max-height:500px){#count{top:calc(var(--top) + 44px)}}
 
 /* ---- the start: InspiraPixel's name, then the title waiting for a tap (client/start.js) ---- */
 #startScreen{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:#0b0706;cursor:pointer;transition:background .7s ease,opacity .55s ease;touch-action:manipulation}
@@ -670,10 +407,9 @@ body.touch #guide{top:calc(var(--top) + 60px);max-width:min(400px,50vw)}
 #hud:not([hidden]) #hRight{animation:fromRight .45s .25s cubic-bezier(.2,.8,.3,1) backwards}
 #touch:not([hidden]){animation:fromBottom .45s .2s ease-out backwards}
 /* pause */
-#pause:not([hidden]){animation:fadeIn .16s ease-out}
-#pause:not([hidden]) .card{animation:popIn .2s ease-out}
+
 @keyframes fadeIn{from{opacity:0}}
-@media (prefers-reduced-motion:reduce){#hud #score,#hud #hBottom,#hud #hLeft,#hud #hRight,#touch,#pause,#pause .card{animation:none!important}}
+@media (prefers-reduced-motion:reduce){#hud #score,#hud #hBottom,#hud #hRight,#touch{animation:none!important}}
 
 /* ---- Customize, built round unlockables (drawLocker in client/lobby.js) ---- */
 
@@ -700,7 +436,7 @@ body.touch .bp{width:var(--cell);height:var(--cell);padding:3px 1px 2px;display:
 body.touch .bp .pic{height:calc(var(--cell) - 27px)}
 body.touch .bp .txt{gap:0}
 body.touch .bp b,body.touch #buildInfo{display:none}
-.bp .nm{display:none}
+
 body.touch .bp .nm{display:block;font-size:10px;line-height:1;color:var(--bone-dim);white-space:nowrap}
 body.touch .bp.on .nm{color:var(--bone)}
 body.touch .bp em{font-size:9px;line-height:1;gap:0 3px;flex-wrap:nowrap}
@@ -715,10 +451,10 @@ body.touch .bp[data-k=mech] em{position:absolute;right:3px;top:5px;height:calc(v
 body.touch .bp[data-k=mech].full em{position:static;height:auto}body.touch .bp[data-k=mech].full .pic{justify-self:center;width:100%;height:calc(var(--cell) - 27px)}
 body.touch .bp::before{content:'';position:absolute;inset:-3px}   /* no dead gaps between cards: a finger there takes the nearer one, not the ground behind */
 /* driving the Golem: only what it can do */
-#hud.mech :is(#slots,#itHerb,#itElixir,#itFire,#itBuild,#itShip),#touch.mech :is(#tRoll,#tSwap,#tHeal,#tFire,#tBuild,#tShip,#tUp){display:none!important}
+#touch.mech :is(#tRoll,#tSwap,#tHeal,#tFire,#tBuild,#tShip,#tUp){display:none!important}
 #touch.mech #tSpell{right:max(146px,calc(env(safe-area-inset-right) + 132px));bottom:max(44px,calc(env(safe-area-inset-bottom) + 36px));width:66px;height:66px;font-size:12px;box-shadow:inset 0 0 0 3px #ff9a3ccc!important}   /* the fire blast: by your thumb, where Roll was */
 #touch.mech #tSpell .bi{height:26px}
-#hud.mech .bar.hp i{background:#ff9a3c}
+
 /* at a mortar: its trigger, big, far enough from the corner to be dragged all the way out on the smallest phone; Leave and Roll beside it */
 #hud.gun :is(#slots,#itHerb,#itElixir,#itFire,#itBuild,#itShip),#touch.gun :is(#tAtk,#tSwap,#tHeal,#tFire,#tBuild,#tShip,#tUp){display:none!important}
 body:not(.touch) #hud.gun :not(#pauseBtn,#fsBtn,#chatBtn,#chatBox,#chatBox *){pointer-events:none!important}   /* (aiming up at the score or the map: the mouse goes through them) */
@@ -826,9 +562,6 @@ body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left
 
 /* crates (crates.js): the panel, and one being opened over everything */
 
-.cratebtn:not([hidden]){background:#3a2a1a;color:var(--gold);box-shadow:0 0 0 2px #000,inset 0 0 0 1px var(--gold)}
-.unlock .cratepic{width:30px;height:24px;margin:6px}
-
 #crateBox{position:fixed;inset:0;z-index:25;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 42%,color-mix(in srgb,var(--r) 20%,#120c09) 0,#0b0706f7 62%);touch-action:manipulation;-webkit-user-select:none;user-select:none}
 #crateBox[hidden]{display:none}
 #crTap{background:none;border:0;box-shadow:none;padding:0;cursor:pointer;outline-offset:-6px}
@@ -856,12 +589,9 @@ body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left
 .hint a{color:var(--gold)}
 
 /* on snow: something dark behind the numbers that stand straight on the picture */
-body.pale #clockBox{background:#140d0bb8;padding:3px 8px 4px;border-radius:3px}
-body.pale #hLeft .cnt{background:#140d0bb8;padding:1px 7px 1px 5px;border-radius:3px}body.pale #hLeft{gap:5px}
-body.pale #perf{background:#140d0bb8}
+
 body.touch #guide.done{grid-template-columns:auto}body.touch #guide.done span{white-space:normal}   /* (the last word: two lines, the title not squeezed beside it) */
 /* The start of a match: your party's names in the line with the rest (.party is the lobby's grid: it stacked them in a crooked column) */
-#count .mates .party{display:inline;transition:none}
 
 /* ---- the lobby: your party's chat (only while someone's in your party): bottom middle, between the tip and Play ---- */
 #partyChat{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:4;width:min(380px,36vw);display:grid;gap:5px;font:14px/1.35 var(--ui)}
@@ -944,53 +674,11 @@ button.inline{background:none;border:0;padding:0;color:var(--gold);text-decorati
 html:not(.app) #quitBtn{display:none}
 
 /* ---- Settings: one screen over everything, from the lobby or from pause (src/client/settings.js) ---- */
-#setBox{position:fixed;inset:0;z-index:28;display:grid;place-items:center;padding:12px;background:#0b0706cc;animation:fadeIn .14s ease-out}
-#setBox[hidden]{display:none}
-.set{width:min(800px,100%);height:min(540px,calc(100vh / var(--z,1) - 24px));display:grid;grid-template-columns:172px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);background:#130d0bf7;box-shadow:0 0 0 2px #000,0 0 0 3px var(--line),0 20px 60px #000c;border-radius:4px;overflow:hidden;animation:popIn .18s ease-out}
-.set header{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;padding:12px 14px 10px 20px;border-bottom:1px solid var(--line)}
-.set header b{font-family:var(--display);font-weight:400;font-size:30px;line-height:1;color:var(--bone)}
-#setX{background:var(--glaze-3);border:0;border-radius:2px;padding:9px 18px;font-size:14px;color:var(--bone);box-shadow:inset 0 0 0 1px var(--line)}
-#setX:hover{box-shadow:inset 0 0 0 1px var(--gold);color:var(--gold)}
-#setTabs{display:grid;align-content:start;gap:2px;padding:12px 8px;background:#0c0807}
-#setTabs button{text-align:left;background:none;border:0;border-radius:2px;padding:10px 12px;font-size:15px;color:var(--bone-dim)}
-#setTabs button:hover{color:var(--bone);background:#ffffff08}
-#setTabs button.on{color:var(--bone);background:#2a1e19;box-shadow:inset 3px 0 0 var(--clay)}
-#setBody{overflow:auto;padding:8px 22px 20px;touch-action:pan-y}
-.sline{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:16px;align-items:center;min-height:52px;padding:7px 0;border-bottom:1px solid #2a1e1999}
-.sline>span{font-size:15px;color:var(--bone)}
-.sline>span small{display:block;margin-top:2px;font-size:12px;line-height:1.3;color:var(--bone-mute)}
-.sline>div{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:flex-end}
-.sline em{font-style:normal;font-size:13px;color:var(--bone-mute)}
-.sline output{width:58px;flex:none;text-align:right;font-size:14px;color:var(--bone)}
-.snote{margin:10px 0 2px;font-size:13px;line-height:1.45;color:var(--bone-dim)}
-.spick{display:flex;flex-wrap:wrap;gap:2px;padding:2px;background:#0b0806;border-radius:3px;box-shadow:inset 0 0 0 1px var(--line)}
-.spick button{background:none;border:0;border-radius:2px;padding:8px 13px;font-size:13px;color:var(--bone-dim);white-space:nowrap}
-.spick button:hover{color:var(--bone)}
-.spick button.on{background:var(--clay);color:#fff8ec}
-.slide{position:relative;flex:1;min-width:120px;height:32px;cursor:pointer;touch-action:none;outline-offset:3px;border-radius:3px}
-.slide u,.slide i{position:absolute;left:0;top:13px;height:6px;border-radius:3px;pointer-events:none}
-.slide u{right:0;background:#0b0806;box-shadow:inset 0 0 0 1px var(--line)}
-.slide i{background:var(--clay)}
-.slide s{position:absolute;top:14px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:#5a463a;pointer-events:none}
-.slide b{position:absolute;top:7px;width:14px;height:18px;margin-left:-7px;border-radius:2px;background:var(--bone);box-shadow:0 0 0 2px #000;pointer-events:none}
-.slide:hover b,.slide.held b{background:#fff}
-.keys{display:grid;grid-template-columns:1fr 1fr;gap:0 28px}
-.kline{display:flex;align-items:center;gap:6px;min-height:44px;border-bottom:1px solid #2a1e1999}
-.kline span{flex:1;font-size:14px;color:var(--bone)}
-.kcap{min-width:56px;padding:7px 8px;border:0;border-radius:3px;background:var(--glaze-3);color:var(--bone);font-size:13px;box-shadow:inset 0 0 0 1px var(--line),inset 0 -3px 0 #0005;white-space:nowrap}
-.kcap:hover{box-shadow:inset 0 0 0 1px var(--gold),inset 0 -3px 0 #0005}
-.kcap.none{color:var(--bone-mute);background:none}
-.kcap.wait{background:var(--gold);color:#1a1208;box-shadow:none}
-.sfoot{margin-top:14px}
-.sabout h3{font-size:16px;color:var(--gold);margin:16px 0 4px}.sabout p{margin:4px 0;font-size:13px;line-height:1.5;color:var(--bone-dim)}.sabout b{color:var(--bone);font-weight:600}.sabout a{color:var(--gold)}
-@media (max-width:640px),(max-height:500px){.set{grid-template-columns:104px minmax(0,1fr)}.set header{padding:6px 8px 6px 12px}.set header b{font-size:22px}#setTabs{padding:6px 4px}#setTabs button{padding:8px 8px;font-size:13px}#setBody{padding:2px 12px 12px}.sline{grid-template-columns:1fr;gap:2px;min-height:0}.sline>div{justify-content:flex-start}.keys{grid-template-columns:1fr}}
-@media (prefers-reduced-motion:reduce){#setBox,.set{animation:none}}
+
 .itch #perf{display:block}   /* (Settings shows or hides it) */
 /* keys on the screen, in the clear letters: in the text font B looks like G, and T like an arrow */
-kbd,.kcap{font-family:var(--display);font-weight:400;letter-spacing:.02em}
+kbd{font-family:var(--display);font-weight:400;letter-spacing:.02em}
 kbd{font-size:1.12em;line-height:1.05;padding:0 .4em}
-.kcap{font-size:19px;line-height:1;padding:6px 8px 7px}.kcap.wait{font-size:16px}
-.item.key kbd{font-size:17px}.bp kbd{font-size:13px;padding:0 4px}#prompt kbd{font-size:18px}
 
 /* ================ FIRESIDE: the lobby and its pages (the look Connor and their brother picked, 27 Dec) ================
    Hardly any boxes: words and pictures stand straight on your own fort in the evening (fort.js). Laid out for 1067 by 600 and drawn bigger with the screen (sizeHud).
@@ -1055,7 +743,7 @@ button.big:active{translate:0 2px;box-shadow:0 0 0 3px #1c1210}
 @keyframes panelIn{from{opacity:0}}@keyframes panelFade{to{opacity:0}}
 .panel-head{position:absolute;left:40px;top:30px;right:40px;display:flex;align-items:center;gap:22px;pointer-events:none}.panel-head>*{pointer-events:auto}
 .panel-head b{font:700 34px/1 var(--ui);color:#f7ecd6}
-.back{order:-1;background:none;border:0;padding:6px 10px 6px 0;font-size:18px;color:var(--bone-dim)}.back::before{content:"‹ ";color:var(--gold)}.back:hover{color:var(--gold)}
+.goback{order:-1;background:none;border:0;padding:6px 10px 6px 0;font-size:18px;color:var(--bone-dim)}.goback::before{content:"‹ ";color:var(--gold)}.goback:hover{color:var(--gold)}
 .lobby-panel .tab{position:absolute;inset:92px 0 0;overflow:auto;padding:0 40px 30px;scrollbar-width:thin;scrollbar-color:#6a5444 #0000;touch-action:pan-y}
 .word{background:#2a1c14cc;border:0;border-radius:0;padding:7px 13px 8px;font-size:15px;line-height:1.1;color:var(--bone);box-shadow:inset 0 0 0 2px #6a5038}
 .word:hover{color:var(--gold);box-shadow:inset 0 0 0 2px var(--gold)}.word.on{background:#c65a1e;color:#fff8e6;box-shadow:inset 0 2px 0 #f0862f,inset 0 -3px 0 #8c3614}.word.on:hover{background:#dd6a22}.word:disabled{opacity:.45}
@@ -1124,7 +812,7 @@ button.big:active{translate:0 2px;box-shadow:0 0 0 3px #1c1210}
   .lobby-nav{left:max(16px,env(safe-area-inset-left));top:54px;gap:0}.lobby-nav button{font-size:17px;padding:7px 12px 7px 0;gap:9px}.lobby-nav button img{width:15px;height:15px}
   .lobby-me{right:max(16px,env(safe-area-inset-right));top:12px}.lobby-info{left:max(16px,env(safe-area-inset-left));bottom:10px;gap:4px}#dayLine{font-size:13px}.ver{font-size:11px}
   .lobby-play{right:max(16px,env(safe-area-inset-right));bottom:16px;width:176px;gap:7px}#modePick button{padding:8px 4px 7px}#modePick button b{font-size:15px}#playBtn{font-size:36px;padding:7px 0 12px}#playBtn:disabled{font-size:16px}
-  .panel-head{left:max(16px,env(safe-area-inset-left))!important;top:10px;gap:14px}.panel-head b{font-size:22px}.back{font-size:16px;padding:8px 8px 8px 0}
+  .panel-head{left:max(16px,env(safe-area-inset-left))!important;top:10px;gap:14px}.panel-head b{font-size:22px}.goback{font-size:16px;padding:8px 8px 8px 0}
   .lobby-panel .tab{inset:48px 0 0;padding:0 max(16px,env(safe-area-inset-right)) 14px max(16px,env(safe-area-inset-left))}
   .lkname{left:max(16px,env(safe-area-inset-left));bottom:12px;width:auto;gap:6px}#lkName{width:106px;font-size:16px;padding:5px 8px}#lkRandom{font-size:0;gap:0;padding:8px 10px}
   .lktabs{left:34%;top:48px;gap:0}.lktabs button{font-size:14.5px;padding:6px 6px 6px 0}.lktabs button:nth-child(5){margin-top:4px}.lktabs button.on::before{left:-15px;top:7px;width:10px;height:13px}
@@ -1136,6 +824,169 @@ button.big:active{translate:0 2px;box-shadow:0 0 0 3px #1c1210}
 @media (max-width:760px) and (min-height:501px){.lobby-me{top:84px}.lktabs{left:34%}}
 @media (prefers-reduced-motion:reduce){#lobbyBg,#shade,.lobby-panel{transition:none!important;animation:none!important}}
 
+/* ================ FIRESIDE: the match ================
+   Straight on the picture, no boxes. Top: the three flames and their scores, hotter the closer to the end. Left: you. Middle: what's in your hands and what a key
+   does. Right: the map, what you own. A thing shows once you have it. (Computers here; where a phone puts things is under "Phones" above.) */
+#hud{position:fixed;inset:0;pointer-events:none;color:var(--bone);text-shadow:var(--edge)}
+#hud button{text-shadow:inherit;color:inherit}
+#hud b,#hud kbd{font-family:var(--display);font-weight:400}
+kbd{border:0;padding:0;color:var(--gold)}
+#score{position:absolute;left:50%;top:14px;translate:-50% 0;display:grid;justify-items:center;gap:7px;cursor:pointer;pointer-events:auto}
+#teams{display:flex;gap:26px}
+.tm{display:flex;align-items:center;gap:8px}
+.tm i{width:21px;height:28px;background:var(--fl) 0 0/100% 100%;image-rendering:pixelated;filter:drop-shadow(0 0 2px #000);transform-origin:50% 100%}
+.tm b{font-size:32px;line-height:.9;color:#fff8ea;transition:color .6s}
+.tm.warm b{color:#ffd463}.tm.hot b{color:#ff9a3c}.tm.burning b{color:#ff5a34;animation:heat .7s ease-in-out infinite alternate}   /* how near 100: from bone to gold, orange, red-hot. The flame keeps its team's color */
+.tm.hot i{scale:1.14}.tm.burning i{scale:1.3}
+@keyframes heat{to{color:#ffb08a;scale:1.1}}
+.tm.out i{background-image:var(--embers);scale:1!important}
+#target{font-size:15px;line-height:1;color:var(--bone)}
+#hRight{position:absolute;right:22px;top:20px;display:grid;justify-items:end;gap:14px}
+#mini{width:128px;height:128px;border-radius:50%;image-rendering:pixelated;background:#0b0806;box-shadow:0 0 0 2px var(--ink),0 0 0 5px #b97a34,0 0 0 7px var(--ink)}
+#pauseBtn{position:absolute;left:18px;top:14px;width:38px;height:38px;padding:0;display:flex;gap:5px;align-items:center;justify-content:center;pointer-events:auto;background:none;border:0}
+#pauseBtn i{width:7px;height:21px;background:var(--bone);box-shadow:0 0 0 2px var(--ink)}#pauseBtn:hover i{background:var(--gold)}
+/* you: a heart, your health, armor over it, stamina under it */
+#bars{position:absolute;left:58px;bottom:24px;width:232px;display:grid;gap:5px}
+#heart{position:absolute;left:-36px;bottom:3px;width:29px;height:26px;background:var(--heart) 0 0/100% 100%;image-rendering:pixelated;filter:drop-shadow(0 0 2px #000)}
+.bar{position:relative;height:17px;background:#120c10cc;box-shadow:0 0 0 2px var(--ink)}
+.bar.armor{height:7px}.bar.stam{height:5px}
+.bar i,.bar s{position:absolute;left:0;top:0;bottom:0;width:0;box-shadow:inset 0 3px 0 #ffffff38,inset 0 -3px 0 #0000003d}
+.bar.hp i{background:#d9493b;transition:width .12s steps(3)}.bar.hp s{background:#fff6d8;transition:width .5s .25s}
+.bar.armor i{background:#a7c4d8}.bar.stam i{width:100%;transform-origin:left;background:#d8b45a}.bar.stam.tired i{background:#8a6a3a}.bar.stam.tired{animation:shake .3s steps(2) 2}
+.bar span{position:absolute;right:6px;top:-2px;font:400 20px/1 var(--display)}.bar.armor span{display:none}
+.bar.hp.low i{animation:pulse .6s steps(2) infinite}#hud.mech .bar.hp i{background:#ff9a3c}
+/* what's in your hands, and what a key does */
+#hBottom{position:absolute;left:0;right:0;bottom:0;height:0}
+#slots{position:absolute;right:50%;bottom:18px;margin-right:-38px;display:flex;flex-direction:row-reverse;align-items:flex-end;gap:9px;pointer-events:auto}
+.slot{display:grid;place-items:center;width:38px;height:38px;padding:0;background:none;border:0;opacity:.85}
+.slot img{width:32px;height:32px;object-fit:contain;filter:drop-shadow(0 0 2px #000) drop-shadow(0 2px 0 #000)}
+.slot.on{order:-1;width:64px;height:64px;opacity:1;background:radial-gradient(#0d090799 40%,#0000 70%)}.slot.on img{width:54px;height:54px}
+.slot span{display:none}
+#pack{position:absolute;left:50%;margin-left:56px;bottom:20px;display:flex;align-items:flex-end;gap:14px;pointer-events:auto}
+.item{position:relative;display:grid;justify-items:center;gap:1px;padding:0;background:none;border:0}
+.item img{width:28px;height:28px;object-fit:contain;filter:drop-shadow(0 0 2px #000)}
+.item b{position:absolute;right:-7px;bottom:15px;font-size:18px;line-height:1}.item kbd{font-size:17px;line-height:1}
+.item.hint kbd{animation:heat .7s ease-in-out infinite alternate}
+/* what you own */
+#hLeft{position:absolute;right:26px;bottom:24px;display:flex;gap:16px}
+.cnt{display:flex;align-items:center;gap:5px}.cnt img{width:21px;height:21px;filter:drop-shadow(0 0 2px #000)}.cnt b{font-size:22px;line-height:1}.cnt.coins b{color:var(--gold)}.cnt.bump b{animation:bump .4s steps(4)}
+#itShip{position:absolute;right:26px;bottom:58px;display:flex;align-items:center;gap:6px;padding:0;background:none;border:0;font-size:16px;pointer-events:auto}#itShip[hidden]{display:none}#itShip kbd{font-size:19px}#itShip img{width:17px;height:17px;margin-left:4px}#itShip b{font-size:19px;color:var(--gold)}
+#perf{position:relative;pointer-events:auto;touch-action:manipulation;border:0;background:none;padding:0;font:13px/1 var(--ui);color:var(--bone-dim);white-space:nowrap}
+/* words that come and go */
+#feed{display:grid;gap:5px;justify-items:end;font-size:14px;line-height:1.1}#feed div{white-space:nowrap;animation:feedIn .25s steps(3)}#feed div.out{opacity:0;transition:opacity .5s}#feed .me{color:var(--gold)}
+#feed img{width:15px;height:15px;vertical-align:-3px;margin:0 4px;image-rendering:pixelated;filter:drop-shadow(0 0 1px #000)}#feed i{display:inline-block;width:8px;height:8px;margin-right:5px;background:var(--c);box-shadow:0 0 0 1px var(--ink)}
+#toasts{position:absolute;left:50%;bottom:128px;translate:-50% 0;display:grid;gap:5px;justify-items:center}#toasts div{font-size:17px;line-height:1.2;text-align:center;animation:feedIn .2s steps(3)}#toasts .gold{color:var(--gold)}#toasts .bad{color:#ffb38a}
+#banner{position:absolute;left:0;right:0;top:19%;text-align:center}
+#bannerMain{font:700 clamp(30px,calc(var(--u)*8),58px)/1 var(--ui);color:#f7ecd6;animation:bannerIn .4s steps(5)}#banner.gold #bannerMain{color:var(--gold)}#banner.red #bannerMain{color:#ff8a6c}
+#bannerSub{margin-top:9px;font-size:clamp(13px,calc(var(--u)*2.6),18px)}#bannerSub:empty{display:none}
+#prompt{position:absolute;left:50%;bottom:98px;translate:-50% 0;font-size:17px;white-space:nowrap}#prompt kbd{font-size:21px}
+#prompt .r0{color:#e6dcc8}#prompt .r1{color:#b4d86a}#prompt .r2{color:#86bdf0}#prompt .r3{color:var(--gold)}#prompt .dim{color:var(--bone-dim)}
+#callout{position:absolute;left:0;right:0;top:25%;display:grid;justify-items:center;gap:4px;text-align:center}#callout b{font:700 clamp(28px,calc(var(--u)*7),50px)/1 var(--ui);color:var(--gold)}#callout small{font-size:15px}
+/* the start: who you are, and the count */
+#count{position:absolute;left:0;right:0;top:13%;text-align:center}
+#count .tname{display:block;font:700 clamp(34px,calc(var(--u)*9),64px)/1 var(--ui);color:var(--light)}#count p{margin:8px 0 0;font-size:17px;color:var(--bone)}#count .mates{color:var(--gold)}
+#count .num{display:block;margin-top:12px;font:400 clamp(40px,calc(var(--u)*11),74px)/1 var(--display);color:#fff8ea}#count .num.pop{animation:numPop .4s ease-out}
+/* while you're down */
+#respawn{position:absolute;left:50%;top:25%;translate:-50% 0;display:grid;justify-items:center;gap:16px;width:max-content;max-width:94vw;pointer-events:auto}
+#respawnText{display:grid;gap:9px;justify-items:center;text-align:center;font-size:18px;line-height:1.2}#respawnText em{font-style:normal}#respawnText b{font:inherit}#respawnText .back{font:400 46px/1 var(--display);color:#fff8ea}#respawnText small{font-size:15px;color:var(--bone-dim)}#respawnText .ic{width:19px;height:19px;vertical-align:-4px;image-rendering:pixelated}#respawnText .spill{color:var(--bone-dim);margin-left:8px;font-size:15px}
+#weaponPick,#spawnPick,#armoryPick{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}#weaponPick:empty,#spawnPick:empty{display:none}
+:is(#weaponPick,#armoryPick) button{display:grid;justify-items:center;gap:4px;width:62px;padding:6px 2px 5px;background:#120c1099;border:0;font-size:13px;line-height:1}:is(#weaponPick,#armoryPick) img{width:32px;height:32px;image-rendering:pixelated;filter:drop-shadow(0 0 2px #000)}
+#spawnPick button{padding:6px 12px;background:#120c1099;border:0;font-size:15px}
+:is(#weaponPick,#armoryPick,#spawnPick) button:hover{background:#3a261acc}:is(#weaponPick,#armoryPick,#spawnPick) button.on{color:var(--gold);box-shadow:inset 0 -4px 0 #ffb03c}
+#armoryPick{position:absolute;left:50%;bottom:128px;translate:-50% 0;flex-wrap:nowrap;pointer-events:auto}#armoryPick[hidden]{display:none}#armoryPick button.has{opacity:.5}
+/* building: the pieces along the bottom */
+#buildBar{position:absolute;left:50%;bottom:92px;translate:-50% 0;display:grid;gap:9px;justify-items:center;width:max-content;max-width:96vw;pointer-events:auto}
+#buildPieces{display:flex;gap:4px}
+.bp{position:relative;display:grid;justify-items:center;align-content:start;gap:4px;width:74px;padding:7px 2px 6px;background:#120c10a6;border:0;line-height:1}
+.bp .pic{display:block;width:100%;height:40px}.bp .pic img{display:block;width:calc(100% - 10px);height:100%;margin:0 auto;object-fit:contain}
+.bp .txt{display:grid;gap:4px;justify-items:center}.bp b{font-family:var(--ui)!important;font-size:12.5px;color:var(--bone);white-space:nowrap}
+.bp em{display:flex;justify-content:center;gap:6px;font:400 16px/1 var(--display)}.bp em i{display:inline-flex;align-items:center;gap:2px;font-style:normal}.bp em i img{width:12px;height:12px}.bp em i.no{color:#ff7a5c}
+.bp.short .pic{opacity:.5}.bp.full{opacity:.45}.bp kbd{position:absolute;left:5px;top:4px;font-size:16px;line-height:1}
+.bp:hover{background:#2e1f18d9}.bp.on{background:linear-gradient(#5a3517e6,#2e1c10e6);box-shadow:inset 0 -4px 0 #ffb03c}.bp.on b{color:var(--gold)}
+#buildInfo{order:-1;display:flex;gap:14px;align-items:center;font-size:15px}#buildWhy.bad{color:#ffb38a}#buildDone{background:none;border:0;padding:2px 6px;font-size:15px;color:var(--gold)}
+body.building:not(.touch) :is(#toasts,#prompt){bottom:236px}body:not(.touch) .bp .nm{display:none}body:not(.touch) #buildTip{display:none}
+body:has(:is(#results,#pause):not([hidden])) #hud{visibility:hidden}   /* (nothing of the match screen shows through) */
+#pieceMenu{background:#120c10d9;border-radius:0;box-shadow:none;padding:9px 12px 10px}#pieceMenu b{font-family:var(--ui)!important;font-size:16px}#pieceMenu span{font-size:13px}#pmActs button{background:#3a261a;border-radius:0;box-shadow:none;font-size:14px;padding:6px 10px}#pmActs button small{font-size:12px}
+/* the scoreboard (hold Tab, or press the scores) */
+#board{position:absolute;inset:0;padding:96px 60px 40px;background:#0d090cbf;display:grid;align-content:start;justify-items:center;pointer-events:auto;z-index:6}#score{z-index:7}
+#boardTeams{display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap:40px;width:min(940px,100%)}
+.rteam{display:grid;gap:7px;align-content:start;min-width:0}.rteam header{display:flex;align-items:baseline;gap:10px;padding-bottom:5px;box-shadow:inset 0 -3px 0 var(--c)}.rteam header span{flex:1;font-size:20px;color:var(--c-light)}.rteam header em{font-style:normal;font-size:14px;color:var(--bone-dim);margin-left:5px}.rteam header b{font:400 34px/1 var(--display)}
+.rteam .hout{margin:0;font-size:14px;color:#ff8a6c}.rteam ol{list-style:none;margin:0;padding:0;display:grid;gap:5px}.rteam li{display:grid;grid-template-columns:minmax(0,1fr) 30px 30px;gap:6px;align-items:baseline;font-size:15px;line-height:1.15;color:var(--bone)}.rteam li span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:2px}.rteam li b,.rteam li s{font:400 19px/1 var(--display);text-align:right;text-decoration:none}.rteam li s{color:var(--bone-dim)}.rteam li.head{font-size:12.5px;color:var(--bone-dim)}.rteam li.head i{font-style:normal;text-align:right}
+.rteam li.me span{color:var(--gold)}.rteam li.party span{color:#ffe6a6}.rteam li.down span{opacity:.5}
+/* phones: the same look, smaller */
+body.touch #score{top:var(--top)}body.touch #teams{gap:15px}body.touch .tm{gap:5px}body.touch .tm i{width:15px;height:20px}body.touch .tm b{font-size:23px}body.touch #target{font-size:12px}
+body.touch #hRight{right:var(--rgt);top:var(--top)}body.touch #mini{width:92px;height:92px}
+body.touch #hLeft{right:auto;bottom:auto;left:calc(var(--lft) + 88px);top:var(--top);height:32px;gap:11px;align-items:center}body.touch.fs-ok #hLeft{left:calc(var(--lft) + 130px)}body.touch .cnt img{width:15px;height:15px}body.touch .cnt b{font-size:18px}
+body.touch #hBottom{left:calc(50% - 40px);right:auto;bottom:var(--bot);height:auto;translate:-50% 0;display:flex;align-items:flex-end;gap:10px}
+body.touch #bars{position:relative;left:auto;bottom:auto;width:150px;margin-left:22px}body.touch #heart{left:-22px;bottom:1px;width:18px;height:16px}body.touch .bar{height:14px}body.touch .bar.armor{height:6px}body.touch .bar.stam{height:4px}body.touch .bar span{font-size:16px}
+body.touch #slots{position:static;margin:0;gap:4px}body.touch .slot{width:32px;height:32px}body.touch .slot img{width:26px;height:26px}body.touch .slot.on{width:42px;height:42px}body.touch .slot.on img{width:36px;height:36px}
+body.touch #itShip{display:none}body.touch #pauseBtn{left:var(--lft);top:var(--top);width:36px;height:32px}body.touch #pauseBtn i{width:5px;height:16px}
+body.touch :is(#fsBtn,#chatBtn){background:none;box-shadow:none}body:not(.touch) :is(#fsBtn,#chatBtn){display:none}
+body.touch #feed{font-size:11px;gap:3px}body.touch #toasts div{font-size:13px}body.touch #bannerSub{font-size:13px}
+body.touch #count{top:calc(var(--top) + 40px)}body.touch #count p{font-size:13px;margin-top:4px}body.touch #count .num{margin-top:4px}
+body.touch #respawn{top:calc(var(--top) + 48px);gap:9px}body.touch #respawnText{font-size:14px;gap:4px}body.touch #respawnText .back{font-size:30px}body.touch #weaponPick button{width:44px;font-size:0;gap:0}body.touch #weaponPick{flex-wrap:nowrap;gap:4px}
+body.touch #board{padding:50px 16px 10px;overflow:auto}body.touch #boardTeams{gap:18px}body.touch .rteam{gap:3px}body.touch .rteam ol{gap:1px}body.touch .rteam li{font-size:12px}body.touch .rteam li b,body.touch .rteam li s{font-size:15px}body.touch .rteam header span{font-size:15px}body.touch .rteam header b{font-size:22px}
+body.touch .bp{gap:1px;background:#120c10bf}body.touch .bp b{display:none}body.touch .bp em{font-size:11px;gap:2px}
+
+/* ================ FIRESIDE: pause, results, Settings, and what lies over the lobby ================ */
+#pause,#results,#setBox{position:fixed;inset:0;color:var(--bone);text-shadow:var(--edge)}
+#pause{z-index:9;background:linear-gradient(90deg,#0d090cf0,#0d090cb8 38%,#0d090c55 75%);animation:fadeIn .16s ease-out}#results{z-index:9;background:#0d090cb0;animation:fadeIn .3s ease-out}
+#pause button,#results button,#setBox button{text-shadow:inherit}
+.pause,.res{position:absolute;inset:0}
+.pause h2{position:absolute;left:60px;top:54px;margin:0;font:700 46px/1 var(--ui);color:#f7ecd6}
+.pause .words{position:absolute;left:60px;top:136px;display:grid;justify-items:start;gap:4px}
+.pause .hint{position:absolute;left:60px;bottom:40px;max-width:280px}
+#pHowto{position:absolute;left:39%;right:40px;top:40px;bottom:30px;overflow:auto;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#6a5444 #0000;padding:14px 22px;background:#0d090cb0}
+:is(#howto,#pHowto) div{display:grid;grid-template-columns:120px minmax(0,1fr);gap:16px;padding:6px 0;font-size:15px;line-height:1.35}:is(#howto,#pHowto) div b{font-weight:400;color:var(--gold)}:is(#howto,#pHowto) div span{color:var(--bone)}:is(#howto,#pHowto) p{font-size:14px;line-height:1.45;color:var(--bone-dim)}:is(#howto,#pHowto) kbd{font-size:18px;margin:0 2px}
+/* results: did you win, your match, what it earned; one press for the next */
+.res header{position:absolute;left:60px;top:44px}
+#rTitle{display:block;font:700 66px/1 var(--ui);color:#e6d8c0}#rTitle.win{color:var(--gold)}
+#rSub{margin:9px 0 0;font-size:17px;color:var(--bone)}
+#rScores{display:flex;gap:26px;margin-top:20px}
+.res-left{position:absolute;left:60px;top:238px;width:380px;display:grid;gap:18px}
+#rBest,#rMvp{margin:0;font-size:17px;color:var(--bone)}:is(#rBest,#rMvp) b{font-weight:400;color:var(--gold)}#rMvp{color:var(--bone-dim)}
+#rStats{display:grid;gap:7px}#rStats span{display:flex;align-items:baseline;gap:11px;font-size:16px}#rStats b{min-width:46px;font:400 25px/1 var(--display);color:#fff8ea;text-align:right}
+.res-xp{position:absolute;left:52%;right:60px;top:56px;display:grid;gap:16px}
+.lvrow{display:flex;align-items:center;gap:12px}.lvrow .lvb{min-width:34px;height:34px;font-size:27px}.lvrow b{font-size:20px;font-weight:400}.lvrow .xpbar{flex:1;height:9px}.lvrow small{font-size:14px;color:var(--bone-dim)}#rLvLabel.up{color:var(--gold)}.lvb.up{animation:lvUp .6s ease-out}
+#rLines{list-style:none;margin:0;padding:0;display:grid;gap:5px;max-width:400px}#rLines li{display:flex;justify-content:space-between;gap:14px;font-size:15px;color:var(--bone);opacity:0;animation:lineIn .25s ease-out var(--d) forwards}#rLines li b{font:400 19px/1 var(--display)}#rLines .gold{color:var(--gold)}#rLines .bad{color:#ff9a7c}#rLines .total{padding-top:7px;font-size:17px;box-shadow:inset 0 2px 0 #6a5444}#rLines .total b{font-size:25px;color:var(--gold)}#rLines .total.down b{color:#ff9a7c}#rLines .keep{color:var(--bone-dim)}
+#rUnlocks{display:flex;flex-wrap:wrap;gap:12px 26px}.unlock{display:flex;align-items:center;gap:11px;font-size:17px;opacity:0;animation:lineIn .3s ease-out var(--d) forwards}.unlock canvas{width:48px;height:48px;image-rendering:pixelated}.unlock small{display:block;font-size:13.5px;color:var(--gold)}.unlock.cr small{color:#e0a468}.unlock .cratepic{width:44px;height:36px;background-size:100% 4px,100% 100%,100% 100%;background-position:0 10px,0 0,0 0}
+#rTeams{position:absolute;inset:0 0 96px;padding:56px 60px 0;background:#0d090cf5;display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap:40px;align-content:start;overflow:auto}#rTeams[hidden]{display:none}
+.res footer{position:absolute;left:60px;right:60px;bottom:32px;display:flex;align-items:center;gap:36px}.res footer .big{margin-left:auto;min-width:240px;justify-content:center;padding:11px 26px 15px;font-size:38px;line-height:1;color:#fff8e6!important;translate:none!important}.res footer .big::before{display:none}.res footer #rCrate{color:#e0a468}
+/* Settings: the same words down the left, what they change beside them */
+#setBox{z-index:28;background:#0d090ceb;animation:fadeIn .14s ease-out}#setBox[hidden]{display:none}
+.set{position:absolute;inset:0}
+.set header{position:absolute;left:40px;top:30px;display:flex;align-items:center;gap:22px}.set header b{font:700 34px/1 var(--ui);color:#f7ecd6}
+#setTabs{position:absolute;left:62px;top:104px;display:grid;justify-items:start;gap:3px}#setTabs button{font-size:19px}
+#setBody{position:absolute;left:26%;right:0;top:92px;bottom:0;overflow:auto;padding:4px 60px 34px 10px;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#6a5444 #0000}
+.sline{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:18px;align-items:center;min-height:54px;padding:8px 0}
+.sline>span{font-size:17px}.sline>span small{display:block;margin-top:4px;font-size:13.5px;line-height:1.3;color:var(--bone-dim)}
+.sline>div{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:flex-end}.sline em{font-style:normal;font-size:15px;color:var(--bone-dim)}.sline output{width:66px;flex:none;text-align:right;font-size:16px}
+.snote{margin:11px 0 3px;font-size:15px;line-height:1.45;color:var(--bone-dim)}
+.spick{display:flex;flex-wrap:wrap;gap:4px 20px}.spick button{background:none;border:0;padding:6px 2px 8px;font-size:16px;color:var(--bone-dim);white-space:nowrap}.spick button:hover{color:var(--bone)}.spick button.on{color:#fff6dc;box-shadow:inset 0 -4px 0 #ffb03c}
+.slide{position:relative;flex:1;min-width:120px;height:34px;cursor:pointer;touch-action:none;outline-offset:3px}
+.slide u,.slide i{position:absolute;left:0;top:13px;height:8px;pointer-events:none}.slide u{right:0;background:#3a2c24;box-shadow:0 0 0 2px var(--ink)}.slide i{background:#ffb03c}
+.slide s{position:absolute;top:15px;width:4px;height:4px;margin-left:-2px;background:#7a6250;pointer-events:none}.slide b{position:absolute;top:6px;width:12px;height:22px;margin-left:-6px;background:#f7ecd6;box-shadow:0 0 0 2px var(--ink);pointer-events:none}.slide:hover b,.slide.held b{background:var(--gold)}
+.keys{display:grid;grid-template-columns:1fr 1fr;gap:0 40px}.kline{display:flex;align-items:center;gap:7px;min-height:42px}.kline span{flex:1;font-size:15px}
+.kcap{min-width:56px;padding:5px 9px 6px;border:0;background:#3a2a1ecc;color:var(--bone);font:400 20px/1 var(--display);white-space:nowrap;box-shadow:inset 0 -3px 0 #0005}.kcap:hover{color:var(--gold)}.kcap.none{color:var(--bone-mute);background:none;box-shadow:none}.kcap.wait{background:var(--gold);color:#1a1208;text-shadow:none!important}
+.sfoot{margin-top:16px}.sabout h3{font-size:18px;font-weight:400;color:var(--gold);margin:18px 0 5px}.sabout p{margin:5px 0;font-size:14.5px;line-height:1.5;color:var(--bone-dim)}.sabout b{color:var(--bone);font-weight:400}.sabout a{color:var(--gold)}
+/* finding a match, an invitation, a short message */
+#mmBox{position:fixed;left:50%;top:50%;translate:-50% -50%;z-index:9;display:flex;align-items:center;gap:12px 16px;width:430px;padding:20px 24px;background:#120c10f0;color:var(--bone);text-shadow:var(--edge)}#mmBox[hidden]{display:none}#mmBox>div{flex:1}#mmBox b{display:block;font-size:22px;font-weight:400;color:var(--gold)}#mmText{font-size:15px;color:var(--bone-dim)}
+#mmBox .spin{width:21px;height:28px;background:var(--flame) 0 0/100% 100%;image-rendering:pixelated;transform-origin:50% 100%;animation:burn .5s steps(2) infinite alternate}@keyframes burn{to{scale:1.12 1.2}}
+#inviteBox{position:fixed;left:50%;top:26px;translate:-50% 0;z-index:8;display:flex;align-items:center;gap:13px;padding:11px 16px;background:#120c10f0;font-size:16px;color:var(--bone)}#inviteBox[hidden]{display:none}#inviteBox b{font-weight:400;color:var(--gold)}
+#lobbyMsg{position:fixed;left:50%;bottom:30px;translate:-50% 0;z-index:8;max-width:440px;font-size:17px;line-height:1.3;text-align:center;color:var(--gold);text-shadow:var(--edge);pointer-events:none;animation:fadeIn .25s ease-out}
+/* phones */
+@media (max-height:500px){
+  .pause h2{left:max(24px,env(safe-area-inset-left));top:16px;font-size:28px}.pause .words{left:max(40px,env(safe-area-inset-left));top:58px;gap:0}.words button{font-size:17px;padding:7px 12px 7px 0}.pause .hint{left:max(24px,env(safe-area-inset-left));bottom:12px;font-size:12px;max-width:230px}#pHowto{top:10px;bottom:10px;right:12px;padding:8px 14px}:is(#howto,#pHowto) div{grid-template-columns:84px minmax(0,1fr);gap:10px;padding:4px 0;font-size:12.5px}:is(#howto,#pHowto) p{font-size:12px}
+  .res header{left:max(20px,env(safe-area-inset-left));top:12px}#rTitle{font-size:36px}#rSub{font-size:13px;margin-top:4px}#rScores{gap:15px;margin-top:9px}#rScores .tm i{width:15px;height:20px}#rScores .tm b{font-size:23px}
+  .res-left{left:max(20px,env(safe-area-inset-left));top:116px;width:auto;gap:8px}#rBest,#rMvp{font-size:13px}#rStats{gap:2px}#rStats span{font-size:12.5px;gap:7px}#rStats b{font-size:18px;min-width:34px}
+  .res-xp{left:44%;right:max(16px,env(safe-area-inset-right));top:12px;gap:8px}.lvrow .lvb{min-width:25px;height:25px;font-size:20px}.lvrow b{font-size:15px}#rLines{gap:1px;max-width:none}#rLines li{font-size:12px}#rLines li b{font-size:15px}#rLines .total{font-size:13px;padding-top:3px}#rLines .total b{font-size:19px}.unlock{font-size:13px;gap:8px}.unlock canvas{width:32px;height:32px}.unlock small{font-size:11.5px}.unlock .cratepic{width:28px;height:23px;background-position:0 6px,0 0,0 0}
+  #rTeams{padding:14px 16px 0;inset:0 0 58px;gap:16px}.res footer{left:max(24px,env(safe-area-inset-left));right:max(16px,env(safe-area-inset-right));bottom:10px;gap:20px}.res footer .big{min-width:150px;font-size:24px;padding:7px 18px 10px}
+  .set header{left:max(16px,env(safe-area-inset-left));top:10px;gap:14px}.set header b{font-size:22px}#setTabs{left:max(34px,env(safe-area-inset-left));top:50px;gap:0}#setTabs button{font-size:15px;padding:7px 10px 7px 0}#setBody{top:46px;padding:0 max(16px,env(safe-area-inset-right)) 14px 8px}.sline{gap:10px;min-height:44px;padding:4px 0}.sline>span{font-size:14px}.sline>span small,.snote{font-size:12px}.spick{gap:2px 13px}.spick button{font-size:13.5px;padding:8px 2px}.keys{gap:0 18px}.kline{min-height:36px}.kline span{font-size:12.5px}.kcap{min-width:42px;font-size:16px}
+  #mmBox{width:340px;padding:12px 16px}#mmBox b{font-size:18px}
+}
+@media (prefers-reduced-motion:reduce){#pause,#results,#setBox,.tm.burning b,#mmBox .spin{animation:none!important}#rLines li,.unlock{animation:none!important;opacity:1}}
+body.touch #buildBar{translate:none}body.touch .bp .nm{font-size:11px;color:var(--bone)}body.touch.building #toasts{translate:-50% 0}
+
 </style>
 </head>
 <body>
@@ -1146,7 +997,7 @@ button.big:active{translate:0 2px;box-shadow:0 0 0 3px #1c1210}
 <canvas id="lobbyBg" aria-hidden="true" hidden></canvas>
 
 <div id="hud" hidden>
-  <div id="score"><div id="teams"></div><div id="clockBox"><b id="clock">30:00</b><span id="target">first to 100</span></div></div>
+  <div id="score"><div id="teams"></div><span id="target" hidden></span></div>
   <div id="hLeft">
     <span class="cnt coins" title="Coins"><img class="ic" data-icon="coins" alt="Coins"><b id="hCoins">0</b></span>
     <span class="cnt" title="Wood"><img class="ic" data-icon="wood" alt="Wood"><b id="hWood">0</b></span>
@@ -1158,7 +1009,7 @@ button.big:active{translate:0 2px;box-shadow:0 0 0 3px #1c1210}
     <div id="feed" aria-live="polite"></div>
   </div>
   <div id="perfBox" hidden><div><b>What takes the time</b><button type="button" id="perfCopy">Copy</button><button type="button" id="perfX">Close</button></div><p></p><dl></dl></div>
-  <div id="board" hidden><div class="board-head"><b>Scoreboard</b><small>takedowns · falls</small></div><div id="boardTeams"></div></div>
+  <div id="board" hidden><div id="boardTeams"></div></div>
   <div id="guide" hidden></div>
   <div id="callout" hidden></div>
   <div id="toasts"></div>
@@ -1168,6 +1019,7 @@ button.big:active{translate:0 2px;box-shadow:0 0 0 3px #1c1210}
   <div id="prompt" hidden></div>
   <div id="hBottom">
     <div id="bars">
+      <i id="heart" aria-hidden="true"></i>
       <div class="bar armor"><i id="armorFill"></i><span id="armorText"></span></div>
       <div class="bar hp"><s id="hpGhost"></s><i id="hpFill"></i><span id="hpText"></span></div>
       <div class="bar stam" id="stamBar"><i id="stamFill"></i></div>
@@ -1177,13 +1029,13 @@ button.big:active{translate:0 2px;box-shadow:0 0 0 3px #1c1210}
       <button type="button" class="slot" id="slot1"><img alt=""><span></span></button>
     </div>
     <div id="pack">
-      <button type="button" class="item" id="itHerb"><img class="ic" data-icon="herb" alt="Herbs"><b>0</b></button>
-      <button type="button" class="item" id="itElixir"><img class="ic" data-icon="elixir" alt="Elixir"><b>0</b></button>
-      <button type="button" class="item key spell" id="itSpell" hidden></button>
-      <button type="button" class="item" id="itFire" hidden><img class="ic" data-icon="fire" alt="Firebomb"><b>0</b><kbd data-key="fire">G</kbd></button>
-      <button type="button" class="item key" id="itBuild"><img class="ic" data-icon="build" alt=""><span><kbd data-key="build">B</kbd> Build</span></button>
-      <button type="button" class="item key ship" id="itShip"><img class="ic" data-icon="coins" alt=""><span><kbd data-key="call">T</kbd> Shipment</span><b id="shipCost">120</b></button>
+      <button type="button" class="item" id="itBuild" title="Build"><img class="ic" data-icon="build" alt="Build"><kbd data-key="build">B</kbd></button>
+      <button type="button" class="item" id="itHerb" hidden></button>
+      <button type="button" class="item" id="itElixir" hidden></button>
+      <button type="button" class="item" id="itFire" hidden></button>
+      <button type="button" class="item spell" id="itSpell" hidden></button>
     </div>
+    <button type="button" id="itShip" hidden><kbd data-key="call">T</kbd> Shipment <img class="ic" data-icon="coins" alt=""><b id="shipCost">120</b></button>
   </div>
   <div id="buildBar" hidden>
     <div id="buildPieces"></div>
@@ -1254,7 +1106,7 @@ button.big:active{translate:0 2px;box-shadow:0 0 0 3px #1c1210}
       <p id="modeNote"></p>
     </div>
     <section class="lobby-panel" id="lobbyPanel" hidden>
-      <header class="panel-head"><button type="button" id="panelClose" class="back">Back</button><b id="panelTitle"></b></header>
+      <header class="panel-head"><button type="button" id="panelClose" class="goback">Back</button><b id="panelTitle"></b></header>
       <div class="tab" id="tab-locker"><div id="locker"></div></div>
       <div class="tab" id="tab-crates" hidden><div id="crates"></div></div>
       <div class="tab" id="tab-friends" hidden><div id="friends"></div></div>
@@ -1265,27 +1117,16 @@ button.big:active{translate:0 2px;box-shadow:0 0 0 3px #1c1210}
 </div>
 
 <div id="results" hidden>
-  <div class="res card">
-    <header class="res-head"><div id="rTitle"></div><p id="rSub"></p></header>
-    <div class="res-body">
-      <section class="res-left">
-        <div id="rTeams"></div>
-        <div id="rMvp"></div>
-      </section>
-      <section class="res-right">
-        <div class="res-xp">
-          <div class="lvrow"><span class="lvbadge" id="rLv">1</span><div class="lvinfo"><b id="rLvLabel">Level</b><div class="xpbar"><i id="rFill"></i></div><small id="rXpText"></small></div></div>
-          <ul id="rLines"></ul>
-          <div id="rUnlocks"></div>
-        </div>
-        <div id="rStats"></div>
-      </section>
-    </div>
-    <div class="row">
-      <button type="button" id="rAgain" class="big">Play again</button>
-      <button type="button" id="rCrate" class="cratebtn" hidden></button>
-      <button type="button" id="rMenu">Lobby</button>
-    </div>
+  <div class="res">
+    <header><b id="rTitle"></b><p id="rSub"></p><div id="rScores"></div></header>
+    <section class="res-left"><p id="rBest"></p><div id="rStats"></div><p id="rMvp"></p></section>
+    <section class="res-xp">
+      <div class="lvrow"><i class="lvb" id="rLv">1</i><b id="rLvLabel">Level</b><i class="xpbar"><i id="rFill"></i></i><small id="rXpText"></small></div>
+      <ul id="rLines"></ul>
+      <div id="rUnlocks"></div>
+    </section>
+    <div id="rTeams" hidden></div>
+    <footer class="words"><button type="button" id="rMenu">Lobby</button><button type="button" id="rAll">Everyone</button><button type="button" id="rCrate" hidden></button><button type="button" id="rAgain" class="big">Play again</button></footer>
   </div>
 </div>
 
@@ -1295,20 +1136,18 @@ button.big:active{translate:0 2px;box-shadow:0 0 0 3px #1c1210}
 </div>
 
 <div id="pause" hidden>
-  <div class="card pause-card">
+  <div class="pause">
     <h2>Paused</h2>
-    <div class="pause-grid">
-      <div class="col">
-        <button type="button" id="pResume" class="big">Resume</button>
-        <button type="button" id="pSettings">Settings</button>
-        <button type="button" id="pControls">How to play</button>
-        <button type="button" id="pFull" class="fsonly">Full screen</button>
-        <button type="button" id="pRestart">Restart match</button>
-        <button type="button" id="pMenu">Leave match</button>
-        <p class="hint" id="pLeave"></p>
-      </div>
-      <div id="pHowto" hidden></div>
+    <div class="words">
+      <button type="button" id="pResume">Resume</button>
+      <button type="button" id="pSettings">Settings</button>
+      <button type="button" id="pControls">How to play</button>
+      <button type="button" id="pFull" class="fsonly">Full screen</button>
+      <button type="button" id="pRestart">Restart match</button>
+      <button type="button" id="pMenu">Leave match</button>
     </div>
+    <p class="hint" id="pLeave"></p>
+    <div id="pHowto" hidden></div>
   </div>
 </div>
 
@@ -1326,8 +1165,8 @@ button.big:active{translate:0 2px;box-shadow:0 0 0 3px #1c1210}
   <button type="button" class="ac-link" id="acSkip">Close</button>
 </div></div>
 <div id="setBox" role="dialog" aria-modal="true" aria-label="Settings" hidden><div class="set">
-  <header><b>Settings</b><button type="button" id="setX">Done</button></header>
-  <div id="setTabs" role="tablist"></div>
+  <header><button type="button" id="setX" class="goback">Back</button><b>Settings</b></header>
+  <div id="setTabs" class="words" role="tablist"></div>
   <div id="setBody"></div>
 </div></div>
 <div id="veil" hidden></div>
@@ -10871,7 +10710,7 @@ const { useTarget, shipCost, ownDrop, timeLeft } = __shared_match_js;
 const { buildCheck, countOf, sizeOf, pieceAt } = __shared_build_js;
 const { ITCH } = __client_itch_js;
 const { cap } = __client_keys_js;
-const { iconURL, palisadeSprite, wallSprite, doorSprite, buildingSprite, removeIcon, pixelsOf } = __client_art_js;
+const { iconURL, palisadeSprite, wallSprite, doorSprite, buildingSprite, removeIcon, pixelsOf, flameURL, embersURL, heartURL } = __client_art_js;
 // THE HUD: the scoreboard and clock, health, armor and stamina, weapons, heals, coins, wood and stone, the build bar,
 // the card while you're down (who got you, the countdown, your pick for when you're back), the minimap, the kill feed, banners and the "use" prompt.
 // It only touches the page when a value actually changes.
@@ -10892,12 +10731,12 @@ const $ = id => document.getElementById(id);
 let screenW = 0;                                         // (kept: asking the browser for it lays the page out again, and it's wanted every frame)
 function sizeHud() {
   screenW = innerWidth;
-  const z = innerHeight <= 500 ? 1 : Math.max(1, Math.min(ITCH ? 3.6 : 1.6, innerHeight / 600, innerWidth / 1066));
+  const z = innerHeight <= 500 ? 1 : Math.max(0.8, Math.min(4, innerHeight / 600, innerWidth / 1000));
   for (const id of ['hud', 'pause', 'results']) { const el = $(id); if (el) { el.style.zoom = z; el.style.setProperty('--z', z); } }
   // the lobby and what lies over it: laid out for 1067 by 600, drawn bigger the bigger the screen (a phone: as it is)
   { const lz = innerHeight <= 500 ? 1 : Math.max(0.8, Math.min(4, innerHeight / 600, innerWidth / 1000)), root = document.documentElement; root.style.setProperty('--ow', Math.max(1, Math.round(1.6 * lz)) / lz + 'px');   // (--ow: how thick the dark edge round words is, in whole screen pixels)
     for (const el of [document.querySelector('.lobby'), $('spots'), $('mmBox'), $('lobbyMsg'), $('partyChat'), $('inviteBox')]) if (el) { el.style.zoom = lz; el.style.setProperty('--z', lz); } $('menu').style.setProperty('--z', lz); }
-  for (const id of ['account', 'setBox']) { const el = $(id), az = innerHeight <= 500 ? 1 : Math.max(1, Math.min(ITCH ? 3 : 1.6, innerHeight / 720, innerWidth / 900)); if (el) { el.firstElementChild.style.zoom = az; el.style.setProperty('--z', az); } }
+  for (const id of ['account', 'setBox']) { const el = $(id), az = innerHeight <= 500 ? 1 : Math.max(0.8, Math.min(4, innerHeight / (id === 'account' ? 680 : 600), innerWidth / 1000)); if (el) { el.firstElementChild.style.zoom = az; el.style.setProperty('--z', az); } }
   return z;
 }
 // (what the HUD is really drawn at: on touch screens it stays 1, so it lines up with the thumb buttons, which aren't zoomed)
@@ -10961,8 +10800,8 @@ function initHud(m, me, onPiece, onSpawn, onPick, onAct, onTake) {
   for (const img of document.querySelectorAll('img[data-icon]')) img.src = iconURL(img.dataset.icon);
   for (const k of Object.keys(cache)) delete cache[k];
   $('feed').textContent = ''; $('toasts').textContent = ''; $('banner').hidden = true;
-  $('teams').innerHTML = m.teams.map(t => `<div class="tm${t.id === me.team ? ' you' : ''}" id="tm${t.id}" style="--c:${t.color}"><i></i><b>0</b></div>`).join('');
-  $('target').textContent = 'first to ' + m.cfg.match.killsToWin;
+  $('teams').innerHTML = m.teams.map(t => `<div class="tm${t.id === me.team ? ' you' : ''}" id="tm${t.id}" style="--c:${t.color};--fl:${flameURL(TEAMS[t.id].shade, TEAMS[t.id].color, TEAMS[t.id].light)}"><i></i><b>0</b></div>`).join('');
+  const R = document.documentElement.style; R.setProperty('--embers', embersURL()); R.setProperty('--heart', heartURL());
   $('buildPieces').innerHTML = BUILD_MENU.map((k, i) => {
     const P = PIECES[k];
     return `<button type="button" class="bp" data-k="${k}" title="${esc(P.name)}"><kbd>${keyOf(i)}</kbd><span class="pic"><img src="${pieceURL(k, me.team)}" alt=""></span><span class="txt"><b>${esc(P.name)}</b><span class="nm">${esc(SHORT[k] || P.name)}</span><em>${costHTML(P.cost, me)}</em></span></button>`;
@@ -10974,6 +10813,7 @@ function initHud(m, me, onPiece, onSpawn, onPick, onAct, onTake) {
 // (a narrow screen, a big pile of coins). Checked a few times a second: a forced layout, but a small one.
 let matsT = 0, matsFor = '';
 function fitMats(key) {
+  if (!document.body.classList.contains('touch')) { document.body.classList.remove('mats-low'); return; }   // (a computer has them at the bottom right)
   const now = performance.now();
   if (now - matsT < (key === matsFor ? 3000 : 250)) return;   // (only when a number or the screen changed; and now and then, in case)
   matsT = now; matsFor = key;
@@ -10990,12 +10830,11 @@ function updateHud(m, me, o) {
   for (const t of m.teams) {
     const el = $('tm' + t.id);
     const k = 'tm' + t.id + ':' + t.score + (t.hearth ? '' : '*') + (t.score === lead && lead > 0 ? 'L' : '');
-    if (cache['tm' + t.id] !== k) { cache['tm' + t.id] = k; el.querySelector('b').textContent = t.score; el.classList.toggle('lead', t.score === lead && lead > 0); el.classList.toggle('out', !t.hearth); el.title = t.name + (t.hearth ? '' : ' (Hearth out)'); }
+    if (cache['tm' + t.id] !== k) { cache['tm' + t.id] = k; el.querySelector('b').textContent = t.score; el.classList.toggle('lead', t.score === lead && lead > 0); el.classList.toggle('out', !t.hearth); for (const [c, at] of [['warm', 0.5], ['hot', 0.75], ['burning', 0.9]]) el.classList.toggle(c, t.score >= at * m.cfg.match.killsToWin); el.title = t.name + (t.hearth ? '' : ' (Hearth out)'); }
   }
-  set('clock', 'text', fmtTime(timeLeft(m)));
   const safeLeft = m.phase === 'live' ? m.cfg.match.safeTime - (m.time - m.liveT) : m.phase === 'countdown' ? m.cfg.match.safeTime : 0;
-  set('target', 'text', m.phase === 'over' ? 'match over' : safeLeft > 0 ? 'Hearths safe ' + fmtTime(safeLeft) : 'first to ' + m.cfg.match.killsToWin);
-  cls('target', 'safe', safeLeft > 0);
+  const left = timeLeft(m), line = m.phase === 'over' ? '' : safeLeft > 0 ? 'Hearths are safe · ' + fmtTime(safeLeft) : left < 120 ? fmtTime(left) + ' left' : '';   // (a clock only when time matters)
+  set('target', 'text', line); set('target', 'hidden', !line);
   set('hCoins', 'text', String(me.coins)); set('hWood', 'text', String(me.wood)); set('hStone', 'text', String(me.stone));
   fitMats(me.coins + '|' + me.wood + '|' + me.stone + '|' + lead + '|' + screenW);
 
@@ -11009,6 +10848,7 @@ function updateHud(m, me, o) {
   cls('stamBar', 'tired', me.exhausted);
   cls('hpFill', 'low', false); $('hpFill').parentElement.classList.toggle('low', hp < 30 && me.alive);
   // weapons
+  set('slot1', 'hidden', !me.weapons[1] && me.slot !== 1); set('slot0', 'hidden', !me.weapons[0] && !!me.weapons[1] && me.slot !== 0);   // (nothing in it: nothing to show)
   for (let i = 0; i < 2; i++) {
     const w = me.weapons[i], id = 'slot' + i, el = $(id);
     const key = w ? w.w + w.r : 'none';
@@ -11022,9 +10862,9 @@ function updateHud(m, me, o) {
     }
     cls(id, 'on', me.slot === i);
   }
-  set('itHerb', 'html', `<img class="ic" src="${iconURL('herb')}" alt="Herbs"><b>${me.items.herb}</b>`);
-  set('itElixir', 'html', `<img class="ic" src="${iconURL('elixir')}" alt="Elixir"><b>${me.items.elixir}</b>`);
-  cls('itHerb', 'zero', !me.items.herb); cls('itElixir', 'zero', !me.items.elixir);
+  set('itHerb', 'html', `<img class="ic" src="${iconURL('herb')}" alt="Herbs"><b>${me.items.herb}</b><kbd>${cap('heal')}</kbd>`);
+  set('itElixir', 'html', `<img class="ic" src="${iconURL('elixir')}" alt="Elixir"><b>${me.items.elixir}</b>${me.items.herb ? '' : `<kbd>${cap('heal')}</kbd>`}`);
+  set('itHerb', 'hidden', !me.items.herb); set('itElixir', 'hidden', !me.items.elixir);
   set('itFire', 'html', `<img class="ic" src="${iconURL('fire')}" alt="Firebomb"><b>${me.items.fire}</b><kbd>${cap('fire')}</kbd>`);
   set('itFire', 'hidden', !me.items.fire); set('tFire', 'hidden', !me.items.fire || !me.alive);
   // phones: what you carry shows on its button (no row of items there)
@@ -11041,13 +10881,13 @@ function updateHud(m, me, o) {
   // the spell scroll you carry (one at a time): R, or the Spell button. At a mortar: its own trigger (click, or the big button), with the seconds until it's loaded.
   const gun = me.alive && me.act && me.act.type === 'man' ? me.act : null; cls('hud', 'gun', !!gun); cls('touch', 'gun', !!gun);
   const sp = gun ? 'gun' : spellOf(me), S = gun ? { short: 'Mortar' } : sp && SPELLS[sp], wait = gun ? Math.max(0, Math.ceil(gun.ready - m.time)) : ME ? Math.max(0, Math.ceil(ME.boltT - m.time)) : 0, pic = gun ? 'mortar' : 'spell_' + sp;
-  set('itSpell', 'html', S ? `<img class="ic" src="${iconURL(pic)}" alt=""><span><kbd>${gun ? 'Click' : cap('cast')}</kbd> ${S.short}${wait ? ' ' + wait : ''}</span>` : '');
+  set('itSpell', 'html', S ? `<img class="ic" src="${iconURL(pic)}" alt="${S.short}">${wait ? `<b>${wait}</b>` : ''}<kbd>${gun ? 'Click' : cap('cast')}</kbd>` : '');
   set('itSpell', 'hidden', !S); set('tSpell', 'hidden', !S || !me.alive);
   if (S) set('tSpell', 'html', `<img class="bi" src="${iconURL(pic)}" alt=""><small>${wait || (gun ? 'Drag to aim' : S.short)}</small>`);
   cls('tSpell', 'off', wait > 0);
   const cost = shipCost(m), can = m.cfg.shipment.on && me.coins >= cost && !ownDrop(m, me) && m.phase === 'live';
   set('shipCost', 'text', String(cost)); set('tShipCost', 'text', String(cost));
-  cls('itShip', 'ready', can); cls('tShip', 'off', !can);
+  set('itShip', 'hidden', !can); cls('tShip', 'off', !can);
 
   // the build bar
   set('buildBar', 'hidden', !o.building || !me.alive);
@@ -11633,7 +11473,8 @@ const lastAt = new Map();                                 // name -> when, and h
 let busy = [];                                            // when each sound still going ends (no more than 28 at once)
 
 // Plays a sound. dist/pan: how far and which side of the camera it happened (0 = right here).
-function play(name, vol = 1, pan = 0) {
+// far: 0 beside you, 1 as far as you can hear. Air takes the high tones first and leaves the echo: so does this.
+function play(name, vol = 1, pan = 0, far = 0) {
   if (muted || !soundOn() || !SFX[name] || vol * VOL.fx <= 0.01) return false;
   const ac = A.ac, now = ac.currentTime, L = lastAt.get(name);
   if (L && now - L.t < 0.035 && vol <= L.v * 1.3) return false;
@@ -11642,10 +11483,10 @@ function play(name, vol = 1, pan = 0) {
   lastAt.set(name, { t: now, v: vol }); busy.push(now + 0.35);
   const g = ac.createGain(); g.gain.value = vol * (0.92 + Math.random() * 0.16);
   let head = g;
-  if (vol < 0.6 && !DRY.has(name)) { const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1400 + 14000 * vol * vol; g.connect(f); head = f; }   // far off: duller
+  if (far > 0.04) { const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 0.4; f.frequency.value = 650 + 15000 * (1 - far) ** 3; g.connect(f); head = f; }
   if (pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = Math.max(-0.85, Math.min(0.85, pan)); head.connect(p); head = p; }
   head.connect(A.fx);
-  if (!DRY.has(name)) { const s = ac.createGain(); s.gain.value = (0.12 + 0.2 * (1 - Math.min(1, vol))) * VOL.fx; head.connect(s); s.connect(A.room); setTimeout(() => s.disconnect(), 4000); }
+  if (!DRY.has(name)) { const s = ac.createGain(); s.gain.value = (0.12 + 1.1 * far) * VOL.fx; head.connect(s); s.connect(A.room); setTimeout(() => s.disconnect(), 4000); }
   const v = TUNED.has(name) ? 1 : 0.93 + Math.random() * 0.14, takes = TAKES.get(name);
   if (takes) {                                           // recorded already: one part plays it back, a touch higher or lower
     const src = ac.createBufferSource(); src.buffer = takes[(Math.random() * takes.length) | 0]; src.playbackRate.value = v;
@@ -11742,26 +11583,28 @@ function ambience({ fire = 0, firePan = 0, water = 0, waterPan = 0, wind = 1, bi
   set(W.fire, fire * fire * 0.5, firePan); set(W.wind, wind * 0.1); set(W.water, water * water * 0.22, waterPan);
   wild(ac, now, { birds, land, hour, water, waterPan, flew });
 }
-// The wild: birds by day, fewer toward dusk; crickets, an owl and frogs by night; wolves far off over the snow. They hush when a fight starts.
+// The wild, always somewhere out there and never in front: birds by day, fewer toward dusk; crickets, an owl and frogs by night; wolves far off over the snow.
+// The moment there's danger they stop, those in the middle of a call too, and only start again once it's been quiet for a while. (Connor, 27 Dec: they chirped loudly right through the fights.)
 function wild(ac, now, { birds, land, hour, water, waterPan, flew }) {
   const R = Math.random, night = Math.max(0, Math.min(1, hour - 0.7)), day = Math.max(0, 1 - hour * 0.8);
   if (land === 'green' && night > 0.02 && (!W.crickets || W.crickets.ac !== ac)) { W.crickets = wildLoop(ac, 'crickets', -0.35); W.trill = wildLoop(ac, 'trill', 0.4); }
-  if (W.crickets && W.crickets.ac === ac) { const v = land === 'green' ? night * (birds ? 1 : 0.45) : 0; W.crickets.g.gain.setTargetAtTime(v * 0.75, now, 0.9); W.trill.g.gain.setTargetAtTime(v * 0.5, now, 1.4); }
-  if (flew && flew.v > 0 && !muted) once(ac, 'wings', now, flew.v * 0.5, flew.pan);
-  if (!birds || muted) return;
+  if (W.crickets && W.crickets.ac === ac) { const v = land === 'green' ? night * (birds ? 1 : 0.25) : 0; W.crickets.g.gain.setTargetAtTime(v * 0.26, now, 0.9); W.trill.g.gain.setTargetAtTime(v * 0.17, now, 1.4); }
+  if (!birds || muted) { W.tense = now; for (const g of W.calls || []) g.gain.setTargetAtTime(0, now, 0.12); W.calls = []; return; }
+  if (flew && flew.v > 0) once(ac, 'wings', now, flew.v * 0.16, flew.pan, 1 - flew.v);
+  if (now - (W.tense ?? -99) < 9) { W.bird = W.owl = W.frog = now + 2 + R() * 6; return; }
   if (now > (W.bird || 0)) {
-    if (W.bird && R() < day + 0.08 && land !== 'snow') once(ac, land === 'desert' ? (R() < 0.6 ? 'finch' : 'feebee') : ['robin', 'finch', 'sparrows', 'feebee', 'dove', 'robin', 'sparrows'][(R() * 7) | 0], now, 0.16 + R() * 0.3, R() * 1.5 - 0.75);
-    else if (W.bird && land === 'snow' && R() < 0.35) once(ac, night > 0.3 ? 'wolf' : 'feebee', now, 0.1 + R() * 0.12, R() * 1.5 - 0.75);
-    W.bird = now + (day > 0.4 ? 3 + R() * 8 : 9 + R() * 12);
+    if (W.bird && R() < day + 0.08 && land !== 'snow') once(ac, land === 'desert' ? (R() < 0.6 ? 'finch' : 'feebee') : ['robin', 'finch', 'sparrows', 'feebee', 'dove', 'robin', 'sparrows'][(R() * 7) | 0], now, 0.05 + R() * 0.06, R() * 1.6 - 0.8, 0.45 + R() * 0.45);
+    else if (W.bird && land === 'snow' && R() < 0.35) once(ac, night > 0.3 ? 'wolf' : 'feebee', now, 0.05 + R() * 0.05, R() * 1.6 - 0.8, 0.6 + R() * 0.35);
+    W.bird = now + (day > 0.4 ? 7 + R() * 14 : 14 + R() * 18);
   }
-  if (now > (W.owl || 0)) { if (W.owl && night > 0.35 && land !== 'desert') once(ac, R() < 0.6 ? 'owl' : 'tawny', now, 0.14 + R() * 0.2, R() * 1.5 - 0.75); W.owl = now + 14 + R() * 22; }
-  if (now > (W.frog || 0)) { if (W.frog && night > 0.2 && water > 0.15 && land === 'green') once(ac, 'frogs', now, water * 0.4, waterPan); W.frog = now + 4 + R() * 5; }
+  if (now > (W.owl || 0)) { if (W.owl && night > 0.35 && land !== 'desert') once(ac, R() < 0.6 ? 'owl' : 'tawny', now, 0.06 + R() * 0.07, R() * 1.6 - 0.8, 0.5 + R() * 0.4); W.owl = now + 22 + R() * 30; }
+  if (now > (W.frog || 0)) { if (W.frog && night > 0.2 && water > 0.15 && land === 'green') once(ac, 'frogs', now, water * 0.14, waterPan, 1 - water * 0.7); W.frog = now + 6 + R() * 8; }
 }
 function wildLoop(ac, name, pan) { const s = ac.createBufferSource(), g = ac.createGain(), p = ac.createStereoPanner ? ac.createStereoPanner() : null; s.buffer = wildBuffer(ac, name); s.loop = true; g.gain.value = 0; s.connect(g); if (p) { p.pan.value = pan; g.connect(p); p.connect(A.amb); } else g.connect(A.amb); s.start(); return { g, p, ac }; }
 // one call of something out there: from a side, and with some of the open air on it (the farther, the more)
-function once(ac, name, now, vol, pan) {
-  const s = ac.createBufferSource(), g = ac.createGain(), p = ac.createStereoPanner ? ac.createStereoPanner() : null, r = ac.createGain(); s.buffer = wildBuffer(ac, name); s.playbackRate.value = 0.96 + Math.random() * 0.08; g.gain.value = vol;
-  s.connect(g); if (p) { p.pan.value = Math.max(-0.8, Math.min(0.8, pan)); g.connect(p); p.connect(A.amb); } else g.connect(A.amb); r.gain.value = 0.8 * VOL.fx; g.connect(r); r.connect(A.room); s.onended = () => { g.disconnect(); r.disconnect(); }; s.start(now + 0.03);
+function once(ac, name, now, vol, pan, far = 0.6) {
+  const s = ac.createBufferSource(), g = ac.createGain(), p = ac.createStereoPanner ? ac.createStereoPanner() : null, r = ac.createGain(); s.buffer = wildBuffer(ac, name); s.playbackRate.value = 0.96 + Math.random() * 0.08; g.gain.value = vol; const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 0.4; f.frequency.value = 900 + 8000 * (1 - far) ** 2; s.connect(f); f.connect(g); (W.calls || (W.calls = [])).push(g); if (W.calls.length > 6) W.calls.shift();
+  if (p) { p.pan.value = Math.max(-0.8, Math.min(0.8, pan)); g.connect(p); p.connect(A.amb); } else g.connect(A.amb); r.gain.value = (0.5 + 1.4 * far) * VOL.fx; g.connect(r); r.connect(A.room); s.onended = () => { g.disconnect(); r.disconnect(); }; s.start(now + 0.03);
 }
 
 return { A, volume, setVolume, wire, onSound, unlockAudio, soundOn, setMuted, isMuted, noise, tone, string, pluck, hit, flute, SOUNDS, play, SOUND_TEST, recordAll, recordSound, ambience };
@@ -11775,9 +11618,11 @@ const { cratesFor, CRATE_WINS, winsPaid, matchXP, levelOf, lossXP, settleXP, qui
 const { esc, fmtTime } = __client_hud_js;
 const { bodyFrames } = __client_body_js;
 const { play } = __client_audio_js;
+const { flameURL } = __client_art_js;
 const { cap } = __client_keys_js;
 // MENUS: the title screen (Playtest settings, how to play), the results after a match, and pause.
 // Choices and records are kept in this browser (localStorage), and the game works without them. Signed in, cloud.js shares them with your account.
+
 
 
 
@@ -11976,6 +11821,7 @@ function howtoHTML(touch) {
     ['The Golem', 'A stone giant you drive. Buy it from Build, then get in. Slow and very tough: to stop one, build Turrets and hit the crystal on its back'],
     ['Shipment', `${K('call')} (costs coins)`],
     ['Scoreboard', `Hold ${K('board')}`],
+    ['Chat', '<kbd>Enter</kbd>'],
     ['Pause', `<kbd>Esc</kbd> · ${K('mute')} mutes`],
   ];
   return rows.map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join('') +
@@ -12000,12 +11846,12 @@ function teamTables(m, me, live = false) {
     const T = TEAMS[t.id], place = 1 + order.filter(o => o.score > t.score).length;
     const ppl = m.fighters.filter(f => f.team === t.id).sort((a, b) => contrib(m, b) - contrib(m, a) || b.kills - a.kills);
     const out = live && !t.hearth ? `<p class="hout">Hearth out${t.hearthBackT ? ', back in ' + fmtTime(t.hearthBackT - m.time) : ''}</p>` : '';
-    return `<div class="rteam${t.id === me.team ? ' you' : ''}" style="--c:${T.color};--c-light:${T.light}"><header><span>${esc(t.name)} <em>${ord(place)}</em></span><b>${t.score}</b></header>${out}<ol>`
-      + ppl.map(f => `<li class="${f === me ? 'me' : ''}${f.party && f !== me ? ' party' : ''}${live && !f.alive ? ' down' : ''}"><span>${esc(f.name)}</span><small title="takedowns · falls">${f.kills} · ${f.deaths}</small></li>`).join('') + '</ol></div>';
+    return `<div class="rteam${t.id === me.team ? ' you' : ''}" style="--c:${T.color};--c-light:${T.light}"><header><span>${esc(t.name)} <em>${ord(place)}</em></span><b>${t.score}</b></header>${out}<ol><li class="head"><i></i><i title="takedowns">got</i><i title="falls">fell</i></li>`
+      + ppl.map(f => `<li class="${f === me ? 'me' : ''}${f.party && f !== me ? ' party' : ''}${live && !f.alive ? ' down' : ''}"><span>${esc(f.name)}</span><b>${f.kills}</b><s>${f.deaths}</s></li>`).join('') + '</ol></div>';
   }).join('');
 }
 let anim = 0;
-function showResults(m, me, prog) {
+function showResults(m, me, prog, moment) {
   const won = m.winner === me.team, draw = m.winner === -2;
   $('rTitle').textContent = draw ? 'A draw' : won ? 'Victory!' : 'Defeat';
   $('rTitle').className = won ? 'win' : draw ? '' : 'lose';
@@ -12015,26 +11861,23 @@ function showResults(m, me, prog) {
   else if (wt && wt.score >= m.cfg.match.killsToWin) how = `${wt.name} reached ${m.cfg.match.killsToWin} points`;
   $('rSub').textContent = `${how} · ${fmtTime(m.time - m.liveT)}`;
 
-  // every team, best first, with its players
-  $('rTeams').style.setProperty('--n', m.teams.length);
+  $('rScores').innerHTML = m.teams.slice().sort((a, b) => b.score - a.score).map(t => `<span class="tm${t.id === me.team ? ' you' : ''}" style="--fl:${flameURL(TEAMS[t.id].shade, TEAMS[t.id].color, TEAMS[t.id].light)}"><i></i><b>${t.score}</b></span>`).join('');
+  $('rBest').innerHTML = moment ? `Best moment: <b>${esc(moment.text)}</b>` : ''; $('rBest').hidden = !moment;
+
+  // every team, best first, with its players: behind "Everyone"
+  $('rTeams').hidden = true; $('rAll').classList.remove('on'); $('rTeams').style.setProperty('--n', m.teams.length);
   $('rTeams').innerHTML = teamTables(m, me);
 
   // the match's best player
   const best = m.fighters.slice().sort((a, b) => contrib(m, b) - contrib(m, a) || b.kills - a.kills)[0];
   const mvp = $('rMvp');
   mvp.hidden = !best || contrib(m, best) <= 0;
-  if (!mvp.hidden) {
-    const bits = [];
-    if (best.kills) bits.push(`${best.kills} takedown${best.kills === 1 ? '' : 's'}`);
-    if (best.hearthsOut) bits.push(`${best.hearthsOut} Hearth${best.hearthsOut === 1 ? '' : 's'} put out`);
-    if (best.wrecked) bits.push(`${best.wrecked} building${best.wrecked === 1 ? '' : 's'} wrecked`);
-    mvp.innerHTML = `<canvas width="24" height="24"></canvas><div><b>BEST PLAYER</b><strong style="color:${TEAMS[best.team].light}">${best === me ? 'You!' : esc(best.name)}</strong><small>${bits.join(' · ')}</small></div>`;
-    portrait(mvp.querySelector('canvas'), best.look);
-  }
+  if (!mvp.hidden) mvp.innerHTML = best === me ? 'You were the best player of the match' : `Best player: <b style="color:${TEAMS[best.team].light}">${esc(best.name)}</b>, ${best.kills} takedown${best.kills === 1 ? '' : 's'}`;
 
   // your match in numbers
   const st = (v, l) => `<span><b>${v}</b>${l}</span>`;
-  $('rStats').innerHTML = st(me.kills, me.kills === 1 ? 'takedown' : 'takedowns') + st(me.deaths, me.deaths === 1 ? 'fall' : 'falls') + st(Math.round(me.dmgDealt), 'damage') + st(me.built, 'built') + st(me.chests, me.chests === 1 ? 'chest' : 'chests') + st(me.coinsEarned, 'coins');
+  const got = [[me.kills, 'takedown'], [me.deaths, 'fall'], [me.hearthsOut, 'Hearth put out', 'Hearths put out'], [me.wrecked, 'building wrecked', 'buildings wrecked'], [me.built, 'piece built', 'pieces built'], [me.coinsEarned, 'coin'], [Math.round(me.dmgDealt), 'damage', 'damage']];
+  $('rStats').innerHTML = got.filter(([v], i) => v || i < 2).map(([v, one, many]) => st(v, v === 1 ? one : many || one + 's')).join('');
 
   // what you earned: the lines one by one, then the bar fills (and levels up)
   const box = document.querySelector('.res-xp');
@@ -12048,7 +11891,8 @@ function showResults(m, me, prog) {
   if (prog.after.level < prog.before.level) lines.push(`<li class="keep" style="--d:${(tEnd + 0.12).toFixed(2)}s"><span>You keep everything you've unlocked</span></li>`);
   $('rLines').innerHTML = lines.join('');
   const myLook = Object.assign({}, DEFAULT_LOOK, Settings.look || {}), fillAt = tEnd + 0.2, dur = 1.1 + Math.min(1.4, Math.abs(prog.after.level - prog.before.level) * 0.5);
-  $('rUnlocks').innerHTML = (prog.crates.length ? `<div class="unlock" style="--d:${(fillAt + dur).toFixed(2)}s"><i class="cratepic" aria-hidden="true"></i><div><b>${[...new Set(prog.crates)].join(' · ').toUpperCase()}</b><span>${prog.crates.length > 1 ? prog.crates.length + ' crates' : 'A crate'}</span></div></div>` : '') + prog.unlocked.map((u, i) => `<div class="unlock" style="--d:${(fillAt + dur + i * 0.15).toFixed(2)}s"><canvas width="24" height="24"></canvas><div><b>UNLOCKED</b><span>${esc(u.name)}</span></div></div>`).join('');
+  // what's new, each under its own sign: a level's prize, or a crate
+  $('rUnlocks').innerHTML = prog.unlocked.map((u, i) => `<div class="unlock lv" style="--d:${(fillAt + dur + i * 0.15).toFixed(2)}s"><i class="lvb">${u.level}</i><canvas width="24" height="24"></canvas><span><small>Level reward</small>${esc(u.name)}</span></div>`).join('') + (prog.crates.length ? `<div class="unlock cr" style="--d:${(fillAt + dur + 0.2).toFixed(2)}s"><i class="cratepic" aria-hidden="true"></i><span><small>${esc([...new Set(prog.crates)].join(', '))}</small>${prog.crates.length > 1 ? prog.crates.length + ' crates' : 'A crate'}</span></div>` : '');
   [...$('rUnlocks').querySelectorAll('canvas')].forEach((cv, i) => { const u = prog.unlocked[i]; portrait(cv, lookFrom(Object.assign({}, myLook, { [u.k]: u.i }))); });
   const badge = $('rLv'), label = $('rLvLabel'), fill = $('rFill'), text = $('rXpText');
   const show = xp => { const L = levelOf(xp); badge.textContent = L.level; fill.style.width = ((L.into / L.need) * 100).toFixed(1) + '%'; text.textContent = `${L.into} / ${L.need} XP`; return L.level; };
@@ -14569,7 +14413,7 @@ function beginMatch(m, meId) {
   if (meId) { G.play = newPlay(m, G.me, onEvent); G.me = G.viewer = G.play.me; G.byId.set(meId, G.me); }   // (online: netplay.js)
   resetChat();
   G.mini = G.terrain.minimap(); setMiniMap(G.mini);
-  G.state = 'play'; G.paused = false; G.recorded = false; G.resultsAt = 0; G.ghost = null; G.boardTap = false; G.calls = null; $('callout').hidden = true;
+  G.state = 'play'; G.paused = false; G.recorded = false; G.resultsAt = 0; G.ghost = null; G.boardTap = false; G.calls = null; G.moment = null; $('callout').hidden = true;
   Input.enabled = true; Input.latch = {}; Input.down.clear(); setBuild(false);
   $('menu').hidden = true; $('results').hidden = true; $('pause').hidden = true; $('hud').hidden = false;
   Input.spawn = 0; Input.pick = Settings.pick || 'sword';
@@ -14607,12 +14451,15 @@ function callouts(g, k) {
   else if (first) { word = 'First takedown'; sub = 'of the match'; }
   if (g.id === C.nemesis) C.nemesis = 0;
   if (!word) return;
+  moment(C.multi >= 4 ? 7 : C.multi === 3 ? 6 : run >= 8 ? 6 : run >= 5 ? 5 : C.multi === 2 ? 3 : 2, word);
   const el = $('callout');
   el.innerHTML = `<b>${esc(word)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}`;
   el.hidden = false; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
   clearTimeout(G.calloutT); G.calloutT = setTimeout(() => { el.hidden = true; }, 1700);
   play('streak', 0.8);
 }
+// The best thing you did this match, for the results.
+function moment(rank, text) { if (!G.moment || rank >= G.moment.rank) G.moment = { rank, text }; }
 function finish(won) {
   if (G.recorded) return;
   G.recorded = true;
@@ -14740,23 +14587,19 @@ function frameBody(ts) {
       if (showBoard && G.time - (G.boardT || 0) > 0.4) { G.boardT = G.time; $('boardTeams').style.setProperty('--n', m.teams.length); $('boardTeams').innerHTML = teamTables(m, G.me, true); }
       const c = $('count');
       if (m.phase === 'countdown') {
-        // The team reveal: a band in your team's colour, your team's name big, who's with you, the goal, and the count.
+        // The team reveal, short: which team you are, the friends you came with, the goal, and the count.
         hide(c, false);
         const n = String(Math.ceil(m.countdown));
         if (!c.firstChild || c.dataset.match !== String(m.seed)) {
           c.dataset.match = String(m.seed);
-          const tm = TEAMS[G.me.team], mates = m.fighters.filter(f => f.team === G.me.team && f !== G.me);
-          const names = mates.map(f => `<span class="${f.party ? 'party' : ''}">${esc(f.name)}</span>`).join(' · ');
-          const hp = m.cfg.match.hearthPoints;
-          c.innerHTML = `<div class="intro" style="--c:${tm.color};--band:${tm.shade}cc;--light:${tm.light}"><small>You're on</small><b class="tname">${esc(tm.name)}</b>`
-            + (names ? `<p class="mates">with ${names}</p>` : '')
-            + `<p class="goal">First to ${m.cfg.match.killsToWin} points · a takedown is 1 · an enemy Hearth ${hp === 'win' ? 'wins it' : 'is ' + hp}</p><span class="num"></span></div>`;
+          const tm = TEAMS[G.me.team], names = m.fighters.filter(f => f.party && f !== G.me).map(f => esc(f.name)).join(', ');
+          c.innerHTML = `<div class="intro" style="--c:${tm.color};--band:${tm.shade}cc;--light:${tm.light}"><b class="tname">You’re ${esc(tm.name)}</b>${names ? `<p class="mates">with ${names}</p>` : ''}<p class="goal">First to ${m.cfg.match.killsToWin} points wins</p><span class="num"></span></div>`;
         }
         const num = c.querySelector('.num');
         if (num.textContent !== n) { num.textContent = n; num.classList.remove('pop'); void num.offsetWidth; num.classList.add('pop'); }
       } else if (!c.hidden) { c.hidden = true; c.dataset.match = ''; }
       hide($('touch'), !(Input.mode === 'touch' && G.me.alive && !G.paused && m.phase !== 'over' && !showBoard));
-      if (G.resultsAt && G.time >= G.resultsAt && $('pause').hidden) { G.resultsAt = 0; $('banner').hidden = true; setBuild(false); showResults(m, G.me, G.progress); resultCrates(); }
+      if (G.resultsAt && G.time >= G.resultsAt && $('pause').hidden) { G.resultsAt = 0; $('banner').hidden = true; setBuild(false); showResults(m, G.me, G.progress, G.moment); resultCrates(); }
       took('hud', tHud);
     }
     // What will be wanted soon, made ahead with the time this frame has left over: the ground round you, then everyone's pictures.
@@ -14972,7 +14815,7 @@ function around() {
   }
   setDanger(m.phase === 'over' ? 0 : d);
   const flew = Birds.flew && G.time - Birds.flew.t < 0.3 ? { v: near(Birds.flew.x, Birds.flew.y, 260), pan: side(Birds.flew.x) } : null; Birds.flew = null;
-  ambience({ fire, firePan, water, waterPan, wind: Land.soft ? 1.5 : 1, birds: d < 0.3 && m.phase !== 'over', land: Land.id, hour: V.hour, flew });
+  ambience({ fire, firePan, water, waterPan, wind: Land.soft ? 1.5 : 1, birds: d < 0.1 && m.phase !== 'over', land: Land.id, hour: V.hour, flew });
 }
 
 // ---------------- what happened → what you see and hear ----------------
@@ -14982,7 +14825,11 @@ function where(x, y) {
   const cx = G.cam.x + V.w / 2, cy = G.cam.y + V.h / 2, d = Math.hypot(x - cx, y - cy);
   return [clamp(1 - d / (V.w * 0.95), 0, 1) ** 1.3, clamp((x - cx) / (V.w * 0.6), -1, 1)];
 }
-const sfx = (name, x, y, vol = 1, min = 0) => { if (quiet()) return; const [v, p] = where(x, y); play(name, Math.max(min, v) * vol, p); };
+// A sound out there, as you'd hear it from where you stand: right beside you sharp and loud; the farther off, the quieter, the duller and the more of the open air on it (play in audio.js).
+const sfx = (name, x, y, vol = 1, min = 0) => {
+  if (quiet()) return; const v = G.viewer && G.viewer.alive && !G.viewer.fixed ? G.viewer : { x: G.cam.x + V.w / 2, y: G.cam.y + V.h / 2 }, d = Math.hypot(x - v.x, y - v.y), far = clamp((d - 34) / (V.w * 0.92), 0, 1);
+  play(name, Math.max(min, (1 - far) ** 2.2) * vol, clamp((x - v.x) / (V.w * 0.55), -1, 1), far);
+};
 const wIcon = w => (w === 'mortar' ? `<img src="${iconURL('mortar')}" alt="mortar">` : WEAPONS[w] ? `<img src="${iconURL(w)}" alt="${w}">` : w === 'fire' || w === 'bolt' || w === 'ember' ? `<img src="${iconURL('fire')}" alt="fire">` : '');
 // A blow lands: what it does to the weapon (render.js, recoil. 1: held in wood or a body, 2: thrown back by stone), and steel on stone (light and sparks on Windows).
 const bite = (id, how) => { const st = G.fx.pose.get(id); if (st) st.bite = how; };
@@ -14993,7 +14840,7 @@ function onEvent(e) {
   switch (e.type) {
     case 'count': if (!quiet()) play('count', 0.8); break;
     case 'chat': chatEvent(e, F, me); break;
-    case 'start': if (!quiet()) { play('start'); banner('Build your fort!', `Hearths are safe for ${fmtTime(G.m.cfg.match.safeTime)} · punch trees for wood, then ${Input.mode === 'touch' || matchMedia('(pointer: coarse)').matches ? 'tap Build' : 'press ' + cap('build')}`, 'gold start', 3.6); } break;
+    case 'start': if (!quiet()) { play('start'); banner('Build your fort!', '', 'start', 2.2); } break;
     case 'safeOver': if (!quiet()) { play('start'); banner('Hearths are open!', 'Defend yours. Take theirs down.', 'red', 2.6); } break;
     case 'hearthSafe': {
       if (where(e.x, e.y)[0] > 0.1) burst(e.x, e.y - 8, 4, ['#ffffff', TEAMS[e.team].light], 40, 6);
@@ -15366,7 +15213,7 @@ function setPause(on) {
   if (on) { closeChat(); const c = leaveEarly(true); $('pLeave').textContent = c ? `Leaving now counts as last place: −${c} XP.` : 'Leaving now earns no XP.'; $('pLeave').hidden = G.m.phase === 'over'; }
   $('pRestart').hidden = !!G.online;                 // online the match runs on for everyone: no restart, and you stand still
   if (on && G.online && G.play) rest(G.play, send);
-  if (on) { $('pHowto').innerHTML = howtoHTML(Input.mode === 'touch' || matchMedia('(pointer: coarse)').matches); $('pHowto').hidden = true; $('pause').classList.remove('wide'); }
+  if (on) { $('pHowto').innerHTML = howtoHTML(Input.mode === 'touch' || matchMedia('(pointer: coarse)').matches); $('pHowto').hidden = true; $('pControls').classList.remove('on'); }
 }
 // Full screen (where the browser allows it; an iPhone doesn't). On a phone it also tries to hold the screen sideways.
 const inApp = /HearthenfellApp\//.test(navigator.userAgent);   // the Android app: always full screen already
@@ -15560,7 +15407,8 @@ function boot() {
   for (const id of ['fsBtn', 'lobbyFs', 'pFull']) $(id).addEventListener('click', toggleFs);
   document.addEventListener('fullscreenchange', fsLabels); document.addEventListener('webkitfullscreenchange', fsLabels);
   fsLabels();
-  $('pControls').addEventListener('click', () => { const h = $('pHowto'); h.hidden = !h.hidden; $('pause').classList.toggle('wide', !h.hidden); });
+  $('pControls').addEventListener('click', () => { const h = $('pHowto'); h.hidden = !h.hidden; $('pControls').classList.toggle('on', !h.hidden); });
+  $('rAll').addEventListener('click', () => { const t = $('rTeams'); t.hidden = !t.hidden; $('rAll').classList.toggle('on', !t.hidden); play('click', 0.4); });
   $('pRestart').addEventListener('click', () => { if (G.online) return; leaveEarly(); startMatch(); });
   $('pMenu').addEventListener('click', () => dip(() => { const lost = leaveEarly(); if (G.online) { if (G.rejoin || (Net.room && Net.room.auto)) toMyRoom(); else send({ t: 'out' }); G.online = false; } startTitle(); if (lost) tell(`You left early, which counts as last place: −${lost} XP`, 'bad'); }));   // (a matchmaker's match: back to your own lobby and party)
   $('rAgain').addEventListener('click', startMatch);

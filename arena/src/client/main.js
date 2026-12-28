@@ -123,7 +123,7 @@ function beginMatch(m, meId) {
   if (meId) { G.play = newPlay(m, G.me, onEvent); G.me = G.viewer = G.play.me; G.byId.set(meId, G.me); }   // (online: netplay.js)
   resetChat();
   G.mini = G.terrain.minimap(); setMiniMap(G.mini);
-  G.state = 'play'; G.paused = false; G.recorded = false; G.resultsAt = 0; G.ghost = null; G.boardTap = false; G.calls = null; $('callout').hidden = true;
+  G.state = 'play'; G.paused = false; G.recorded = false; G.resultsAt = 0; G.ghost = null; G.boardTap = false; G.calls = null; G.moment = null; $('callout').hidden = true;
   Input.enabled = true; Input.latch = {}; Input.down.clear(); setBuild(false);
   $('menu').hidden = true; $('results').hidden = true; $('pause').hidden = true; $('hud').hidden = false;
   Input.spawn = 0; Input.pick = Settings.pick || 'sword';
@@ -161,12 +161,15 @@ function callouts(g, k) {
   else if (first) { word = 'First takedown'; sub = 'of the match'; }
   if (g.id === C.nemesis) C.nemesis = 0;
   if (!word) return;
+  moment(C.multi >= 4 ? 7 : C.multi === 3 ? 6 : run >= 8 ? 6 : run >= 5 ? 5 : C.multi === 2 ? 3 : 2, word);
   const el = $('callout');
   el.innerHTML = `<b>${esc(word)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}`;
   el.hidden = false; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
   clearTimeout(G.calloutT); G.calloutT = setTimeout(() => { el.hidden = true; }, 1700);
   play('streak', 0.8);
 }
+// The best thing you did this match, for the results.
+function moment(rank, text) { if (!G.moment || rank >= G.moment.rank) G.moment = { rank, text }; }
 function finish(won) {
   if (G.recorded) return;
   G.recorded = true;
@@ -294,23 +297,19 @@ function frameBody(ts) {
       if (showBoard && G.time - (G.boardT || 0) > 0.4) { G.boardT = G.time; $('boardTeams').style.setProperty('--n', m.teams.length); $('boardTeams').innerHTML = teamTables(m, G.me, true); }
       const c = $('count');
       if (m.phase === 'countdown') {
-        // The team reveal: a band in your team's colour, your team's name big, who's with you, the goal, and the count.
+        // The team reveal, short: which team you are, the friends you came with, the goal, and the count.
         hide(c, false);
         const n = String(Math.ceil(m.countdown));
         if (!c.firstChild || c.dataset.match !== String(m.seed)) {
           c.dataset.match = String(m.seed);
-          const tm = TEAMS[G.me.team], mates = m.fighters.filter(f => f.team === G.me.team && f !== G.me);
-          const names = mates.map(f => `<span class="${f.party ? 'party' : ''}">${esc(f.name)}</span>`).join(' · ');
-          const hp = m.cfg.match.hearthPoints;
-          c.innerHTML = `<div class="intro" style="--c:${tm.color};--band:${tm.shade}cc;--light:${tm.light}"><small>You're on</small><b class="tname">${esc(tm.name)}</b>`
-            + (names ? `<p class="mates">with ${names}</p>` : '')
-            + `<p class="goal">First to ${m.cfg.match.killsToWin} points · a takedown is 1 · an enemy Hearth ${hp === 'win' ? 'wins it' : 'is ' + hp}</p><span class="num"></span></div>`;
+          const tm = TEAMS[G.me.team], names = m.fighters.filter(f => f.party && f !== G.me).map(f => esc(f.name)).join(', ');
+          c.innerHTML = `<div class="intro" style="--c:${tm.color};--band:${tm.shade}cc;--light:${tm.light}"><b class="tname">You’re ${esc(tm.name)}</b>${names ? `<p class="mates">with ${names}</p>` : ''}<p class="goal">First to ${m.cfg.match.killsToWin} points wins</p><span class="num"></span></div>`;
         }
         const num = c.querySelector('.num');
         if (num.textContent !== n) { num.textContent = n; num.classList.remove('pop'); void num.offsetWidth; num.classList.add('pop'); }
       } else if (!c.hidden) { c.hidden = true; c.dataset.match = ''; }
       hide($('touch'), !(Input.mode === 'touch' && G.me.alive && !G.paused && m.phase !== 'over' && !showBoard));
-      if (G.resultsAt && G.time >= G.resultsAt && $('pause').hidden) { G.resultsAt = 0; $('banner').hidden = true; setBuild(false); showResults(m, G.me, G.progress); resultCrates(); }
+      if (G.resultsAt && G.time >= G.resultsAt && $('pause').hidden) { G.resultsAt = 0; $('banner').hidden = true; setBuild(false); showResults(m, G.me, G.progress, G.moment); resultCrates(); }
       took('hud', tHud);
     }
     // What will be wanted soon, made ahead with the time this frame has left over: the ground round you, then everyone's pictures.
@@ -526,7 +525,7 @@ function around() {
   }
   setDanger(m.phase === 'over' ? 0 : d);
   const flew = Birds.flew && G.time - Birds.flew.t < 0.3 ? { v: near(Birds.flew.x, Birds.flew.y, 260), pan: side(Birds.flew.x) } : null; Birds.flew = null;
-  ambience({ fire, firePan, water, waterPan, wind: Land.soft ? 1.5 : 1, birds: d < 0.3 && m.phase !== 'over', land: Land.id, hour: V.hour, flew });
+  ambience({ fire, firePan, water, waterPan, wind: Land.soft ? 1.5 : 1, birds: d < 0.1 && m.phase !== 'over', land: Land.id, hour: V.hour, flew });
 }
 
 // ---------------- what happened → what you see and hear ----------------
@@ -536,7 +535,11 @@ function where(x, y) {
   const cx = G.cam.x + V.w / 2, cy = G.cam.y + V.h / 2, d = Math.hypot(x - cx, y - cy);
   return [clamp(1 - d / (V.w * 0.95), 0, 1) ** 1.3, clamp((x - cx) / (V.w * 0.6), -1, 1)];
 }
-const sfx = (name, x, y, vol = 1, min = 0) => { if (quiet()) return; const [v, p] = where(x, y); play(name, Math.max(min, v) * vol, p); };
+// A sound out there, as you'd hear it from where you stand: right beside you sharp and loud; the farther off, the quieter, the duller and the more of the open air on it (play in audio.js).
+const sfx = (name, x, y, vol = 1, min = 0) => {
+  if (quiet()) return; const v = G.viewer && G.viewer.alive && !G.viewer.fixed ? G.viewer : { x: G.cam.x + V.w / 2, y: G.cam.y + V.h / 2 }, d = Math.hypot(x - v.x, y - v.y), far = clamp((d - 34) / (V.w * 0.92), 0, 1);
+  play(name, Math.max(min, (1 - far) ** 2.2) * vol, clamp((x - v.x) / (V.w * 0.55), -1, 1), far);
+};
 const wIcon = w => (w === 'mortar' ? `<img src="${iconURL('mortar')}" alt="mortar">` : WEAPONS[w] ? `<img src="${iconURL(w)}" alt="${w}">` : w === 'fire' || w === 'bolt' || w === 'ember' ? `<img src="${iconURL('fire')}" alt="fire">` : '');
 // A blow lands: what it does to the weapon (render.js, recoil. 1: held in wood or a body, 2: thrown back by stone), and steel on stone (light and sparks on Windows).
 const bite = (id, how) => { const st = G.fx.pose.get(id); if (st) st.bite = how; };
@@ -547,7 +550,7 @@ function onEvent(e) {
   switch (e.type) {
     case 'count': if (!quiet()) play('count', 0.8); break;
     case 'chat': chatEvent(e, F, me); break;
-    case 'start': if (!quiet()) { play('start'); banner('Build your fort!', `Hearths are safe for ${fmtTime(G.m.cfg.match.safeTime)} · punch trees for wood, then ${Input.mode === 'touch' || matchMedia('(pointer: coarse)').matches ? 'tap Build' : 'press ' + cap('build')}`, 'gold start', 3.6); } break;
+    case 'start': if (!quiet()) { play('start'); banner('Build your fort!', '', 'start', 2.2); } break;
     case 'safeOver': if (!quiet()) { play('start'); banner('Hearths are open!', 'Defend yours. Take theirs down.', 'red', 2.6); } break;
     case 'hearthSafe': {
       if (where(e.x, e.y)[0] > 0.1) burst(e.x, e.y - 8, 4, ['#ffffff', TEAMS[e.team].light], 40, 6);
@@ -920,7 +923,7 @@ function setPause(on) {
   if (on) { closeChat(); const c = leaveEarly(true); $('pLeave').textContent = c ? `Leaving now counts as last place: −${c} XP.` : 'Leaving now earns no XP.'; $('pLeave').hidden = G.m.phase === 'over'; }
   $('pRestart').hidden = !!G.online;                 // online the match runs on for everyone: no restart, and you stand still
   if (on && G.online && G.play) rest(G.play, send);
-  if (on) { $('pHowto').innerHTML = howtoHTML(Input.mode === 'touch' || matchMedia('(pointer: coarse)').matches); $('pHowto').hidden = true; $('pause').classList.remove('wide'); }
+  if (on) { $('pHowto').innerHTML = howtoHTML(Input.mode === 'touch' || matchMedia('(pointer: coarse)').matches); $('pHowto').hidden = true; $('pControls').classList.remove('on'); }
 }
 // Full screen (where the browser allows it; an iPhone doesn't). On a phone it also tries to hold the screen sideways.
 const inApp = /HearthenfellApp\//.test(navigator.userAgent);   // the Android app: always full screen already
@@ -1114,7 +1117,8 @@ function boot() {
   for (const id of ['fsBtn', 'lobbyFs', 'pFull']) $(id).addEventListener('click', toggleFs);
   document.addEventListener('fullscreenchange', fsLabels); document.addEventListener('webkitfullscreenchange', fsLabels);
   fsLabels();
-  $('pControls').addEventListener('click', () => { const h = $('pHowto'); h.hidden = !h.hidden; $('pause').classList.toggle('wide', !h.hidden); });
+  $('pControls').addEventListener('click', () => { const h = $('pHowto'); h.hidden = !h.hidden; $('pControls').classList.toggle('on', !h.hidden); });
+  $('rAll').addEventListener('click', () => { const t = $('rTeams'); t.hidden = !t.hidden; $('rAll').classList.toggle('on', !t.hidden); play('click', 0.4); });
   $('pRestart').addEventListener('click', () => { if (G.online) return; leaveEarly(); startMatch(); });
   $('pMenu').addEventListener('click', () => dip(() => { const lost = leaveEarly(); if (G.online) { if (G.rejoin || (Net.room && Net.room.auto)) toMyRoom(); else send({ t: 'out' }); G.online = false; } startTitle(); if (lost) tell(`You left early, which counts as last place: −${lost} XP`, 'bad'); }));   // (a matchmaker's match: back to your own lobby and party)
   $('rAgain').addEventListener('click', startMatch);
