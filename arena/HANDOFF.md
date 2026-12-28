@@ -4,7 +4,7 @@ Written 27 December 2026 for a new chat that starts with nothing. Read this firs
 how to build and test) and `PLAN.md` (what the game is). Where they disagree, this file wins: PLAN.md says mobile first, and
 that's old. Computers come first now, and phones must keep working.
 
-Connor makes this game and doesn't code. Talk to him in plain words, keep messages short, and show pictures.
+Connor makes this game and doesn't code. Use plain words, keep messages short, and show pictures.
 
 This repo is public. Never write anything private in it (emails, passwords, keys, player data, details of his computer).
 
@@ -75,7 +75,7 @@ What turns out cheap enough may go to the web version as well.
 ## Cleaner screens (both versions)
 
 Connor's words: "more finished and more intuitive", laid out the way real online games do it, "more professional and less
-cluttered". He wants you to take inspiration without being afraid. Take ideas and layouts that work, never another game's
+cluttered". Take inspiration without being afraid. Take ideas and layouts that work, never another game's
 art, text or logos.
 
 Seen in screenshots. Check these, then find much more:
@@ -131,14 +131,14 @@ is never spent while coins are short; NOTES.md has an old "weakest first" list.
 not just described: two or three looks for the menus and combat screen, and the Windows graphics on one land, beside today's
 picture. Plus the tutorial's steps in plain words. Say which you'd pick. Connor chooses.
 
-**4. Build**, in this order unless he says otherwise: the Windows graphics, the cleaner screens, the tutorial, then the rest of
+**4. Build**, in this order unless Connor says otherwise: the Windows graphics, the cleaner screens, the tutorial, then the rest of
 the list, biggest difference first. For each part:
 - Change it, run its checks, and look at before and after yourself.
 - Fighting and balance: measure before and after with `tools/` (`try`, `duels`, `seats`, `economy`). What doesn't help comes out.
 - You can't hear. Make a simple page where Connor plays the sounds and music and picks what's good.
 - Small things: decide. Big changes to how the game plays: ask.
 
-## Keep these (he has already decided)
+## Keep these (Connor has already decided)
 
 - The press-to-start title screen.
 - Minimal menus. Nothing gimmicky.
@@ -157,7 +157,7 @@ the list, biggest difference first. For each part:
   1ecad37c-b0b1-467f-a3a2-ee5421bf39eb` (0.17.3).
 - A new Windows download goes on itch.io when `windows/` or what's packed in it changes: `windows/build.ps1`, then upload
   `dist/Hearthenfell-Windows.zip` under the same name.
-- Don't open windows over his screen while he uses the PC. The checks in `windows/test/` use a hidden desktop.
+- Don't open windows over the screen while Connor uses the PC. The checks in `windows/test/` use a hidden desktop.
 
 ### The itch.io page
 The page already says that you're playing the web version there, that Windows has its own download, and that both play together.
