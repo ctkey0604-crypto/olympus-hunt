@@ -760,7 +760,7 @@ kbd{border:0;padding:0;color:var(--gold)}
 #banner{position:absolute;left:0;right:0;top:19%;text-align:center}
 #bannerMain{font:700 clamp(30px,calc(var(--u)*8),58px)/1 var(--ui);color:#f7ecd6;animation:bannerIn .4s steps(5)}#banner.gold #bannerMain{color:var(--gold)}#banner.red #bannerMain{color:#ff8a6c}
 #bannerSub{margin-top:9px;font-size:clamp(13px,calc(var(--u)*2.6),18px)}#bannerSub:empty{display:none}
-#prompt{position:absolute;left:50%;bottom:98px;translate:-50% 0;font-size:17px;white-space:nowrap}#prompt kbd{font-size:21px}
+#prompt{position:absolute;left:50%;bottom:95px;translate:-50% 0;font-size:17px;white-space:nowrap}#prompt kbd{font-size:21px}
 #prompt .r0{color:#e6dcc8}#prompt .r1{color:#b4d86a}#prompt .r2{color:#86bdf0}#prompt .r3{color:var(--gold)}#prompt .dim{color:var(--bone-dim)}
 #callout{position:absolute;left:0;right:0;top:25%;display:grid;justify-items:center;gap:4px;text-align:center}#callout b{font:700 clamp(28px,calc(var(--u)*7),50px)/1 var(--ui);color:var(--gold)}#callout small{font-size:15px}
 /* the start: who you are, and the count */
@@ -774,7 +774,7 @@ kbd{border:0;padding:0;color:var(--gold)}
 :is(#weaponPick,#armoryPick) button{display:grid;justify-items:center;gap:4px;width:62px;padding:6px 2px 5px;background:#120c1099;border:0;font-size:13px;line-height:1}:is(#weaponPick,#armoryPick) img{width:32px;height:32px;image-rendering:pixelated;filter:drop-shadow(0 0 2px #000)}
 #spawnPick button{padding:6px 12px;background:#120c1099;border:0;font-size:15px}
 :is(#weaponPick,#armoryPick,#spawnPick) button:hover{background:#3a261acc}:is(#weaponPick,#armoryPick,#spawnPick) button.on{color:var(--gold);box-shadow:inset 0 -4px 0 #ffb03c}
-#armoryPick{position:absolute;left:50%;bottom:128px;translate:-50% 0;flex-wrap:nowrap;pointer-events:auto}#armoryPick[hidden]{display:none}#armoryPick button.has{opacity:.5}
+#armoryPick{position:absolute;left:50%;bottom:122px;translate:-50% 0;flex-wrap:nowrap;pointer-events:auto}#armoryPick[hidden]{display:none}#armoryPick button.has{opacity:.5}
 /* building: the pieces along the bottom */
 #buildBar{position:absolute;left:50%;bottom:92px;translate:-50% 0;display:grid;gap:9px;justify-items:center;width:max-content;max-width:96vw;pointer-events:auto}
 #buildPieces{display:flex;gap:4px}
@@ -949,3 +949,4 @@ body:not(.touch) #chatLog{width:min(330px,calc(27vw / var(--z,1)))}
 img.wp{image-rendering:pixelated;width:var(--w5,19px);height:var(--w5,19px)}#feed img.wp{width:var(--w5,19px);height:var(--w5,19px);vertical-align:-5px}#respawnText img.wp{vertical-align:-5px}
 #touch .bi.wp{width:var(--w4,38px);height:var(--w4,38px);margin-top:-8px}
 :is(#weaponPick,#armoryPick) button img{width:var(--w3,46px)!important;height:var(--w3,46px)!important;image-rendering:pixelated}
+body.touch{--w1:var(--t1);--w2:var(--t2);--w3:var(--t3);--w5:var(--t5)}

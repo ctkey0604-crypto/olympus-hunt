@@ -781,7 +781,7 @@ kbd{border:0;padding:0;color:var(--gold)}
 #banner{position:absolute;left:0;right:0;top:19%;text-align:center}
 #bannerMain{font:700 clamp(30px,calc(var(--u)*8),58px)/1 var(--ui);color:#f7ecd6;animation:bannerIn .4s steps(5)}#banner.gold #bannerMain{color:var(--gold)}#banner.red #bannerMain{color:#ff8a6c}
 #bannerSub{margin-top:9px;font-size:clamp(13px,calc(var(--u)*2.6),18px)}#bannerSub:empty{display:none}
-#prompt{position:absolute;left:50%;bottom:98px;translate:-50% 0;font-size:17px;white-space:nowrap}#prompt kbd{font-size:21px}
+#prompt{position:absolute;left:50%;bottom:95px;translate:-50% 0;font-size:17px;white-space:nowrap}#prompt kbd{font-size:21px}
 #prompt .r0{color:#e6dcc8}#prompt .r1{color:#b4d86a}#prompt .r2{color:#86bdf0}#prompt .r3{color:var(--gold)}#prompt .dim{color:var(--bone-dim)}
 #callout{position:absolute;left:0;right:0;top:25%;display:grid;justify-items:center;gap:4px;text-align:center}#callout b{font:700 clamp(28px,calc(var(--u)*7),50px)/1 var(--ui);color:var(--gold)}#callout small{font-size:15px}
 /* the start: who you are, and the count */
@@ -795,7 +795,7 @@ kbd{border:0;padding:0;color:var(--gold)}
 :is(#weaponPick,#armoryPick) button{display:grid;justify-items:center;gap:4px;width:62px;padding:6px 2px 5px;background:#120c1099;border:0;font-size:13px;line-height:1}:is(#weaponPick,#armoryPick) img{width:32px;height:32px;image-rendering:pixelated;filter:drop-shadow(0 0 2px #000)}
 #spawnPick button{padding:6px 12px;background:#120c1099;border:0;font-size:15px}
 :is(#weaponPick,#armoryPick,#spawnPick) button:hover{background:#3a261acc}:is(#weaponPick,#armoryPick,#spawnPick) button.on{color:var(--gold);box-shadow:inset 0 -4px 0 #ffb03c}
-#armoryPick{position:absolute;left:50%;bottom:128px;translate:-50% 0;flex-wrap:nowrap;pointer-events:auto}#armoryPick[hidden]{display:none}#armoryPick button.has{opacity:.5}
+#armoryPick{position:absolute;left:50%;bottom:122px;translate:-50% 0;flex-wrap:nowrap;pointer-events:auto}#armoryPick[hidden]{display:none}#armoryPick button.has{opacity:.5}
 /* building: the pieces along the bottom */
 #buildBar{position:absolute;left:50%;bottom:92px;translate:-50% 0;display:grid;gap:9px;justify-items:center;width:max-content;max-width:96vw;pointer-events:auto}
 #buildPieces{display:flex;gap:4px}
@@ -970,6 +970,7 @@ body:not(.touch) #chatLog{width:min(330px,calc(27vw / var(--z,1)))}
 img.wp{image-rendering:pixelated;width:var(--w5,19px);height:var(--w5,19px)}#feed img.wp{width:var(--w5,19px);height:var(--w5,19px);vertical-align:-5px}#respawnText img.wp{vertical-align:-5px}
 #touch .bi.wp{width:var(--w4,38px);height:var(--w4,38px);margin-top:-8px}
 :is(#weaponPick,#armoryPick) button img{width:var(--w3,46px)!important;height:var(--w3,46px)!important;image-rendering:pixelated}
+body.touch{--w1:var(--t1);--w2:var(--t2);--w3:var(--t3);--w5:var(--t5)}
 
 </style>
 </head>
@@ -7394,7 +7395,7 @@ function spare() {
 // time each is drawn. A fighter has about 70 frames: making all ~300 pictures at once stalled the game for a moment
 // each time someone new came on screen (about 60 ms on a slow laptop), and most are seldom or never drawn.
 function frame(def, pal, view) {
-  const P = spritePixels(def.rows, pal), fr = { ox: def.ox, gw: Math.max(...def.rows.map(r => r.length)), foot: def.foot ?? def.rows.length - 1, hand: def.hand || [def.ox, 10] };
+  const P = spritePixels(def.rows, pal), fr = { ox: def.ox, gw: Math.max(...def.rows.map(r => r.length)), foot: def.foot ?? def.rows.length - 1, hand: def.hand || [def.ox, 10], P, dressed: [] };
   lazy(fr, 'n', () => pixelCanvas(P)); lazy(fr, 'f', () => pixelCanvas(P, true));
   lazy(fr, 'wn', () => pixelCanvas(P, false, true)); lazy(fr, 'wf', () => pixelCanvas(P, true, true));
   // This body without its painted arms, on the legs of a stride (gait.js): step 0 to 7, run, rel: which way it walks under itself, in eighths; still, or braced (wide); painted: with the arms left on.
@@ -7444,6 +7445,12 @@ function framesOf(look) {
   lazy(out, 'ghost', () => solidCanvas(out.ball, look.tunic[0]));
   CACHE.set(key, out); return out;
 }
+// A picture without the empty space round it: { w, h, px } and where its corner was. (A slow computer pays for every pixel it's asked to draw, empty or not.)
+function trim(M) {
+  let x0 = M.w, x1 = -1, y0 = M.h, y1 = -1; for (let y = 0; y < M.h; y++) for (let x = 0; x < M.w; x++) if (M.px[y * M.w + x] >>> 24) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; y1 = y; }
+  if (x1 < 0) { x0 = x1 = y0 = y1 = 0; } return cutTo(M, x0, y0, x1 - x0 + 1, y1 - y0 + 1);
+}
+function cutTo(M, x, y, w, h) { const px = new Uint32Array(w * h); for (let j = 0; j < h; j++) px.set(M.px.subarray((y + j) * M.w + x, (y + j) * M.w + x + w), j * w); return { w, h, px, x, y }; }
 // An arm from the shoulder to the hand (gait.js), in this look's sleeve and skin, kept by where the elbow and hand are, in half pixels, and shared by everyone with the same sleeve and
 // skin. Its pictures: b with its dark edge, s with that edge faint (over the body), e the edge alone (under it); then the same flipped (…f) and in white for a hit (w…).
 // (Asked for four times a fighter, every frame: the key is a number, and an arm is one picture, not an edge and a filling. As text and in three goes it cost a Chromebook a third of a frame.)
@@ -7453,11 +7460,21 @@ function armsOf(pal) {
   return (e, h, far) => {
     const ex = Math.round(e[0] * 2), ey = Math.round(e[1] * 2), hx = Math.round(h[0] * 2), hy = Math.round(h[1] * 2), key = ((((ex + 32) * 64 + ey + 32) * 64 + hx + 32) * 64 + hy + 32) * 2 + (far ? 1 : 0); let p = kept.get(key); if (p) return p; if (kept.size > 1500) kept.clear();
     const { rows, o } = armRows(ex / 2, ey / 2, hx / 2, hy / 2, far), w = rows[0].length + 2, F = spritePixels(rows, P2, CLEAR), on = (i, j) => rows[j] && rows[j][i] && rows[j][i] !== '.', mix = (edge, fill) => { const M = { w, h: rows.length + 2, px: new Uint32Array(w * (rows.length + 2)) }; for (let j = -1; j <= rows.length; j++) for (let i = -1; i <= rows[0].length; i++) { const q = (j + 1) * w + i + 1; M.px[q] = on(i, j) ? (fill ? F.px[q] : 0) : on(i - 1, j) || on(i + 1, j) || on(i, j - 1) || on(i, j + 1) ? edge : 0; } return M; };
-    p = { o, w }; const add = (n, edge, fill, white) => { lazy(p, n, () => pixelCanvas(mix(edge, fill), false, white)); lazy(p, n + 'f', () => pixelCanvas(mix(edge, fill), true, white)); }; add('b', 0xff0b0d14, true, false); add('s', 0x6b0b0d14, true, false); add('e', 0xff0b0d14, false, false); add('w', 0, true, true); kept.set(key, p); return p;
+    const B = trim(mix(0xff0b0d14, true)), fit = (edge, fill) => cutTo(mix(edge, fill), B.x, B.y, B.w, B.h);   // (l, lf, t: where its corner goes from the shoulder, as drawn and flipped)
+    p = { l: B.x - o - 1, lf: 2 + o - B.x - B.w, t: B.y - o - 1, mix: k => (k === 'e' ? fit(0xff0b0d14, false) : fit(k === 's' ? 0x6b0b0d14 : 0xff0b0d14, true)) }; const add = (n, edge, fill, white) => { lazy(p, n, () => pixelCanvas(fit(edge, fill), false, white)); lazy(p, n + 'f', () => pixelCanvas(fit(edge, fill), true, white)); }; add('b', 0xff0b0d14, true, false); add('s', 0x6b0b0d14, true, false); add('e', 0xff0b0d14, false, false); add('w', 0, true, true); kept.set(key, p); return p;
   };
 }
 // Draws an arm (gait.js: elbow and hand from the shoulder B) for a fighter standing at X, Y. k: which of its pictures.
-function putArm(ctx, F, A, B, X, Y, flip, far, k) { const s = F.arm(A.e, A.h, far), i = Math.round(B[0]); ctx.drawImage(s[flip ? k + 'f' : k], flip ? X - i - s.w + 2 + s.o : X + i - s.o - 1, Y + Math.round(B[1]) - s.o - 1); }
+function putArm(ctx, F, A, B, X, Y, flip, far, k) { const s = F.arm(A.e, A.h, far), i = Math.round(B[0]); ctx.drawImage(s[flip ? k + 'f' : k], flip ? X - i + s.lf : X + i + s.l, Y + Math.round(B[1]) + s.t); }
+// A body leaning by ux, uy (chest and head; hips and legs stay) with arms on it, as ONE picture: parts, under: [arm, shoulder, far, which] behind it, over: in front. Made once for each step of
+// a stride and kept with it (render.js, drawStanding). One drawing call where there would be six.
+const ROOM = 8;
+function dress(F, fr, under, over, ux, uy) {
+  const { P } = fr, w = P.w + ROOM * 2, h = P.h + ROOM * 2, px = new Uint32Array(w * h), q = place(fr, 0, 0, false), put = (S, x, y, from = 0, to = S.h) => { for (let j = from; j < to; j++) for (let i = 0; i < S.w; i++) { const v = S.px[j * S.w + i], a = v >>> 24; if (!a) continue; const X = x + i, Y = y + j; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const n = Y * w + X, b = px[n]; if (a === 255 || !b) { px[n] = v; continue; } const k = a / 255, m = c => Math.round(((v >>> c) & 255) * k + ((b >>> c) & 255) * (1 - k)); px[n] = ((b & 0xff000000) | (m(16) << 16) | (m(8) << 8) | m(0)) >>> 0; } };
+  const arm = ([A, B, far, k]) => { const p = F.arm(A.e, A.h, far); put(p.mix(k), ROOM - q.dx + Math.round(B[0]) + p.l, ROOM - q.dy + Math.round(B[1]) + p.t); }, hip = Math.max(4, Math.min(P.h - 2, fr.foot - 3));
+  under.forEach(arm); put(P, ROOM, ROOM, hip); put(P, ROOM + ux, ROOM + uy, 0, hip); over.forEach(arm);
+  const M = trim({ w, h, px }), out = { x: q.dx - ROOM + M.x, xf: 1 + ROOM - q.dx - M.x - M.w, y: q.dy - ROOM + M.y }; lazy(out, 'n', () => pixelCanvas(M)); lazy(out, 'f', () => pixelCanvas(M, true)); return out;
+}
 // Where to draw a frame so the feet land on (x, y), and where its weapon hand ends up.
 function place(fr, x, y, flip) {
   const top = y - fr.foot - 1;
@@ -7466,7 +7483,7 @@ function place(fr, x, y, flip) {
 }
 const FRAME_NAMES = ['idle', 'walk', 'walk2', 'wind', 'hit', 'hit2', 'over', 'runA', 'runB', 'pant'];
 
-return { strideOf, ROLL_STEPS, newFaces, makeFaces, looksKept, DIRS, bodyFrames, putArm, place, FRAME_NAMES };
+return { strideOf, ROLL_STEPS, newFaces, makeFaces, looksKept, DIRS, bodyFrames, putArm, dress, place, FRAME_NAMES };
 })();
 
 // ---- client/parts.js ----
@@ -8094,7 +8111,7 @@ const { hiddenFrom, weaponOf, spellOf, manning, blinkSpot, chargeOf } = __shared
 const { hearthSafe, sizeOf, isBuilding, claimOf, pieceAt } = __shared_build_js;
 const { lerp, clamp, angDiff } = __shared_util_js;
 const { mechSprite, mechShift, MECH_SLAM, dropSprites, spritesKept, solidCanvas, groundShadow, buildingSprite, mortarMouth, mortarFire, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, battered, PANES, hearthFlag, doorTile, doorBlock, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR, h2, pixelsOf, STARRY, mkCanvas, treeKind } = __client_art_js;
-const { bodyFrames, place, putArm } = __client_body_js;
+const { bodyFrames, place, putArm, dress } = __client_body_js;
 const { Land, drawPrints, drawAir } = __client_land_js;
 const { B: Budget, drawParts, motes, dust, smoke, flames, bonfire, EARTH } = __client_parts_js;
 const { drawText, textSprite } = __client_font_js;
@@ -9093,28 +9110,38 @@ function drawArcher(ctx, F, f, pose, x, y, white) {
 // through a blow. What's behind goes first; a hand closes over its grip. (Whoever holds a bow: drawArcher.)
 const BOTH = new Set(['axe', 'mace', 'scythe', 'spear']);      // (swung with two hands)
 function drawStanding(ctx, F, f, pose, st, x, y, white, o) {
-  const X = Math.round(x), Y = Math.round(y), view = pose.dir, fl = pose.flip ? -1 : 1, a = f.act, swing = a && a.type === 'swing', busy = a && (a.type === 'use' || a.type === 'open'), still = !pose.go;
-  const fr = F[view].idle.go({ still, wide: still && !!swing, run: pose.run, rel: pose.rel, step: pose.step }), p = place(fr, X, Y, pose.flip), ux = pose.ux || 0, uy = pose.uy || 0, ang = pose.flip ? Math.PI - pose.ang : pose.ang, ca = Math.cos(ang), sa = Math.sin(ang), fists = pose.w === 'fists';
-  const s1 = VIEW[view].arm, S = s => { const q = shoulderAt(view, s, fr.lean, fr.rise); return [q[0] + ux * fl, q[1] + uy, q[2]]; }, W = S(s1), O = S(-s1), go = s => swingArm(view, s, { p: st.walk || 0, run: pose.run, rel: pose.rel * Math.PI / 4, still, holds: s === s1 && !fists });
-  // the hand that holds: where it is, from its shoulder (in the view's own left and right: flipped at the end)
-  let arm, other = null; const low = view === 'front' ? 1.7 : view === 'side' ? 0.7 : 0.3, to = (r, d = 0.86) => reachArm(ca * r, sa * r * d + low * (1 - Math.abs(sa)));   // (a level blow goes across the chest, not the face)
- 
-  if (swing) { const thrust = a.w === 'spear' || a.w === 'dagger' || fists; arm = thrust ? to(clamp((fists ? 2.6 : 2.4) + pose.ext * (fists ? 0.5 : 0.34), 0.8, ARM)) : to(clamp(ARM * 0.86 + Math.hypot(pose.hx || 0, pose.hy || 0), 1, ARM)); }
-  else if (busy) { arm = reachArm(view === 'side' ? 2.6 : -W[0] * 0.4, 2.6); other = reachArm(view === 'side' ? 3 : -O[0] * 0.4, 2.4); }
-  else arm = go(s1);
-  const hx = W[0] + arm.h[0], hy = W[1] + arm.h[1];
-  if (swing && !fists && BOTH.has(a.w)) other = reachArm(hx - ca * 2.6 - O[0], hy - sa * 2.6 - O[1]);
-  if (!other) other = go(-s1);
-  p.hx = X + fl * hx; p.hy = Y + hy; pose.atX = p.hx - X; pose.atY = p.hy - Y;
-  // which is behind the body: the far shoulder's arm side on; from behind you, what reaches ahead; and whatever points up the screen
-  const up = view === 'back' || view === 'bdiag', acts = swing, wBack = acts ? up ? sa < 0.3 : sa < -0.45 && view !== 'front' : view === 'back' ? arm.z < -0.4 : view === 'bdiag' ? arm.z < -1.1 : W[2] < -1 && view === 'side', oBack = swing && BOTH.has(a.w) && !fists ? wBack : view === 'side' ? O[2] < 0 : up ? (other.z ?? 0) < -0.4 : view === 'fdiag' ? false : (other.z ?? 0) < -0.4;
+  const X = Math.round(x), Y = Math.round(y), view = pose.dir, flip = pose.flip, fl = flip ? -1 : 1, a = f.act, swing = a && a.type === 'swing', busy = a && (a.type === 'use' || a.type === 'open'), still = !pose.go, fists = pose.w === 'fists', ux = (pose.ux || 0) * fl, uy = pose.uy || 0;
+  const fr = F[view].idle.go({ still, wide: still && !!swing, run: pose.run, rel: pose.rel, step: pose.step }), p = place(fr, X, Y, flip);
   const weapon = () => { if (fists) return; drawWeapon(ctx, pose.w, pose.r, p.hx, p.hy, pose.ang, !swing ? pose.ext : Math.max(0, pose.ext) * 0.55, pose.draw, pose.edge || (Math.sin(f.aim - pose.ang) < 0 ? -1 : 1)); if (o.lit && o.hour < 1.4) glint(ctx, pose, p); };
-  const flip = pose.flip, over = white ? 'w' : 's';
+  const at = (hx, hy) => { p.hx = X + fl * hx; p.hy = Y + hy; pose.atX = p.hx - X; pose.atY = p.hy - Y; };
+  if (!swing && !busy && !white) {                        // just walking, standing, running: the arms go with the step, so body and arms are one picture, made once
+    const n = (ux + 2) * 6 + uy * 2 + (fists ? 1 : 0); let R = fr.dressed[n];
+    if (!R) {
+      const L = limbs(fr, pose, ux, uy, { still, fists, p: still ? 0 : (pose.step + 0.5) / 8 }), mine = [L.arm, L.W, L.wBack], theirs = [L.other, L.O, L.oBack], under = [], over = []; (L.oBack ? under : over).push([...theirs, L.oBack ? 'b' : 's']); if (!L.oBack) under.push([...theirs, 'e']);
+      if (fists) { (L.wBack ? under : over).push([...mine, L.wBack ? 'b' : 's']); if (!L.wBack) under.push([...mine, 'e']); } else if (!L.wBack) under.push([...mine, 'e']);
+      const s = F.arm(L.arm.e, L.arm.h, L.wBack), i = Math.round(L.W[0]); R = fr.dressed[n] = { L, pic: dress(F, fr, under, over, ux, uy), s, sx: i + s.l, sf: s.lf - i, sy: Math.round(L.W[1]) + s.t };
+    }
+    const { L, pic, s } = R, sx = X + (flip ? R.sf : R.sx), sy = Y + R.sy; at(L.hx, L.hy); if (L.wBack && !fists) { ctx.drawImage(flip ? s.ef : s.e, sx, sy); weapon(); ctx.drawImage(flip ? s.sf : s.s, sx, sy); }
+    ctx.drawImage(flip ? pic.f : pic.n, X + (flip ? pic.xf : pic.x), Y + pic.y); if (!L.wBack && !fists) { weapon(); ctx.drawImage(flip ? s.sf : s.s, sx, sy); } return p;
+  }
+  const { arm, other, W, O, wBack, oBack, hx, hy } = limbs(fr, pose, ux, uy, { still, fists, p: st.walk || 0, swing: swing && a, busy }), top = white ? 'w' : 's'; at(hx, hy);
   putArm(ctx, F, other, O, X, Y, flip, oBack, oBack ? (white ? 'w' : 'b') : 'e');
   if (wBack) { if (!fists) { putArm(ctx, F, arm, W, X, Y, flip, true, 'e'); weapon(); } putArm(ctx, F, arm, W, X, Y, flip, true, white ? 'w' : fists ? 'b' : 's'); } else putArm(ctx, F, arm, W, X, Y, flip, false, 'e');
-  drawBody(ctx, white ? (pose.flip ? fr.wf : fr.wn) : pose.flip ? fr.f : fr.n, p.dx, p.dy, fr.foot + 1, ux, uy);
-  if (!oBack) putArm(ctx, F, other, O, X, Y, flip, false, over); if (!wBack) { weapon(); putArm(ctx, F, arm, W, X, Y, flip, false, over); }
+  drawBody(ctx, white ? (flip ? fr.wf : fr.wn) : flip ? fr.f : fr.n, p.dx, p.dy, fr.foot + 1, ux * fl, uy);
+  if (!oBack) putArm(ctx, F, other, O, X, Y, flip, false, top); if (!wBack) { weapon(); putArm(ctx, F, arm, W, X, Y, flip, false, top); }
   return p;
+}
+// Where the two arms are, from their shoulders (in the view's own left and right), and which of them are behind the body. swing: the blow being struck; busy: hands full (healing, opening).
+function limbs(fr, pose, ux, uy, { still, fists, p, swing = null, busy = false }) {
+  const view = pose.dir, ang = pose.flip ? Math.PI - pose.ang : pose.ang, ca = Math.cos(ang), sa = Math.sin(ang), s1 = VIEW[view].arm, S = s => { const q = shoulderAt(view, s, fr.lean, fr.rise); return [q[0] + ux, q[1] + uy, q[2]]; }, W = S(s1), O = S(-s1), go = s => swingArm(view, s, { p, run: pose.run, rel: pose.rel * Math.PI / 4, still, holds: s === s1 && !fists });
+  let arm, other = null; const low = view === 'front' ? 1.7 : view === 'side' ? 0.7 : 0.3, to = (r, d = 0.86) => reachArm(ca * r, sa * r * d + low * (1 - Math.abs(sa)));   // (a level blow goes across the chest, not the face)
+  if (swing) { const thrust = swing.w === 'spear' || swing.w === 'dagger' || fists; arm = thrust ? to(clamp((fists ? 2.6 : 2.4) + pose.ext * (fists ? 0.5 : 0.34), 0.8, ARM)) : to(clamp(ARM * 0.86 + Math.hypot(pose.hx || 0, pose.hy || 0), 1, ARM)); }
+  else if (busy) { arm = reachArm(view === 'side' ? 2.6 : -W[0] * 0.4, 2.6); other = reachArm(view === 'side' ? 3 : -O[0] * 0.4, 2.4); }
+  else arm = go(s1);
+  const hx = W[0] + arm.h[0], hy = W[1] + arm.h[1], both = swing && BOTH.has(swing.w) && !fists; if (both) other = reachArm(hx - ca * 2.6 - O[0], hy - sa * 2.6 - O[1]); if (!other) other = go(-s1);
+  // behind the body: side on, the far shoulder's arm; from behind you, what reaches ahead; and whatever points up the screen
+  const up = view === 'back' || view === 'bdiag', wBack = swing ? (up ? sa < 0.3 : sa < -0.45 && view !== 'front') : view === 'back' ? arm.z < -0.4 : view === 'bdiag' ? arm.z < -1.1 : W[2] < -1 && view === 'side', oBack = both ? wBack : view === 'side' ? O[2] < 0 : view === 'fdiag' ? false : (other.z ?? 0) < -0.4;
+  return { arm, other, W, O, wBack, oBack, hx, hy };
 }
 // What a blow does to the weapon that struck it. Wood and bodies hold the blade a moment; stone throws it back. A bowstring hums after the shot. (st.bite
 // and st.twang are set as it happens: main.js, onEvent.)
@@ -10834,7 +10861,8 @@ function sizeHud() {
   const z = innerHeight <= 500 ? 1 : Math.max(0.8, Math.min(4, innerHeight / 600, innerWidth / 1000));
   for (const id of ['hud', 'pause', 'results']) { const el = $(id); if (el) { el.style.zoom = z; el.style.setProperty('--z', z); } }
   // the weapons' pictures: always a whole number of screen pixels to each of theirs, so they stay sharp (art.js, weaponURL): in your hand, the other one, the Armory's choice, the attack button
-  { const root = document.documentElement.style, d = devicePixelRatio || 1, q = parseFloat(getComputedStyle($('hud')).zoom) || 1, touch = document.body.classList.contains('touch'), w = (n, want, zoom) => root.setProperty(n, ICON * Math.max(1, Math.round((want * zoom * d) / ICON)) / (zoom * d) + 'px'); w('--w1', touch ? 42 : 66, q); w('--w2', touch ? 28 : 40, q); w('--w3', touch ? 30 : 46, q); w('--w4', 38, 1); w('--w5', touch ? 16 : 19, q); }
+  // (--w…: with a mouse; --t…: on a touch screen, where the HUD isn't zoomed: style.css picks, for the game only learns which it is at the first touch)
+  { const root = document.documentElement.style, d = devicePixelRatio || 1, w = (n, want, zoom) => root.setProperty(n, ICON * Math.max(1, Math.round((want * zoom * d) / ICON)) / (zoom * d) + 'px'); w('--w1', 66, z); w('--w2', 40, z); w('--w3', 46, z); w('--w5', 19, z); w('--t1', 42, 1); w('--t2', 28, 1); w('--t3', 20, 1); w('--w4', 38, 1); w('--t5', 16, 1); }
   // the lobby and what lies over it: laid out for 1067 by 600, drawn bigger the bigger the screen (a phone: as it is)
   { const lz = innerHeight <= 500 ? 1 : Math.max(0.8, Math.min(4, innerHeight / 600, innerWidth / 1000)), root = document.documentElement; root.style.setProperty('--ow', Math.max(1, Math.round(1.6 * lz)) / lz + 'px');   // (--ow: how thick the dark edge round words is, in whole screen pixels)
     for (const el of [document.querySelector('.lobby'), $('spots'), $('mmBox'), $('lobbyMsg'), $('partyChat'), $('inviteBox')]) if (el) { el.style.zoom = lz; el.style.setProperty('--z', lz); } $('menu').style.setProperty('--z', lz); }

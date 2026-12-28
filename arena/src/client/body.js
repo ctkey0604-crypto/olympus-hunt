@@ -349,7 +349,7 @@ function spare() {
 // time each is drawn. A fighter has about 70 frames: making all ~300 pictures at once stalled the game for a moment
 // each time someone new came on screen (about 60 ms on a slow laptop), and most are seldom or never drawn.
 function frame(def, pal, view) {
-  const P = spritePixels(def.rows, pal), fr = { ox: def.ox, gw: Math.max(...def.rows.map(r => r.length)), foot: def.foot ?? def.rows.length - 1, hand: def.hand || [def.ox, 10] };
+  const P = spritePixels(def.rows, pal), fr = { ox: def.ox, gw: Math.max(...def.rows.map(r => r.length)), foot: def.foot ?? def.rows.length - 1, hand: def.hand || [def.ox, 10], P, dressed: [] };
   lazy(fr, 'n', () => pixelCanvas(P)); lazy(fr, 'f', () => pixelCanvas(P, true));
   lazy(fr, 'wn', () => pixelCanvas(P, false, true)); lazy(fr, 'wf', () => pixelCanvas(P, true, true));
   // This body without its painted arms, on the legs of a stride (gait.js): step 0 to 7, run, rel: which way it walks under itself, in eighths; still, or braced (wide); painted: with the arms left on.
@@ -399,6 +399,12 @@ function framesOf(look) {
   lazy(out, 'ghost', () => solidCanvas(out.ball, look.tunic[0]));
   CACHE.set(key, out); return out;
 }
+// A picture without the empty space round it: { w, h, px } and where its corner was. (A slow computer pays for every pixel it's asked to draw, empty or not.)
+function trim(M) {
+  let x0 = M.w, x1 = -1, y0 = M.h, y1 = -1; for (let y = 0; y < M.h; y++) for (let x = 0; x < M.w; x++) if (M.px[y * M.w + x] >>> 24) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; y1 = y; }
+  if (x1 < 0) { x0 = x1 = y0 = y1 = 0; } return cutTo(M, x0, y0, x1 - x0 + 1, y1 - y0 + 1);
+}
+function cutTo(M, x, y, w, h) { const px = new Uint32Array(w * h); for (let j = 0; j < h; j++) px.set(M.px.subarray((y + j) * M.w + x, (y + j) * M.w + x + w), j * w); return { w, h, px, x, y }; }
 // An arm from the shoulder to the hand (gait.js), in this look's sleeve and skin, kept by where the elbow and hand are, in half pixels, and shared by everyone with the same sleeve and
 // skin. Its pictures: b with its dark edge, s with that edge faint (over the body), e the edge alone (under it); then the same flipped (…f) and in white for a hit (w…).
 // (Asked for four times a fighter, every frame: the key is a number, and an arm is one picture, not an edge and a filling. As text and in three goes it cost a Chromebook a third of a frame.)
@@ -408,11 +414,21 @@ function armsOf(pal) {
   return (e, h, far) => {
     const ex = Math.round(e[0] * 2), ey = Math.round(e[1] * 2), hx = Math.round(h[0] * 2), hy = Math.round(h[1] * 2), key = ((((ex + 32) * 64 + ey + 32) * 64 + hx + 32) * 64 + hy + 32) * 2 + (far ? 1 : 0); let p = kept.get(key); if (p) return p; if (kept.size > 1500) kept.clear();
     const { rows, o } = armRows(ex / 2, ey / 2, hx / 2, hy / 2, far), w = rows[0].length + 2, F = spritePixels(rows, P2, CLEAR), on = (i, j) => rows[j] && rows[j][i] && rows[j][i] !== '.', mix = (edge, fill) => { const M = { w, h: rows.length + 2, px: new Uint32Array(w * (rows.length + 2)) }; for (let j = -1; j <= rows.length; j++) for (let i = -1; i <= rows[0].length; i++) { const q = (j + 1) * w + i + 1; M.px[q] = on(i, j) ? (fill ? F.px[q] : 0) : on(i - 1, j) || on(i + 1, j) || on(i, j - 1) || on(i, j + 1) ? edge : 0; } return M; };
-    p = { o, w }; const add = (n, edge, fill, white) => { lazy(p, n, () => pixelCanvas(mix(edge, fill), false, white)); lazy(p, n + 'f', () => pixelCanvas(mix(edge, fill), true, white)); }; add('b', 0xff0b0d14, true, false); add('s', 0x6b0b0d14, true, false); add('e', 0xff0b0d14, false, false); add('w', 0, true, true); kept.set(key, p); return p;
+    const B = trim(mix(0xff0b0d14, true)), fit = (edge, fill) => cutTo(mix(edge, fill), B.x, B.y, B.w, B.h);   // (l, lf, t: where its corner goes from the shoulder, as drawn and flipped)
+    p = { l: B.x - o - 1, lf: 2 + o - B.x - B.w, t: B.y - o - 1, mix: k => (k === 'e' ? fit(0xff0b0d14, false) : fit(k === 's' ? 0x6b0b0d14 : 0xff0b0d14, true)) }; const add = (n, edge, fill, white) => { lazy(p, n, () => pixelCanvas(fit(edge, fill), false, white)); lazy(p, n + 'f', () => pixelCanvas(fit(edge, fill), true, white)); }; add('b', 0xff0b0d14, true, false); add('s', 0x6b0b0d14, true, false); add('e', 0xff0b0d14, false, false); add('w', 0, true, true); kept.set(key, p); return p;
   };
 }
 // Draws an arm (gait.js: elbow and hand from the shoulder B) for a fighter standing at X, Y. k: which of its pictures.
-export function putArm(ctx, F, A, B, X, Y, flip, far, k) { const s = F.arm(A.e, A.h, far), i = Math.round(B[0]); ctx.drawImage(s[flip ? k + 'f' : k], flip ? X - i - s.w + 2 + s.o : X + i - s.o - 1, Y + Math.round(B[1]) - s.o - 1); }
+export function putArm(ctx, F, A, B, X, Y, flip, far, k) { const s = F.arm(A.e, A.h, far), i = Math.round(B[0]); ctx.drawImage(s[flip ? k + 'f' : k], flip ? X - i + s.lf : X + i + s.l, Y + Math.round(B[1]) + s.t); }
+// A body leaning by ux, uy (chest and head; hips and legs stay) with arms on it, as ONE picture: parts, under: [arm, shoulder, far, which] behind it, over: in front. Made once for each step of
+// a stride and kept with it (render.js, drawStanding). One drawing call where there would be six.
+const ROOM = 8;
+export function dress(F, fr, under, over, ux, uy) {
+  const { P } = fr, w = P.w + ROOM * 2, h = P.h + ROOM * 2, px = new Uint32Array(w * h), q = place(fr, 0, 0, false), put = (S, x, y, from = 0, to = S.h) => { for (let j = from; j < to; j++) for (let i = 0; i < S.w; i++) { const v = S.px[j * S.w + i], a = v >>> 24; if (!a) continue; const X = x + i, Y = y + j; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const n = Y * w + X, b = px[n]; if (a === 255 || !b) { px[n] = v; continue; } const k = a / 255, m = c => Math.round(((v >>> c) & 255) * k + ((b >>> c) & 255) * (1 - k)); px[n] = ((b & 0xff000000) | (m(16) << 16) | (m(8) << 8) | m(0)) >>> 0; } };
+  const arm = ([A, B, far, k]) => { const p = F.arm(A.e, A.h, far); put(p.mix(k), ROOM - q.dx + Math.round(B[0]) + p.l, ROOM - q.dy + Math.round(B[1]) + p.t); }, hip = Math.max(4, Math.min(P.h - 2, fr.foot - 3));
+  under.forEach(arm); put(P, ROOM, ROOM, hip); put(P, ROOM + ux, ROOM + uy, 0, hip); over.forEach(arm);
+  const M = trim({ w, h, px }), out = { x: q.dx - ROOM + M.x, xf: 1 + ROOM - q.dx - M.x - M.w, y: q.dy - ROOM + M.y }; lazy(out, 'n', () => pixelCanvas(M)); lazy(out, 'f', () => pixelCanvas(M, true)); return out;
+}
 // Where to draw a frame so the feet land on (x, y), and where its weapon hand ends up.
 export function place(fr, x, y, flip) {
   const top = y - fr.foot - 1;
