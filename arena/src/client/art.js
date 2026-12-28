@@ -643,9 +643,10 @@ function barrel(x, mid, bot, lean, col, shade, light, hot) {
   }
 }
 // lean, hot: a Mortar's (the way it's aimed; how far it has loaded, 0 to 2: BORE).
-export function buildingSprite(kind, col, shade, light, lean = 0, hot = 0) {
+// odds: which of its three sets of odds and ends it has about it (by where it stands, so a fort isn't three copies of one house).
+export function buildingSprite(kind, col, shade, light, lean = 0, hot = 0, odds = 0) {
   if (kind === 'mech') return { c: mechSprite('front', 0, 0, col, shade, light).c, ax: 14, ay: 60 };   // (the build bar and the preview)
-  return cached('bld' + kind + col + (lean || '') + (hot ? 'hot' + hot : ''), 40, 64, 4, 61, (x, sx, sy) => {
+  return cached('bld' + kind + col + (lean || '') + (hot ? 'hot' + hot : '') + (odds ? 'o' + odds : ''), 40, 64, 4, 61, (x, sx, sy) => {
     const L = sx, R = sx + 32, B = sy, mid = sx + 16;
     ellipse(x, mid + 1, B, 17, 4, 'rgba(0,0,0,.3)');
     if (kind === 'armory') {                           // a stone hall, team roof, crossed swords over the door
@@ -704,8 +705,29 @@ export function buildingSprite(kind, col, shade, light, lean = 0, hot = 0) {
       box(x, R - 4, B - 37, R + 4, B - 29, col); x.fillStyle = light; x.fillRect(R - 3, B - 36, 3, 2); x.fillStyle = shade; x.fillRect(R - 4, B - 31, 8, 2);
       box(x, R - 13, B - 6, R - 7, B - 2, '#5a554f');
     }
+    if (odds) dress(x, kind, odds, L, R, B, mid, col, shade);
   });
 }
+function barrelAt(x, X, B) { box(x, X, B - 7, X + 5, B, '#8a5a34'); x.fillStyle = '#a3713f'; x.fillRect(X, B - 7, 1, 7); x.fillStyle = '#5a554f'; x.fillRect(X, B - 6, 5, 1); x.fillRect(X, B - 2, 5, 1); x.fillStyle = '#c09a63'; x.fillRect(X, B - 7, 5, 1); }
+function crateAt(x, X, B) { box(x, X, B - 6, X + 6, B, '#a3713f'); x.fillStyle = '#6b4528'; x.fillRect(X, B - 4, 6, 1); pline(x, X, B - 1, X + 5, B - 6, '#6b4528'); x.fillStyle = '#c09a63'; x.fillRect(X, B - 6, 6, 1); }
+function dress(x, kind, odds, L, R, B, mid, col, shade) {
+  const one = odds === 1;
+  if (kind === 'armory') {
+    if (one) { box(x, R - 9, B - 43, R - 5, B - 33, '#8f8470'); x.fillStyle = '#bdb29b'; x.fillRect(R - 9, B - 43, 4, 2); x.fillStyle = '#5d5648'; x.fillRect(R - 8, B - 39, 2, 1); barrelAt(x, R - 6, B); }              // a chimney, a barrel
+    else { x.fillStyle = '#3b5a26'; for (let i = 0; i < 26; i++) { const k = (i * 7) % 13; x.fillStyle = i % 3 ? '#4a6e2e' : '#5f8a38'; x.fillRect(L + 1 + ((i * 5) % 6), B - 1 - k - ((i * 3) % 6), 2, 1); } for (const [X, c] of [[R - 7, '#b8bec8'], [R - 4, '#d5dbe5'], [R - 1, '#b8bec8']]) { x.fillStyle = INK; x.fillRect(X - 1, B - 13, 3, 13); x.fillStyle = '#8a5a34'; x.fillRect(X, B - 8, 1, 8); x.fillStyle = c; x.fillRect(X, B - 12, 1, 5); } }   // ivy up one side, spears leaning on the other
+  } else if (kind === 'mill') {
+    if (one) for (let i = 0; i < 4; i++) { box(x, L + 13, B - 1 - i * 2, R - 3, B - i * 2, i % 2 ? '#c09a63' : '#a3713f', i === 0); }                                                                     // sawn planks, stacked
+    else { ellipse(x, R - 3, B - 3, 4, 3, INK); ellipse(x, R - 3, B - 3, 3, 2, '#6b4528'); x.fillStyle = '#d8b98a'; x.fillRect(R - 5, B - 5, 5, 1); pline(x, R - 4, B - 6, R + 1, B - 13, '#8a5a34'); box(x, R, B - 15, R + 3, B - 11, '#b8bec8'); }         // an axe in a block
+  } else if (kind === 'quarry') {
+    if (one) { box(x, L + 1, B - 6, L + 10, B - 2, '#6b4528'); x.fillStyle = '#a99d86'; x.fillRect(L + 2, B - 8, 7, 2); ellipse(x, L + 11, B - 2, 2, 2, INK); x.fillStyle = '#8a5a34'; x.fillRect(L + 11, B - 2, 1, 1); }            // a barrow
+    else { x.fillStyle = '#6f8a3e'; for (let i = 0; i < 14; i++) x.fillRect(L + 4 + ((i * 11) % 22), B - 21 + ((i * 7) % 20), 2, 1); barrelAt(x, L - 1, B); }                                                                          // mossy stone, a water barrel
+  } else if (kind === 'tower') {
+    if (one) { for (const X of [mid - 3, mid + 2]) { x.fillStyle = INK; x.fillRect(X - 1, B - 33, 3, 33); } for (let y = B - 31; y < B; y += 4) { x.fillStyle = '#a3713f'; x.fillRect(mid - 3, y, 6, 1); } for (const X of [mid - 3, mid + 2]) { x.fillStyle = '#8a5a34'; x.fillRect(X, B - 33, 1, 33); } crateAt(x, R - 7, B); }   // a ladder up, a crate
+    else { for (const X of [L + 5, R - 6]) { ellipse(x, X, B - 38, 4, 4, INK); ellipse(x, X, B - 38, 3, 3, col); ellipse(x, X, B - 38, 1, 1, '#d5dbe5'); } barrelAt(x, L - 1, B); }                                             // shields along the rail
+  } else if (kind === 'outpost') { if (one) { crateAt(x, R - 13, B); crateAt(x, R - 11, B - 6); } else { barrelAt(x, R - 1, B); ellipse(x, L + 1, B - 1, 4, 2, INK); ellipse(x, L + 1, B - 1, 3, 1, '#8a5a34'); x.fillStyle = shade; x.fillRect(L + 6, B - 8, 3, 3); } }   // stores; a bench and a patch on the tent
+}
+// Windows lit from inside once it's getting dark (the Windows version has evenings). [x from the left, y from the bottom, wide, tall]
+export const PANES = { armory: [[5, -14, 4, 4], [23, -14, 4, 4]], mill: [[18, -11, 6, 7]], outpost: [[11, -10, 3, 7]], tower: [[4, -52, 23, 1]] };
 // A little picture of a building or tool for the build bar.
 export function removeIcon() {
   return cached('removeIcon', 18, 18, 0, 0, x => {

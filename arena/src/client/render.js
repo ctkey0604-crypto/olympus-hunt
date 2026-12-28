@@ -9,7 +9,7 @@ import { firstBlock, bodies } from '../shared/physics.js';
 import { hiddenFrom, weaponOf, spellOf, manning, blinkSpot, chargeOf } from '../shared/combat.js';
 import { hearthSafe, sizeOf, isBuilding, claimOf, pieceAt } from '../shared/build.js';
 import { lerp, clamp, angDiff } from '../shared/util.js';
-import { mechSprite, mechShift, MECH_SLAM, dropSprites, spritesKept, solidCanvas, groundShadow, buildingSprite, mortarMouth, mortarFire, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, battered, doorTile, doorBlock, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR, h2, pixelsOf, STARRY, mkCanvas, treeKind } from './art.js';
+import { mechSprite, mechShift, MECH_SLAM, dropSprites, spritesKept, solidCanvas, groundShadow, buildingSprite, mortarMouth, mortarFire, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, battered, PANES, doorTile, doorBlock, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR, h2, pixelsOf, STARRY, mkCanvas, treeKind } from './art.js';
 import { bodyFrames, place, strideOf } from './body.js';
 import { Land, drawPrints, drawAir } from './land.js';
 import { B as Budget, drawParts, motes, dust, smoke, flames, bonfire, EARTH } from './parts.js';
@@ -362,7 +362,7 @@ function drawCrumble(ctx, map, cr) {
 
 export function drawWorld(V, m, cam, fx, o) {
   const ctx = V.ctx, W = V.w + 1, H = V.h + 1, t = o.time, alpha = o.alpha, map = m.map, TS = map.tile, S = V.scale;
-  o.fx = fx; o.lit = !!(V.gfx && V.gfx.on); lookUpSkins(m);
+  o.fx = fx; o.lit = !!(V.gfx && V.gfx.on); o.hour = V.hour; lookUpSkins(m);
   const X = V.gfx && V.gfx.on ? V.gfx : null, ui = X ? X.ui : ctx;   // (ui: names, bars, numbers, aiming: over the light, on a layer of their own)
   const camX = Math.floor(cam.x), camY = Math.floor(cam.y);
   V.put(V.canvas, -Math.round((cam.x - camX) * S), -Math.round((cam.y - camY) * S));
@@ -851,7 +851,7 @@ function drawPieceNow(ctx, m, b, t, o, tags) {
   const y0 = b.ty * TS, mask = joinMask(map, b.tx, b.ty);
   if (isBuilding(b.kind)) {
     const gun = b.kind === 'mortar' ? manning(m, b) : null, lean = gun ? Math.round(Math.cos(gun.aim) * 2) : 0, left = b.kind === 'mortar' ? (b.ready || 0) - m.time : 0;   // (a mortar leans the way it's aimed; left: until it's loaded)
-    const hurt = b.kind === 'mortar' || b.kind === 'turret' ? 0 : hurtOf(b), burn = burnOf(m, b, x0 + TS, by + 6, t, o), char = burn ? Math.round(burn.k * 3) : 0, whole = buildingSprite(b.kind, tm.color, tm.shade, tm.light, lean, b.kind === 'turret' ? 1 : b.kind !== 'mortar' ? 0 : left <= 0 ? 2 : left < SHELL.every * 0.55 ? 1 : 0), s = hurt || (char && b.kind !== 'mortar' && b.kind !== 'turret') ? battered(whole, hurt, v, true, char, false, 1) : whole, bot = (b.ty + 2) * TS, pa = o.fx && o.fx.pulse.get(b.id);
+    const hurt = b.kind === 'mortar' || b.kind === 'turret' ? 0 : hurtOf(b), burn = burnOf(m, b, x0 + TS, by + 6, t, o), char = burn ? Math.round(burn.k * 3) : 0, whole = buildingSprite(b.kind, tm.color, tm.shade, tm.light, lean, b.kind === 'turret' ? 1 : b.kind !== 'mortar' ? 0 : left <= 0 ? 2 : left < SHELL.every * 0.55 ? 1 : 0, v % 3), s = hurt || (char && b.kind !== 'mortar' && b.kind !== 'turret') ? battered(whole, hurt, v, true, char, false, 1) : whole, bot = (b.ty + 2) * TS, pa = o.fx && o.fx.pulse.get(b.id);
     if (pa !== undefined) {                            // a payout: a little squash and stretch
       const k = Math.sin((pa / 0.4) * Math.PI);
       ctx.save(); ctx.translate(x0 + TS, bot); ctx.scale(1 + 0.07 * k, 1 - 0.1 * k); ctx.drawImage(s.c, -TS - s.ax, -s.ay); ctx.restore();
@@ -884,6 +884,7 @@ function drawPieceNow(ctx, m, b, t, o, tags) {
     }
     if (b.hp < b.maxHp * 0.5 && !hurt) { pline(ctx, x0 + 8, bot - 16, x0 + 13, bot - 9, INK); pline(ctx, x0 + 13, bot - 9, x0 + 11, bot - 4, INK); }
     if (burn && burn.on > 0) wallFire(ctx, x0 + TS, bot, 2, burn, t, b.id);
+    if (o.hour > 0.65 && PANES[b.kind] && pa === undefined) for (const [px, py, w, h] of PANES[b.kind]) { ctx.fillStyle = '#ff9a3c'; ctx.fillRect(x0 + px + shake, bot + py, w, h); ctx.fillStyle = '#ffd463'; ctx.fillRect(x0 + px + shake + 1, bot + py, Math.max(1, w - 2), Math.max(1, h - 1 - (Math.floor(t * 5 + b.id) % 7 === 0 ? 1 : 0))); }
     if (t - b.hitT < 3) tag(tags, x0 + TS, bot - 42, c => bar(c, x0 + TS, bot - (b.kind === 'tower' ? 66 : b.kind === 'turret' ? 62 : 42), 22, b.hp / b.maxHp, tm.light));
     return;
   }
@@ -950,8 +951,9 @@ function nextPose(m, f, fx, o, x, y) {
   st.face = angDiff(0, st.face + left * k);
   // How far the feet have come: a step every 15 px walking and 19 running, as you hear them (two steps a stride).
   if (st.x !== undefined) { const d = Math.hypot(x - st.x, y - st.y); if (d < 12) st.walk = ((st.walk || 0) + d / (f.sprinting ? 38 : 30)) % 1; }
+  const vx = st.x === undefined || dt <= 0 ? 0 : clamp((x - st.x) / dt, -260, 260), vy = st.x === undefined || dt <= 0 ? 0 : clamp((y - st.y) / dt, -260, 260);
   st.x = x; st.y = y;
-  const pose = poseOf(m, f, o.time, st);
+  const pose = poseOf(m, f, o.time, st); weight(m, f, st, pose, vx, vy, dt, o.time);
   st.dir = pose.dir; st.flip = pose.flip;
   if (st.ang === null || pose.k === 0 || pose.roll >= 0) { st.ang = pose.ang; st.vel = 0; }
   else {
@@ -961,6 +963,25 @@ function nextPose(m, f, fx, o, x, y) {
   }
   pose.ang = st.ang;
   return (st.pose = pose);
+}
+// A body with some weight to it: the chest and head move a pixel or two on the hips. They lean into a run and lag behind a sudden turn, draw back before a
+// blow and go through with it, rock away from a hit, dip on landing out of a roll, and breathe. (Only a look: where you are and what you hit never move.)
+function weight(m, f, st, pose, vx, vy, dt, t) {
+  const L = st.lean || (st.lean = { x: 0, y: 0, vx: 0, vy: 0, dip: 0 }), k = 1 - Math.exp(-dt * 9), a = f.act; L.vx += (vx - L.vx) * k; L.vy += (vy - L.vy) * k;
+  if (pose.roll >= 0) { L.x = L.y = 0; L.dip = 1; pose.ux = pose.uy = 0; return; } L.dip = Math.max(0, L.dip - dt * 5.5);
+  let tx = L.vx / (f.sprinting ? 105 : 150) - (vx - L.vx) / 190, ty = 0, fast = 16;
+  if (a && a.type === 'swing') { const S = WEAPONS[a.w], heavy = a.w === 'axe' || a.w === 'mace' ? 1.35 : 1; fast = 38; if (a.t < S.windup) { const p = a.t / S.windup; tx = -Math.cos(f.aim) * 1.5 * p * heavy; ty = heavy > 1 ? p : 0.55 * p; } else { const q = clamp((a.t - S.windup) / (S.active + S.recover), 0, 1); tx = Math.cos(a.aim) * 2.1 * heavy * (1 - q); ty = Math.max(0, Math.sin(a.aim)) * 1.4 * (1 - q); } }
+  else if (a && a.type === 'draw') { fast = 24; tx = -Math.cos(f.aim) * 1.2; }
+  const since = m.time - (f.hurtT ?? -9); if (since >= 0 && since < 0.2) { const n = Math.hypot(L.vx, L.vy) || 1; fast = 45; tx = (Math.hypot(vx, vy) > 40 ? L.vx / n : -Math.cos(f.aim)) * 2 * (1 - since / 0.2); ty = 0.8; }
+  L.x += (clamp(tx, -2, 2) - L.x) * (1 - Math.exp(-dt * fast)); L.y += (ty - L.y) * (1 - Math.exp(-dt * fast));
+  const still = !f.moving && !a && Math.abs(L.x) < 0.5, breath = still && pose.frame === 'idle' && Math.sin(t * 2.3 + f.id * 1.7) > 0.25 ? 1 : 0;
+  pose.ux = Math.round(L.x); pose.uy = clamp(Math.round(L.y + L.dip * 1.2) + breath, 0, 2);
+}
+// the body in slices: hips and legs where they are, the middle half way, chest and head all the way
+function drawBody(ctx, img, dx, dy, foot, ux, uy) {
+  if (!ux && !uy) { ctx.drawImage(img, dx, dy); return; }
+  const w = img.width, h = img.height, hip = clamp(foot - 3, 4, h - 2), mid = Math.max(2, hip - 4), half = Math.trunc(ux / 2);
+  ctx.drawImage(img, 0, hip, w, h - hip, dx, dy + hip, w, h - hip); ctx.drawImage(img, 0, mid, w, hip - mid, dx + half, dy + mid + (uy > 1 ? 1 : 0), w, hip - mid); ctx.drawImage(img, 0, 0, w, mid, dx + ux, dy + uy, w, mid);
 }
 // A Golem's ball of fire: a boiling ball out of its chest, coming down to run low over the ground, flames streaming off it
 // and its light on the grass. Four pictures of the ball, each drawn once.
@@ -1143,12 +1164,12 @@ function drawFighter(ctx, m, f, x, y, fx, o, tags) {
     topY = by - 1;
   } else {
     const body = F[pose.dir][pose.frame] || F[pose.dir].idle, fr = pose.how >= 0 ? body.on(pose.how, pose.step, pose.other) : body;
-    const p = place(fr, Math.round(x), Math.round(y), pose.flip);
+    const p = place(fr, Math.round(x), Math.round(y), pose.flip), ux = pose.ux || 0, uy = pose.uy || 0; p.hx += ux; p.hy += uy;
     const behind = pose.dir === 'back' || ((pose.dir === 'side' || pose.dir === 'fdiag') && Math.sin(pose.ang) < -0.35) || (pose.dir === 'bdiag' && Math.sin(pose.ang) < 0.3);   // (turned away: the weapon is behind you unless it points down at the camera)
     const reach = pose.k && pose.frame !== 'hit' && pose.frame !== 'hit2' ? 1.2 : 0;   // the hand drifts a little toward where the weapon points
     const drawW = () => { if (pose.w !== 'fists') drawWeapon(ctx, pose.w, pose.r, p.hx + Math.cos(pose.ang) * reach, p.hy + Math.sin(pose.ang) * reach, pose.ang, pose.ext, pose.draw, pose.edge || (Math.sin(f.aim - pose.ang) < 0 ? -1 : 1)); };   // (carried: the blade faces where they aim)
     if (behind) drawW();
-    ctx.drawImage(white ? (pose.flip ? fr.wf : fr.wn) : pose.flip ? fr.f : fr.n, p.dx, p.dy);
+    drawBody(ctx, white ? (pose.flip ? fr.wf : fr.wn) : pose.flip ? fr.f : fr.n, p.dx, p.dy, fr.foot + 1, ux, uy);
     if (!behind) drawW();
     topY = p.dy - 2;
   }

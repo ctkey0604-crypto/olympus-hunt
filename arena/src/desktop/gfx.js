@@ -100,7 +100,7 @@ Extra.make = V => {
     const live = m.phase === 'countdown' ? 0 : Math.max(0, m.time - m.liveT), hour = Gfx.hour !== null ? Gfx.hour : clamp(live / 270, 0, 1) * 1 + clamp((live - 270) / 420, 0, 1), H = lightOf(land, hour), wind = 0.5 + 0.5 * Math.sin(t * 0.13) * Math.sin(t * 0.31 + 1);
     const dw = Math.round(innerWidth * V.dpr), dh = Math.round(innerHeight * V.dpr); if (c.width !== dw || c.height !== dh) { c.width = dw; c.height = dh; }
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, wx = stepWeather(m, live, F.dt, calm), grey = Math.max(wx.rain, wx.wet * 0.35), dim = 1 - 0.62 * grey;      // (under rain clouds the sun goes, and everything cools)
-    H.sun = H.sun.map(v => v * dim); H.sky = H.sky.map((v, i) => v * (1 + grey * [0.02, 0.07, 0.14][i])); H.cloud *= 1 - grey; H.satur *= 1 - 0.10 * grey; V.weather = wx;
+    H.sun = H.sun.map(v => v * dim); H.sky = H.sky.map((v, i) => v * (1 + grey * [0.02, 0.07, 0.14][i])); H.cloud *= 1 - grey; H.mist *= 1 - 0.8 * grey; H.satur *= 1 - 0.10 * grey; V.weather = wx;
     V.hour = hour; feedBits(m, o.fx, x, y, w, h, F.dt, t, L.bits, hour, wind); stepBits(F.dt, t, wind);
     const lights = findLights(m, o.fx, o, x, y, w, h); drawFootprints(feetC, m, o, x, y, w, h, own);
     const q = queries.ext && queries.wait.length < 4 ? gl.createQuery() : null; if (q) { gl.beginQuery(queries.ext.TIME_ELAPSED_EXT, q); }
