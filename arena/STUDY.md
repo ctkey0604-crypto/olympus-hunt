@@ -38,17 +38,25 @@ the red corners round an enemy are gone except on phones.
 Made in the real game (`tools/looks/`): **Fireside** (hardly any boxes), **Timber and iron** (signs and boards), **Banners** (your team's cloth), and
 **the mix**: Timber's signs in the lobby and menus, Fireside's open screen in a match. **Connor chose Fireside, for everything** (27 December).
 
-## Next, in this order (paused 27 December, nothing of this is built yet)
+## Where it stands (paused 27 December, Connor out of usage; start here)
 
-1. **The Fireside lobby.** `tools/looks/scene.js` becomes a part of the game (`src/client/fort.js`, drawn on `#lobbyBg`): your fort in the evening, in the land you last
-   played, your party round the fire, no match running behind it (lighter for Chromebooks). Customize moves the view close to your fighter. The sizes are in `tools/looks/looks.js`.
-2. **The match screen.** No line under the flames: each score's own color heats up as that team nears 100 (yours and theirs), the flame keeps its team color. Nothing
-   shows until you have it; the clock only when it matters.
-3. **Rewards laid out anew** (Connor: "more clear which ones are progression items and which ones are crate items"). Level rewards: one road, level 1 to 18, what each level
-   gives always in sight, the level right beside the prize. Crates: a surprise, with how to earn the next. In Customize two sections with their own sign, a level badge or a crate, and
-   every item says how you get it. Still only crate items you own are shown, no odds, few words. (From reading: Clash Royale's road of sure rewards; War Robots' prize screen,
-   which put what a box can hold beside the box.)
-4. Friends, Settings, pause, scoreboard, results; then the tutorial, light and weather for every land, the rest of the list, every check, new pictures.
+**Built, in the Fireside look, web and Windows, not live:** the lobby (`fort.js`: your fort, no match behind it), Customize, Rewards (level road above, crates below), Friends, the match
+screen, scoreboard, results, pause, Settings. Scores heat up toward 100, no line under the flames. Far sounds are quieter, duller and more open; birds only after 9 calm seconds
+and far off; trees and grass sway slowly and little. Photographed in a browser at 1920, 1366 and phone size (Friends only without a server, Settings not photographed yet), **not looked at in the Windows program yet**. Photos: `tools/looks/lobby_shots.mjs`, `match_shots.mjs`, `bow_shots.mjs`.
+
+**Next, in this order**
+
+1. **The bow upright whichever way you face** (Connor; an earlier session failed at it). A first draft is in `drawWeaponNow` (render.js), in its own commit. **Nobody has looked at it.** Run
+   `bow_shots.mjs` on the old page and the new, look at all eight ways carried, half drawn and drawn, and walking; show Connor before and after pictures before it stays.
+2. **No "pause" in a live match** (Connor): online it says "Menu", with a short note that the match goes on and you can be hit; "Paused" only offline, where it really stops. The two bars become
+   another icon, the same one offline. Look up what other online games use first (a gear or three lines is only a guess).
+3. **Logging in fails in the Windows program** (see the end of this file).
+4. Look at every new screen in the program itself (its page engine is our own), then a new .exe for Connor. The one they have is from before Fireside. They still have to say
+   whether their overlay shows FPS, and whether birds, distance and wind are right now: nobody here can hear.
+5. The tutorial; light and weather for every land; ground warnings as bright at night as on the web; saves from the old Windows app; the rest of the list above.
+6. Every check. Since the match screen changed **none has been run**; `hud_check` still looks for `#clockBox`, and `touch_check`, `mech_play_check` and `settings_check` may need the new layout.
+   Passed on the new lobby, before the match screen: panel, crate, xp, play, chromebook. The quiet walk measured slower than 0.17.3 on the web (5.6 against 3.8 ms a frame): measure again.
+7. New itch.io pictures. **Ask Connor before anything goes live.**
 
 ## The tutorial, step by step
 
@@ -73,3 +81,8 @@ Said plainly at the end of the work, and added to as I find it. So far:
 - I can't hear. The sounds are measured, not listened to.
 - Steam's overlay doesn't normally show over the kind of window the Windows game uses ([Construct](https://www.construct.net/en/blogs/ashleys-blog-2/trying-show-steam-overlay-1861)), so a Steam version may need another shell.
 - Steam asks you to declare AI-made content that players see ([PC Gamer](https://www.pcgamer.com/software/ai/steam-updates-ai-disclosure-form-to-specify-that-its-focused-on-ai-generated-content-that-is-consumed-by-players-not-efficiency-tools-used-behind-the-scenes/)). This game's pictures and sounds are drawn by code that an AI wrote.
+
+## Found by playing (Connor), to fix before the Windows program is called finished
+
+- **Logging in fails in the Windows program**: an error like "cannot read ... of undefined" (Connor, 27 December, first try on the real server). The program was only ever
+  tested against a local server, never the account box. Test the whole account box in the program: log in, create, forgot, log out, then friends and a match online.
