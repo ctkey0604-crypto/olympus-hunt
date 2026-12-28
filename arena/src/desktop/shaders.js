@@ -37,8 +37,8 @@ void cover(ivec2 q, ivec2 z, vec3 here, inout vec4 col, inout vec4 g){
     bool flower = uLand == 0 && r > 0.74 && noise(b * 0.017 + 31.0) > 0.62; bool on = false; float tip = up / tall;
     if (abs(x) < 0.5 && up <= tall) on = true; if (abs(x + 1.0 + floor(up * 0.4)) < 0.5 && up <= tall - 1.0 && up > 0.0) on = true; if (abs(x - 1.0 - floor(up * 0.4)) < 0.5 && up <= tall - 2.0 + floor(r3 * 30.0 - floor(r3 * 30.0) + 0.5) && up > 0.0) on = true;
     if (flower) { vec3 pet = hash(id * 5.1) < 0.45 ? vec3(0.95, 0.93, 0.86) : hash(id * 5.1) < 0.75 ? vec3(0.72, 0.60, 0.92) : vec3(0.96, 0.78, 0.42); vec2 d = vec2(x, up - tall); if (abs(d.x) + abs(d.y) < 1.5) { col = vec4(abs(d.x) + abs(d.y) < 0.5 ? vec3(0.93, 0.68, 0.24) : pet, 1.0); g = vec4(136.0 / 255.0, up / 255.0, 32.0 / 255.0, 1.0); best = b.y; continue; } if (up > tall || abs(x) > 0.5) on = false; }
-    if (!on) continue; best = b.y; vec3 k = uLand == 0 ? mix(root * vec3(0.62, 0.70, 0.62), root * vec3(1.26, 1.22, 0.98), clamp(tip, 0.0, 1.0)) : uLand == 1 ? mix(vec3(0.42, 0.40, 0.42), vec3(0.62, 0.55, 0.46), tip) : mix(vec3(0.55, 0.42, 0.24), vec3(0.80, 0.68, 0.38), tip);
-    k *= 1.0 + 0.16 * smoothstep(0.55, 0.9, gust) * tip; col = vec4(k, 1.0); g = vec4(float((8 << 4) | (8 + int(tip * 3.0))) / 255.0, up / 255.0, 32.0 / 255.0, 1.0);
+    if (!on) continue; best = b.y; vec3 tone = uLand == 0 ? mix(root * vec3(0.62, 0.70, 0.62), root * vec3(1.26, 1.22, 0.98), clamp(tip, 0.0, 1.0)) : uLand == 1 ? mix(vec3(0.42, 0.40, 0.42), vec3(0.62, 0.55, 0.46), tip) : mix(vec3(0.55, 0.42, 0.24), vec3(0.80, 0.68, 0.38), tip);
+    tone *= 1.0 + 0.16 * smoothstep(0.55, 0.9, gust) * tip; col = vec4(tone, 1.0); g = vec4(float((8 << 4) | (8 + int(tip * 3.0))) / 255.0, up / 255.0, 32.0 / 255.0, 1.0);
   }
 }
 void main(){
@@ -49,7 +49,7 @@ void main(){
   vec4 g = geo(from); ivec2 best = from; bool found = false;
   if (uWind > 0.0) { for (int i = 1; i <= 3 && !found; i++) for (int s = -1; s <= 1; s += 2) { ivec2 a = from - ivec2(i * s, 0); if (a.x < 0 || a.x >= z.x) continue; vec4 h = geo(a); if (push(a, h) == i * s && (h.g >= g.g || int(g.b * 255.0 / 32.0 + 0.5) == 0)) { best = a; found = true; break; } } }
   oCol = texelFetch(uCol, best, 0); oGeo = geo(best); vec3 here;
-  if (uGrass > 0.0 && best == q && grows(q, z, here)) cover(q, z, here, oCol, oGeo);
+  if (uGrass > 0.0 && all(equal(best, q)) && grows(q, z, here)) cover(q, z, here, oCol, oGeo);
 }`;
 
 // 2. LIGHT. For each pixel: where on the ground it stands, how high it is and which way it faces; then the sky, the sun with its long shadows, and every

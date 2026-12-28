@@ -14773,11 +14773,11 @@ function watchWhileDown() {
 // darkened towards the edges. Only when the match behind is redrawn (15 times a second): a CSS blur on the canvas cost
 // a cheap machine about half its frames, every frame.
 function soften(V) {
-  const c = V.canvas, W = Math.round(innerWidth), H = Math.round(innerHeight);
+  const c = V.canvas, small = globalThis.HF_NATIVE ? Math.max(2, innerWidth / 320) : 1, W = Math.round(innerWidth / small), H = Math.round(innerHeight / small);   // (small: the Windows program's chip does the stretching)
   // 1. the game picture at a quarter of the screen's size, blurred (where the browser can), 2. doubled, smoothly, 3. onto
   // the screen-size layer, smoothly. Two gentle stretches instead of one big one: no blocks.
   const mk = k => G[k] || (G[k] = document.createElement('canvas'));
-  const q = mk('softQ'), h = mk('softH'), qw = Math.max(2, Math.round(W / 4)), qh = Math.max(2, Math.round(H / 4));
+  const q = mk('softQ'), h = mk('softH'), part = small > 1 ? 1.6 : 4, qw = Math.max(2, Math.round(W / part)), qh = Math.max(2, Math.round(H / part));
   if (q.width !== qw || q.height !== qh) { q.width = qw; q.height = qh; h.width = qw * 2; h.height = qh * 2; }
   const qx = q.getContext('2d'), hx = h.getContext('2d');
   qx.imageSmoothingEnabled = hx.imageSmoothingEnabled = true; qx.imageSmoothingQuality = hx.imageSmoothingQuality = 'high';
