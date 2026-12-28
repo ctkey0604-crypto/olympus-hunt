@@ -36,8 +36,19 @@ the red corners round an enemy are gone except on phones.
 ## The looks
 
 Made in the real game (`tools/looks/`): **Fireside** (hardly any boxes), **Timber and iron** (signs and boards), **Banners** (your team's cloth), and
-**the mix**: Timber's signs in the lobby and menus, Fireside's open screen in a match. My pick is the mix: the signs belong to the fort you're looking at,
-and in a match nothing covers the fight.
+**the mix**: Timber's signs in the lobby and menus, Fireside's open screen in a match. **Connor chose Fireside, for everything** (27 December).
+
+## Next, in this order (paused 27 December, nothing of this is built yet)
+
+1. **The Fireside lobby.** `tools/looks/scene.js` becomes a part of the game (`src/client/fort.js`, drawn on `#lobbyBg`): your fort in the evening, in the land you last
+   played, your party round the fire, no match running behind it (lighter for Chromebooks). Customize moves the view close to your fighter. The sizes are in `tools/looks/looks.js`.
+2. **The match screen.** No line under the flames: each score's own color heats up as that team nears 100 (yours and theirs), the flame keeps its team color. Nothing
+   shows until you have it; the clock only when it matters.
+3. **Rewards laid out anew** (Connor: "more clear which ones are progression items and which ones are crate items"). Level rewards: one road, level 1 to 18, what each level
+   gives always in sight, the level right beside the prize. Crates: a surprise, with how to earn the next. In Customize two sections with their own sign, a level badge or a crate, and
+   every item says how you get it. Still only crate items you own are shown, no odds, few words. (From reading: Clash Royale's road of sure rewards; War Robots' prize screen,
+   which put what a box can hold beside the box.)
+4. Friends, Settings, pause, scoreboard, results; then the tutorial, light and weather for every land, the rest of the list, every check, new pictures.
 
 ## The tutorial, step by step
 
