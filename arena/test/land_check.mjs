@@ -21,7 +21,7 @@ const b = await chromium.launch(), errs = [];
 await Promise.all(['green', 'snow', 'desert'].map(async land => {
   const p = await (await b.newContext({ ...devices['Pixel 7 landscape'] })).newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('console', c => { if (c.type() === 'error') errs.push(c.text().slice(0, 200)); });
   let v = 0.3; while (generateMap((v * 2 ** 31) | 0, cfg('any')).land !== land) v += 0.01;
-  await p.addInitScript(v => { window.same = v; const R = Math.random; Math.random = () => window.same || R(); localStorage.setItem('arena.guide', 'done'); }, v);
+  await p.addInitScript(v => { window.same = v; const R = Math.random; Math.random = () => window.same || R(); localStorage.setItem('arena.records.v2', JSON.stringify({ matches: 3, guide: 99 })); }, v);   // (the tutorial done: a first match is always on grass)
   await p.goto('file://' + new URL('../public/index.html', import.meta.url).pathname); await p.waitForTimeout(900); for (let i = 0; i < 3 && await p.isVisible('#startScreen'); i++) { await p.tap('#startScreen').catch(() => {}); await p.waitForTimeout(400); }
   if (land === 'green') ok(await p.evaluate(() => window.ARENA.m === null), 'no match runs behind the lobby (it used to go through the lands there; the lobby is your own fort now)');
   await p.evaluate(() => document.querySelector('#playBtn').click()); await p.waitForFunction(() => window.ARENA.state === 'play');
