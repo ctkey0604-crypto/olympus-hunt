@@ -153,7 +153,8 @@ export function under_(x, y) { const X = x * Ui.dpr, Y = y * Ui.dpr; for (let i 
 
 // ---- to the chip ----
 let P = null, nums = null, corners = null;
-export function openPaint(chip) { C = chip; const vs = compile(PROGRAM.replace('V vs(', 'V main(').replace(/float4 ps\(V v\)[\s\S]*$/, ''), 'vs'), ps = compile(PROGRAM.replace(/V vs\([\s\S]*?return v; \}/, '').replace('float4 ps(', 'float4 main('), 'ps'); P = C.program(vs, ps, [...Array(9)].map((_, i) => [i, 2, 0, i * 16, true])); nums = C.buffer(16, 4); corners = C.buffer(OUT.byteLength, 1); Letters.tex = C.texture(SHEET, SHEET, { format: FORMAT.r8 }); FADE.tex = C.texture(256, 256, { smooth: true }); Icons.tex = C.texture(ICONS, ICONS); Letters.tex.smooth = true; }
+export const paintPrograms = () => [[PROGRAM.replace('V vs(', 'V main(').replace(/float4 ps\(V v\)[\s\S]*$/, ''), 'vs'], [PROGRAM.replace(/V vs\([\s\S]*?return v; \}/, '').replace('float4 ps(', 'float4 main('), 'ps']];
+export function openPaint(chip) { C = chip; const [vs, ps] = paintPrograms().map(([c, k]) => compile(c, k)); P = C.program(vs, ps, [...Array(9)].map((_, i) => [i, 2, 0, i * 16, true])); nums = C.buffer(16, 4); corners = C.buffer(OUT.byteLength, 1); Letters.tex = C.texture(SHEET, SHEET, { format: FORMAT.r8 }); FADE.tex = C.texture(256, 256, { smooth: true }); Icons.tex = C.texture(ICONS, ICONS); Letters.tex.smooth = true; }
 export function showPage(target, w, h) {
   for (const p of Ui.pics) texOf(p);
   for (const [px, x, y, a, b] of Letters.news) C.write(Letters.tex, px, x, y, a, b); Letters.news.length = 0; if (FADE.dirty) { FADE.dirty = false; C.write(FADE.tex, FADE.px); } if (Ui.sent !== Ui.made && Ui.n) { C.fill(corners, OUT, Ui.n * EACH * 4); Ui.sent = Ui.made; } C.fill(nums, new Float32Array([w, h, 0, 0])); C.onto([target], w, h); if (!Ui.n) return;

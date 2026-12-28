@@ -17,7 +17,8 @@ export function openStore(file) {
 }
 const memory = () => { const m = new Map(); return { getItem: k => m.get(k) ?? null, setItem: (k, v) => { m.set(k, String(v)); }, removeItem: k => { m.delete(k); }, clear: () => m.clear() }; };
 
-const Queries = []; export const askAgain = () => { for (const q of Queries) { const v = mediaOk(q.media); if (v !== q.matches) { q.matches = v; const e = new PageEvent('change', { with: { matches: v, media: q.media } }); for (const f of q.ears) f.call(q, e); if (q.onchange) q.onchange(e); } } };
+const Queries = [];
+export const askAgain = () => { for (const q of Queries) { const v = mediaOk(q.media); if (v !== q.matches) { q.matches = v; const e = new PageEvent('change', { with: { matches: v, media: q.media } }); for (const f of q.ears) f.call(q, e); if (q.onchange) q.onchange(e); } } };
 export const Frames = { next: 1, list: new Map() };
 
 export function furnish(env) {                               // env: { url, agent, store, session, app(message), out(url), reload() }

@@ -42,7 +42,7 @@ function compileSel(s) {
     if (!any) return null; parts.push({ c, join }); const m = s.slice(i).match(/^\s*([>~+])\s*|^\s+/); if (!m) { if (i < s.length) return null; break; } join = m[1] || ' '; i += m[0].length;
   } return { parts, spec };
 }
-const State = { hover: null, active: null, focus: null, keys: false }; export { State };
+export const State = { hover: null, active: null, focus: null, keys: false };
 const within = (root, el) => { for (; el; el = el.parentElement) if (el === root) return true; return false; };
 const elKids = p => (p ? p.kids.filter(k => k.tag) : []);
 function one(c, el) {
@@ -123,7 +123,8 @@ function expand(k, v) {
 
 // ---- what each part of the page looks like ----
 export const KEEPS = new Set(['color', 'font-family', 'font-size', 'font-weight', 'font-style', 'line-height', 'letter-spacing', 'text-align', 'text-transform', 'white-space', 'visibility', 'cursor', 'pointer-events', 'text-shadow', 'overflow-wrap', 'image-rendering']);   // (passed on to what's inside)
-const camel = {}; export const toCamel = k => camel[k] || (camel[k] = k.replace(/^-webkit-/, 'webkit-').replace(/-(\w)/g, (_, c) => c.toUpperCase()));
+const camel = {};
+export const toCamel = k => camel[k] || (camel[k] = k.replace(/^-webkit-/, 'webkit-').replace(/-(\w)/g, (_, c) => c.toUpperCase()));
 export const ROOT = { color: [0, 0, 0, 1], fontFamily: 'serif', fontSize: 16, fontWeight: 400, fontStyle: 'normal', lineHeight: 'normal', letterSpacing: 0, textAlign: 'start', textTransform: 'none', whiteSpace: 'normal', visibility: 'visible', cursor: 'auto', pointerEvents: 'auto', textShadow: null, overflowWrap: 'normal', imageRendering: 'auto', vars: {}, z: 1 };
 const BARE = { display: 'inline', position: 'static', width: null, height: null, minWidth: null, minHeight: null, maxWidth: null, maxHeight: null, top: null, right: null, bottom: null, left: null, marginTop: 0, marginRight: 0, marginBottom: 0, marginLeft: 0, paddingTop: 0, paddingRight: 0, paddingBottom: 0, paddingLeft: 0, borderTopWidth: 0, borderRightWidth: 0, borderBottomWidth: 0, borderLeftWidth: 0, borderTopStyle: 'none', borderRightStyle: 'none', borderBottomStyle: 'none', borderLeftStyle: 'none', borderTopColor: null, borderRightColor: null, borderBottomColor: null, borderLeftColor: null,
   borderTopLeftRadius: 0, borderTopRightRadius: 0, borderBottomRightRadius: 0, borderBottomLeftRadius: 0, boxSizing: 'content-box', backgroundColor: [0, 0, 0, 0], backgroundImage: null, boxShadow: null, opacity: 1, transform: null, translate: null, scale: null, rotate: null, transformOrigin: null, zIndex: null, overflowX: 'visible', overflowY: 'visible', textOverflow: 'clip', verticalAlign: 'baseline', flexDirection: 'row', flexWrap: 'nowrap', flexGrow: 0, flexShrink: 1, flexBasis: null, order: 0, justifyContent: 'normal', alignItems: 'normal', alignContent: 'normal', justifyItems: 'normal', alignSelf: 'auto', justifySelf: 'auto', rowGap: 0, columnGap: 0, gridTemplateColumns: null, gridTemplateRows: null, gridColumn: null, gridRow: null, gridAutoFlow: 'row', aspectRatio: null, objectFit: 'fill', filter: null, animation: null, transition: null, textDecorationLine: 'none', textDecorationStyle: 'solid', textDecorationColor: null, textDecorationThickness: null, textUnderlineOffset: null, outlineWidth: 0, outlineColor: null, outlineOffset: 0, content: null, animationDelay: null, animationPlayState: 'running', webkitLineClamp: null };

@@ -1,0 +1,28 @@
+// THE SOUND'S OWN THREAD: takes what the game asks for, works it out (mixer.js) and hands it to Windows (WASAPI), a hundredth of a second at a time.
+import { lib, method, out, ptr, guid, release } from './win.js';
+import { Mixer, N } from './mixer.js';
+
+const { workerData, receiveMessageOnPort, parentPort } = process.getBuiltinModule('node:worker_threads');
+const { port, clock, silent, offline } = workerData, RATE = 48000, M = new Mixer(RATE); let paused = false, over = false;
+const take = () => { for (let m; (m = receiveMessageOnPort(port));) { m = m.message; if (m.list) M.run(m.list); if (m.pause !== undefined) paused = m.pause; if (m.end) over = true; } if (M.ended.length) { port.postMessage({ ended: M.ended.splice(0) }); } };
+if (offline) port.on('message', m => { const X = new Mixer(m.rate); for (const [id, b] of kept) X.bufs.set(id, b); X.run(m.list); for (const [id, b] of X.bufs) kept.set(id, b); if (m.drop) for (const id of m.drop) kept.delete(id); const o = [...Array(m.ch)].map(() => new Float32Array(new SharedArrayBuffer(Math.ceil(m.len / N) * N * 4))); for (let i = 0; i < m.len; i += N) { const d = X.next(); if (d.quiet) continue; if (m.ch === 1) { for (let j = 0; j < N; j++) o[0][i + j] = d.mono ? d.L[j] : (d.L[j] + d.R[j]) / 2; } else { o[0].set(d.L, i); o[1].set(d.mono ? d.L : d.R, i); } } port.postMessage({ done: m.id, data: o.map(a => a.subarray(0, m.len)) }); });
+const kept = new Map();
+if (!offline) speak();
+function speak() {
+  const O = lib('ole32.dll', { CoInitializeEx: ['int32', 'uint64', 'uint32'], CoCreateInstance: ['int32', 'uint64', 'uint64', 'uint32', 'uint64', 'uint64'], CoTaskMemFree: ['void', 'uint64'] }), K = lib('kernel32.dll', { CreateEventW: ['uint64', 'uint64', 'int32', 'int32', 'uint64'], WaitForSingleObject: ['uint32', 'uint64', 'uint32'], Sleep: ['void', 'uint32'], RtlMoveMemory: ['void', 'uint64', 'uint64', 'uint64'], CloseHandle: ['int32', 'uint64'], lstrlenW: ['int32', 'uint64'] });
+  let AV = null; try { AV = lib('avrt.dll', { AvSetMmThreadCharacteristicsW: ['uint64', 'uint64', 'uint64'] }); AV.AvSetMmThreadCharacteristicsW(ptr(Buffer.from('Pro Audio\0', 'utf16le')), ptr(new Uint32Array(new ArrayBuffer(4)))); } catch (e) { /* only a politer place in the queue */ }
+  O.CoInitializeEx(0n, 0); const list = out(), CL = guid('bcde0395-e52f-467c-8e3d-c4579291692e'), IL = guid('a95664d2-9614-4f35-a746-de8db63617e6'), IA = guid('1cb9ad4c-dbfa-4c32-b178-c2f568a703b2'), IR = guid('f294acfc-3146-4483-a7bf-addca7c260e2');
+  const dev1 = method(4, 'uup'), wake = method(3, 'pupp'), begin = method(3, 'uullpp'), room = method(4, 'p'), fill = method(6, 'p'), go = method(10), halt = method(11), bell = method(13, 'p'), part = method(14, 'pp'), give = method(3, 'up'), done = method(4, 'uu'), idOf = method(5, 'p');
+  const n = new Uint32Array(new ArrayBuffer(4)), at = out(), ev = K.CreateEventW(0n, 0, 0, 0n), have = !(O.CoCreateInstance(ptr(CL), 0n, 1, ptr(IL), ptr(list)) & 0x80000000), fmt = Buffer.from(new ArrayBuffer(18)); fmt.writeUInt16LE(3, 0); fmt.writeUInt16LE(2, 2); fmt.writeUInt32LE(RATE, 4); fmt.writeUInt32LE(RATE * 8, 8); fmt.writeUInt16LE(8, 12); fmt.writeUInt16LE(32, 14);
+  const F = new Float32Array(new ArrayBuffer(48000 * 8)); let left = 0, spare = new Float32Array(N * 2), D = null; const T = new Float64Array(clock);
+  const nameOf = d => { const p = out(); if (idOf(d, p) & 0x80000000 || !p[0]) return ''; const l = K.lstrlenW(p[0]), b = Buffer.from(new ArrayBuffer(l * 2 + 2)); K.RtlMoveMemory(ptr(b), p[0], BigInt(l * 2)); O.CoTaskMemFree(p[0]); return b.toString('utf16le', 0, l * 2); };
+  const open = () => { if (!have) return null; const d = out(), a = out(), r = out(); if (dev1(list[0], 0, 0, d) & 0x80000000) return null; const name = nameOf(d[0]); if (wake(d[0], IA, 23, 0n, a) & 0x80000000) { release(d[0]); return null; } release(d[0]); if (begin(a[0], 0, (0x80000000 | 0x08000000 | 0x00040000) >>> 0, 200000n, 0n, fmt, 0n) & 0x80000000) { release(a[0]); return null; } room(a[0], n); const size = n[0]; bell(a[0], ev); if (part(a[0], IR, r) & 0x80000000) { release(a[0]); return null; } go(a[0]); return { a: a[0], r: r[0], size, name }; };
+  const shut = () => { if (!D) return; try { halt(D.a); release(D.r); release(D.a); } catch (e) { /* it's gone already */ } D = null; };
+  const make = want => { let i = 0; while (i < want) { if (!left) { if (paused) spare.fill(0); else { const d = M.next(); if (d.quiet) spare.fill(0); else for (let j = 0; j < N; j++) { spare[j * 2] = d.L[j]; spare[j * 2 + 1] = d.mono ? d.L[j] : d.R[j]; } } left = N; } const k = Math.min(left, want - i), s = N - left; F.set(spare.subarray(s * 2, (s + k) * 2), i * 2); left -= k; i += k; } };
+  let look = 0, own = performance.now(); D = open(); port.postMessage({ ready: !!D });
+  while (!over) {
+    take(); const now = performance.now(); if (now - look > 2000) { look = now; if (!D) D = open(); else { const d = out(); if (!(dev1(list[0], 0, 0, d) & 0x80000000)) { const nm = nameOf(d[0]); release(d[0]); if (nm !== D.name) { shut(); D = open(); } } } }
+    if (!D) { K.Sleep(8); const f = Math.floor((performance.now() - own) * RATE / 1000 / N) * N; if (f > 0) { own += f / RATE * 1000; for (let i = 0; i < Math.min(f, 9600); i += N) if (!paused) M.next(); } T[0] = M.time; continue; } own = now;
+    K.WaitForSingleObject(ev, 20); take(); if (fill(D.a, n) & 0x80000000) { shut(); continue; } const want = D.size - n[0]; if (want > 0) { if (give(D.r, want, at) & 0x80000000) { shut(); continue; } make(want); if (!silent) K.RtlMoveMemory(at[0], ptr(F), BigInt(want * 8)); done(D.r, want, silent ? 2 : 0); T[0] = M.time; T[1] = Math.max(T[1], ...[0, 1, 2, 3].map(q => Math.abs(F[Math.floor(q / 4 * want) * 2]))); }
+  } shut();
+}

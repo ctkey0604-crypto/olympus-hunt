@@ -13,6 +13,7 @@ import { furnish, openPage, openStore, Frames, askAgain } from './browser.js';
 import { mouse, keyboard, lookUnder, pointerFor, H } from './hands.js';
 import { UA } from './ua.js';
 import { Ready } from './compile.js';
+import { Sound, NativeAudio, NativeOffline, NativeSoundBuffer } from './sound.js';
 
 const fs = process.getBuiltinModule('node:fs'), path = process.getBuiltinModule('node:path'), os = process.getBuiltinModule('node:os'), vm = process.getBuiltinModule('node:vm'), sea = process.getBuiltinModule('node:sea');
 process.removeAllListeners('warning'); process.on('warning', () => {});
@@ -33,7 +34,9 @@ Fonts.list = JSON.parse(asset('fonts', path.join(HERE, 'fonts.json')).toString()
 
 const store = openStore(path.join(folder, 'save.json')); let quit = false;
 const env = { url: site, agent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) HearthenfellApp/3.0', store, focus: () => W.focus, hidden: () => W.small, out: openOutside, reload: () => { /* a newer game: see updates */ }, app: m => { if (m === 'quit') quit = true; else if (m === 'full') W.setFull(!W.full); } };
-globalThis.HF_NATIVE = true; furnish(env); Doc.hooks.gl = el => makeGL(C, el); Doc.hooks.pics = texs => texs;
+globalThis.HF_NATIVE = true; furnish(env);
+Sound.silent = !!opt('test', ''); const { Worker } = process.getBuiltinModule('node:worker_threads'); Sound.start = (data, move) => { const w = sea.isSea() ? new Worker(asset('speaker').toString(), { eval: true, workerData: data, transferList: move }) : new Worker(new URL('./speaker.js', import.meta.url), { workerData: data, transferList: move, execArgv: ['--no-warnings'] }); w.on('error', e => note('sound:', e)); w.unref(); return w; };
+globalThis.AudioContext = NativeAudio; globalThis.OfflineAudioContext = NativeOffline; globalThis.AudioBuffer = NativeSoundBuffer; Doc.hooks.gl = el => makeGL(C, el); Doc.hooks.pics = texs => texs;
 const fit = () => { Ui.dpr = W.dpr; Media.w = W.w / W.dpr; Media.h = W.h / W.dpr; Media.calm = calmWanted(); setMedia(); if (W.w && W.h) S.size(W.w, W.h); }; fit();
 const page = opt('page', '') ? fs.readFileSync(opt('page', ''), 'utf8') : asset('page', path.join(HERE, '..', '..', 'dist', 'desktop', 'index.html')).toString(), code = openPage(page, UA);
 let lw = W.w, lh = W.h, ld = W.dpr, focus = W.focus, small = W.small;
@@ -58,7 +61,7 @@ async function run() {
   store.now(); W.close(); process.exit(0);
 }
 if (opt('test', '')) {                                       // for the checks: somebody on this computer may ask what's going on in here
-  const http = process.getBuiltinModule('node:http'); http.createServer((q, r) => { let b = ''; q.on('data', d => { b += d; }); q.on('end', async () => { const send = (o, t = 'application/json') => { r.writeHead(200, { 'content-type': t }); r.end(t === 'application/json' ? JSON.stringify(o ?? null) : o); }; try { if (q.url === '/eval') { const v = await vm.runInThisContext(`(async()=>{${b.includes('return') ? b : 'return (' + b + ')'}})()`); send(v); } else if (q.url === '/input') { for (const e of JSON.parse(b)) { if (e.wait) await rest(e.wait); else told({ shift: false, ctrl: false, alt: false, ...e }); } send(true); } else if (q.url === '/shot') { const px = C.read(shot(), W.w, W.h); send(Buffer.concat([Buffer.from(new Uint32Array([W.w, W.h]).buffer), px]), 'application/octet-stream'); } else if (q.url === '/state') send({ frames: App.frames, errors: App.errors, times: T.slice(-300), chip: C.name, chipMs: C.ms, soft: C.soft, w: W.w, h: W.h, dpr: W.dpr, focus: W.focus, quads: Ui.n, runs: Ui.runs.length, heap: process.memoryUsage().rss }); else if (q.url === '/quit') { send(true); quit = true; } else send(null); } catch (e) { r.writeHead(500); r.end(String(e.stack || e)); } }); }).listen(+opt('test'), '127.0.0.1');
+  const http = process.getBuiltinModule('node:http'); http.createServer((q, r) => { let b = ''; q.on('data', d => { b += d; }); q.on('end', async () => { const send = (o, t = 'application/json') => { r.writeHead(200, { 'content-type': t }); r.end(t === 'application/json' ? JSON.stringify(o ?? null) : o); }; try { if (q.url === '/eval') { let f; try { f = new vm.Script(`(async()=>(${b}\n))()`); } catch (e) { f = new vm.Script(`(async()=>{${b}\n})()`); } send(await f.runInThisContext()); } else if (q.url === '/input') { for (const e of JSON.parse(b)) { if (e.wait) await rest(e.wait); else told({ shift: false, ctrl: false, alt: false, ...e }); } send(true); } else if (q.url === '/shot') { const px = C.read(shot(), W.w, W.h); send(Buffer.concat([Buffer.from(new Uint32Array([W.w, W.h]).buffer), px]), 'application/octet-stream'); } else if (q.url === '/state') send({ frames: App.frames, errors: App.errors, times: T.slice(-300), chip: C.name, chipMs: C.ms, soft: C.soft, w: W.w, h: W.h, dpr: W.dpr, focus: W.focus, sound: Sound.live ? { on: Sound.ready, at: Sound.live.currentTime, loudest: Sound.live.T[1] } : null, quads: Ui.n, runs: Ui.runs.length, heap: process.memoryUsage().rss }); else if (q.url === '/quit') { send(true); quit = true; } else send(null); } catch (e) { r.writeHead(500); r.end(String(e.stack || e)); } }); }).listen(+opt('test'), '127.0.0.1');
 }
 let shotTex = null; const shot = () => { if (!shotTex) shotTex = C.texture(W.w, W.h, { target: true }); C.size(shotTex, W.w, W.h); C.clear(shotTex, 0, 0, 0, 1); showPage(shotTex, W.w, W.h); return shotTex.tex; };
 run();

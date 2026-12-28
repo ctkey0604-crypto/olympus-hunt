@@ -7,7 +7,7 @@ import { tall } from './type.js';
 import { whereIs } from './paint.js';
 import { clip } from './window.js';
 
-const H = { x: -1, y: -1, down: null, buttons: 0, last: 0, typed: true }; export { H };
+export const H = { x: -1, y: -1, down: null, buttons: 0, last: 0, typed: true };
 const chain = el => { const l = []; for (; el; el = el.parentElement) l.push(el); return l; };
 function over(el) { const was = State.hover; if (was === el) return; const a = chain(was), b = chain(el); State.hover = el; for (const p of a) if (!b.includes(p)) { restyle(p, ':hover'); fire(p, new PageEvent('pointerleave', { with: ptrOf({}) })); } for (const p of b) if (!a.includes(p)) { restyle(p, ':hover'); fire(p, new PageEvent('pointerenter', { with: ptrOf({}) })); } }
 const ptrOf = o => ({ clientX: H.x, clientY: H.y, x: H.x, y: H.y, pageX: H.x, pageY: H.y, pointerType: 'mouse', pointerId: 1, isPrimary: true, button: -1, buttons: H.buttons, detail: 0, pressure: H.buttons ? 0.5 : 0, shiftKey: false, ctrlKey: false, altKey: false, metaKey: false, getCoalescedEvents: () => [], ...o });
