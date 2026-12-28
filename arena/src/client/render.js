@@ -978,11 +978,11 @@ function weight(m, f, st, pose, vx, vy, dt, t) {
   const still = !f.moving && !a && Math.abs(L.x) < 0.5, breath = still && pose.frame === 'idle' && Math.sin(t * 2.3 + f.id * 1.7) > 0.25 ? 1 : 0;
   pose.ux = Math.round(L.x); pose.uy = clamp(Math.round(L.y + L.dip * 1.2) + breath, 0, 2);
 }
-// the body in slices: hips and legs where they are, the middle half way, chest and head all the way
+// the body in two slices: hips and legs where they are, chest and head moved (two drawing calls while it leans, one while it doesn't)
 function drawBody(ctx, img, dx, dy, foot, ux, uy) {
   if (!ux && !uy) { ctx.drawImage(img, dx, dy); return; }
-  const w = img.width, h = img.height, hip = clamp(foot - 3, 4, h - 2), mid = Math.max(2, hip - 4), half = Math.trunc(ux / 2);
-  ctx.drawImage(img, 0, hip, w, h - hip, dx, dy + hip, w, h - hip); ctx.drawImage(img, 0, mid, w, hip - mid, dx + half, dy + mid + (uy > 1 ? 1 : 0), w, hip - mid); ctx.drawImage(img, 0, 0, w, mid, dx + ux, dy + uy, w, mid);
+  const w = img.width, h = img.height, hip = clamp(foot - 4, 4, h - 2);
+  ctx.drawImage(img, 0, hip, w, h - hip, dx, dy + hip, w, h - hip); ctx.drawImage(img, 0, 0, w, hip, dx + ux, dy + uy, w, hip);
 }
 // A Golem's ball of fire: a boiling ball out of its chest, coming down to run low over the ground, flames streaming off it
 // and its light on the grass. Four pictures of the ball, each drawn once.
