@@ -1,10 +1,11 @@
 // THE GOLEM on a phone and on a keyboard, in the built page: buy it from Build with your own wood, stone and coins,
 // see that only its own buttons are left, walk, slam, throw an ember, and be wrecked. Pictures in test/shots.
 //   node test/mech_play_check.mjs
+import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
-const url = new URL('../public/index.html', import.meta.url).href, shots = new URL('./shots/', import.meta.url).pathname; mkdirSync(shots, { recursive: true });
+const url = new URL('../public/index.html', import.meta.url).href, shots = fileURLToPath(new URL('./shots/', import.meta.url)); mkdirSync(shots, { recursive: true });
 let bad = 0; const check = (ok, s) => { console.log((ok ? 'ok   ' : 'FAIL ') + s); if (!ok) bad++; };
 const b = await chromium.launch();
 async function go(name, opts) {

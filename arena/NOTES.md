@@ -13,6 +13,26 @@ handoffs below are history.**
 3. DONE (first cut sent to Connor, 25 December; `node tools/trailer.mjs trailer.mp4`, six minutes, shots in `tools/trailer/shots.js`; the film itself isn't in the repo): The cinematic trailer: real gameplay, the whole flow of a match, as an advertisement.
 4. A second look: long walks with nobody near, Outposts and Mortars wrecked within a minute, Duos' late Armory.
 
+## Next version (branch `claude/hearthenfell-finish`, NOT live): Hearthenfell for Windows is a program of its own
+
+Connor: "I want a full-on Windows program", "make sure my PC actually reads it as a game", "whenever it's online, the game checks for updates and automatically updates", "assume the desktop players have a mouse. So you don't have to lock on". What was studied, the list and the looks: `STUDY.md`.
+
+- **The program** (`windows/app/`, app version 3.0): no browser in it. Node (packed into the .exe) opens the window, draws with DirectX 11 and plays sound with Windows itself, and runs the same built page as the web on its own small page engine (`page.js`, `css.js`, `layout.js`, `paint.js`, `canvas.js`, `gl.js`, `mixer.js`). One game, two bodies: rules, server and `src/` are shared, so crossplay stays. Build: `node build.mjs`, then `node windows/build-app.mjs` → `dist/windows/Hearthenfell.exe`, `dist/Hearthenfell-Windows.zip`.
+- **What its page engine can't do**, so don't use it in `src/page/style.css`: `border-image`, `mask`, `backdrop-filter`, columns, `drop-shadow` on anything but pictures. New CSS: look at it in the program too.
+- **Updates**: `build.mjs` also writes `public/windows/game.bin` and `latest.json`; the program asks the site for them at the start, every 20 minutes, and every 10 s to 2 minutes while there is no answer, checks size and fingerprint, tries the new page out of sight, and changes over on the title or in the lobby, never in a match. A page that won't start is dropped and the old one stays. It works once a deploy has put those two files on the site. The .exe itself doesn't update.
+- **Its own graphics** (`src/desktop/`, only in the Windows page): light and shadow, evening and night, weather, water, grass that bends, fire light, particles; `STEPS` in `gfx.js` is the slider in Settings, and Auto finds a step the computer keeps up with. The web page has none of it.
+- **Settings** is one screen (`settings.js`), from the lobby and from pause: graphics, sound, keys of your own (`keys.js`), FPS and frame time.
+- **The mouse aims, exactly**: no lock-on, no help, no red corners on a computer (`input.js`). Phones keep them.
+- Fifteen auras (`auras.js`), weapons with weight (`HEFT`, `recoil`, `glint` in render.js).
+- **Tests never reach the live site**: `--test` gives the program a dead address. The save is `%LOCALAPPDATA%\Hearthenfell\save.json`; **still to do before release: bring over saves from the WebView2 app**.
+- The WebView2 app (`Hearthenfell.cs`, `build.ps1` and its three checks) stays in the repo until the new one is out.
+
+| Check | What it's for |
+|---|---|
+| `node windows/test/together_check.mjs` (needs the local server on 8789) | the program and a browser in one party and one match |
+| `node windows/test/keepup_check.mjs [exe] [title\|match\|broken]` | it updates on the title, waits out a match, drops a broken page, opens offline |
+| `node windows/test/settings_check.mjs [exe]` | the Settings screen, by clicking through it in the program |
+
 ## 0.17.3 (LIVE since 27 December 2026, Worker 1ecad37c-b0b1-467f-a3a2-ee5421bf39eb; the way back is 0.17.2, Worker e2c1104f-7ad7-4beb-8ad5-d33c5f617469: `npx wrangler rollback <id>`): Hearthenfell for Windows runs from the computer
 
 Connor: "build it so it loads the latest copy, but updates the actual game whenever it does connect to internet", "so it actually loads the game. So you're not just like having a launcher".
@@ -987,7 +1007,9 @@ never overlaps, and a smoother roll. Connor should try it on his phone.
   The game already has the app's hooks (`window.hfBack`, `window.hfPause`, no full screen buttons in the app).
 - **Moving:** the stick rests faint in the bottom-left corner and jumps to wherever the left thumb lands on the left
   half. A clear ring; past the ring it sprints (gold); a small dead zone (`STICK_R`, `SPRINT_AT` in input.js).
-- **Aiming:** the red button goes for the enemy marked with red corners (`drawLock` in render.js): the aim lock, the
+- **On a computer everything goes exactly where the mouse points** (Connor, 27 Dec: "assume the desktop players have a mouse, so you don't have to lock on"): no
+  lock, no help, no red corners. J goes where the pointer is too; left alone for 10 s, keys alone take over and you swing the way you face. `aim_check` holds it.
+- **Aiming on a phone:** the red button goes for the enemy marked with red corners (`drawLock` in render.js): the aim lock, the
   nearest in reach and on screen, kept until they leave reach or someone's clearly closer (`autoAim`). With nobody
   near, a tap swings at the tree, rock or enemy piece beside you (`hitAssist`: measured along the line the swing's
   probes follow, as in combat.js; touch_check tries 20 trees and rocks from every side). A drag

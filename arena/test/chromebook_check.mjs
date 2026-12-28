@@ -25,8 +25,9 @@ await G(() => { window.reset(); window.at = null; }); await p.keyboard.down('Shi
 const rolled = () => p.waitForFunction(() => window.ARENA.me.rollT > 0 || window.ARENA.me.rollCd > 0, null, { timeout: 400, polling: 'raf' }).then(() => true, () => false);   // (never lost, but on a busy machine a frame alone can take 60 ms)
 for (const k of ['Space', 'KeyK']) { await G(() => window.reset()); await p.keyboard.down(k); ok(await rolled(), k + ' rolls'); await p.keyboard.up(k); await sleep(500); }
 const swing = async (what, f, dx, dy, want) => { await G(() => { window.ARENA.me.slot = 0; window.foe.dmgTaken = 0; }); await p.evaluate(a => window.reset(...a), [dx, dy]); await sleep(60); await f(); await sleep(450); const d = await G(() => window.foe.dmgTaken); ok(want ? d > 0 : !d, `${what} (${d} damage)`); };
-await swing('J hits somebody on your left by itself', () => key('KeyJ'), -24, 0, true); await swing('and behind you', () => key('KeyJ'), 0, -22, true);
-await p.mouse.move(700, 300); await sleep(300); await key('KeyJ'); for (let i = 0; i < 5; i++) { await p.mouse.move(700 + i * 3, 300 + i); await sleep(20); } ok(await mode() === 'keys', 'a palm brushing the pad doesn’t take auto-aim away');
+await G(() => { window.ARENA.me.aim = Math.PI; }); await swing('J swings the way you face: somebody there is hit', () => key('KeyJ'), -24, 0, true); await swing('somebody behind you is not', () => key('KeyJ'), 24, 0, false);
+ok(await G(() => !window.ARENA.input.aimInfo.target), 'and nobody is marked');
+await p.mouse.move(700, 300); await sleep(300); await G(() => { window.ARENA.input.mouse.t = -99; }); await key('KeyJ'); for (let i = 0; i < 5; i++) { await p.mouse.move(700 + i * 3, 300 + i); await sleep(20); } ok(await mode() === 'keys', 'a palm brushing the pad doesn’t take over');
 await G(() => { window.ARENA.me.slot = 0; window.at = null; }); for (const [k, slot] of [['KeyQ', 1], ['KeyL', 0], ['Digit2', 1], ['Digit1', 0]]) { await sleep(350); await key(k); await sleep(250); const s = await G(() => window.ARENA.me.slot); if (s !== slot) ok(false, k + ' should swap: ' + s); } ok(true, 'Q, L, 1 and 2 swap');
 await sleep(400); await slide(25); ok(await G(() => window.ARENA.me.slot) === 1, 'two fingers sliding: one swap, not 25'); await slide(25); ok(await G(() => window.ARENA.me.slot) === 0, 'and the next slide swaps back');
 await G(() => { window.reset(); window.at = null; window.ARENA.me.hp = 50; }); await p.keyboard.press('KeyH'); await sleep(200); ok(await G(() => !!(window.ARENA.me.act && window.ARENA.me.act.type === 'use')), 'H heals'); await G(() => window.reset());
@@ -41,10 +42,11 @@ await key('KeyP'); ok(await p.isVisible('#pause'), 'P pauses (Esc leaves full sc
 // the trackpad
 await at(150, 0); ok(await mode() === 'mouse', 'moving on the pad takes over from the keys'); await sleep(700);
 const click = async () => { await p.mouse.down(); await sleep(90); await p.mouse.up(); };
-await swing('a click near somebody (30° off), the pointer left alone: helped onto them', click, 21, 12, true); await swing('a click the other way: not', click, -24, 0, false);
+await swing('a click hits whoever you point at', click, 24, 0, true); await swing('and nobody the other way', click, -24, 0, false); await swing('J goes where the pad points too', () => key('KeyJ'), 24, 0, true); await swing('and nobody the other way', () => key('KeyJ'), -24, 0, false);
+ok(await mode() === 'mouse' && await G(() => !window.ARENA.input.aimInfo.target), 'nobody is marked');
 await G(() => window.reset()); await p.mouse.down({ button: 'right' }); ok(await rolled(), 'two fingers tapped (right click) rolls'); await p.mouse.up({ button: 'right' }); await sleep(400);
 // a finger on the screen, then the pad again, then keys
 await p.touchscreen.tap(300, 350); await sleep(200); ok(await mode() === 'touch' && await p.isVisible('#touch'), 'a finger brings the thumb buttons'); await at(-140, 70); await sleep(200); ok(await mode() === 'mouse' && !(await p.isVisible('#touch')), 'the pad takes them away again');
-await p.touchscreen.tap(300, 350); await sleep(150); await key('KeyJ'); ok(await mode() === 'keys', 'and so does J');
+await p.touchscreen.tap(300, 350); await sleep(150); await key('KeyJ'); ok(await mode() === 'mouse', 'and so does J, going where the pad points'); await p.touchscreen.tap(300, 350); await sleep(150); await G(() => { window.ARENA.input.mouse.t = -99; }); await key('KeyJ'); ok(await mode() === 'keys', 'or to keys alone, the pad left alone for a while');
 await p.screenshot({ path: 'test/shots/chromebook.png' });
 ok(!errs.length, 'no errors ' + errs.join(' | ')); await b.close(); console.log(bad ? `${bad} FAILED` : 'all good'); process.exit(bad ? 1 : 0);

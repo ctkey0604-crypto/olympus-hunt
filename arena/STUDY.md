@@ -2,6 +2,10 @@
 
 Written for Connor to choose from, 27 December 2026. Nothing here is live.
 
+**Already done since the first version of this list:** the Windows version is a real program with its own graphics, a Settings screen with a graphics
+slider, keys you can change, FPS and frame time; weapons swing and land with weight; fifteen new auras; aiming goes exactly where the mouse points, and
+the red corners round an enemy are gone except on phones.
+
 ## What I studied, and what it changes here
 
 | Lesson | What it changes here | Where from |
@@ -27,7 +31,13 @@ Written for Connor to choose from, 27 December 2026. Nothing here is live.
 7. **Bows hardly matter** (3 to 7% of takedowns), and about half of all wood and stone is never spent. *Fix:* balance both with the simulator.
 8. **Customize, Settings, Friends, pause, results and the scoreboard** are the same dark box with small buttons. *Fix:* each gets its own layout in the look Connor picks. Results show your best moment, what you earned and Play again; the scoreboard says in words what its numbers mean.
 9. **Nobody has listened to the sounds.** *Fix:* Connor listens and picks.
-10. **Small things:** "colours" where the rest is American spelling, long tips, old test pictures in the project.
+10. **Small things:** long tips, old test pictures in the project (the spelling is American everywhere now).
+
+## The looks
+
+Made in the real game (`tools/looks/`): **Fireside** (hardly any boxes), **Timber and iron** (signs and boards), **Banners** (your team's cloth), and
+**the mix**: Timber's signs in the lobby and menus, Fireside's open screen in a match. My pick is the mix: the signs belong to the fort you're looking at,
+and in a match nothing covers the fight.
 
 ## The tutorial, step by step
 

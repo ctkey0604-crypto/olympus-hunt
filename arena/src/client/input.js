@@ -12,10 +12,11 @@
 //   pieces sit in a grid above it, Next steps the preview through the best spots, and a tap on the ground aims it.
 // Laptop: WASD or arrows move, Shift sprints, Space (or right click) rolls, the mouse aims, click attacks, E uses,
 //   Q or the wheel swaps, H heals, G throws a firebomb, T calls a shipment, B builds (1-4 pick a piece, click places).
-//   Keyboard only: J attacks (auto-aim), K rolls, L swaps.
-// Chromebook (keys and a trackpad, maybe a screen you can touch): a click near an enemy is helped onto them, more so when the pointer is
-//   being left alone (you can't walk, point and click all at once on a trackpad: `aimHelp`); two fingers sliding swap once, not twenty times;
-//   a palm brushing the pad doesn't take auto-aim away; and it goes between fingers, keys and pad by itself.
+//   J attacks too, K rolls, L swaps. Everything goes exactly where the
+//   pointer is: no lock, no help, nobody marked (that's for thumbs).
+// Chromebook (keys and a trackpad, maybe a screen you can touch): the pad points like a mouse; left alone for 10 s, keys
+//   alone take over (you swing the way you walk); two fingers sliding swap once, not twenty times; a palm brushing the pad doesn't take over from
+//   the keys; and it goes between fingers, keys and pad by itself.
 
 import { piecesOf } from './pieces.js';
 import { WEAPONS, BUILD_MENU, BUILDINGS, SPELLS } from '../shared/data.js';
@@ -68,10 +69,13 @@ export function bindInput(canvas, ui) {
     e.preventDefault();
     if (!I.down.has(e.code) && PRESS.has(a)) I.press(a);
     I.down.add(e.code);
-    // Keys alone, or keys and mouse? Whoever attacks with the mouse aims with it, however long they hold it still (after 2.5 s a
-    // step aside turned you to face it: no sidestepping); an attack key means keys alone, and so does a mouse left alone.
-    if (a === 'atk') { I.mouse.hand = false; setMode('keys'); }
-    else if ((a === 'up' || a === 'down' || a === 'left' || a === 'right') && !I.mouse.hand && performance.now() / 1000 - I.mouse.t > 10) setMode('keys');
+    // On a computer the pointer aims, always (Connor, 27 Dec): clicks and the attack key both go where it points. Keys alone (you
+    // face the way you walk, and swing that way) only when it's been left alone for 10 s and you haven't been clicking with it.
+    const idle = performance.now() / 1000 - I.mouse.t > 10;
+    if (a === 'atk' || a === 'up' || a === 'down' || a === 'left' || a === 'right') {
+      if (idle && (a === 'atk' || !I.mouse.hand)) { I.mouse.hand = false; setMode('keys'); }
+      else if (I.mode === 'touch') setMode('mouse');       // (fingers, then keys with the pointer still in use)
+    }
   });
   addEventListener('keyup', e => I.down.delete(e.code));
   addEventListener('blur', () => { I.down.clear(); I.held.atk = I.held.use = false; });
@@ -276,7 +280,7 @@ export function autoSpot(m, me, view) {
   return best || { x: at.x + Math.cos(Input.face) * GUN.range * 0.6, y: at.y + Math.sin(Input.face) * GUN.range * 0.6 };
 }
 
-// The aim lock: the nearest enemy worth aiming at (in reach, on screen, not hidden), the one you face winning a close
+// The aim lock, on phones only (a thumb can't point; a mouse can): the nearest enemy worth aiming at (in reach, on screen, not hidden), the one you face winning a close
 // call. Once locked, it stays on them while they're in reach (a little past it, so it doesn't flicker at the edge)
 // and only moves to someone clearly closer: you know who the red button goes for.
 export function autoAim(m, me, facing, view, lockId = 0) {
@@ -295,24 +299,6 @@ export function autoAim(m, me, facing, view, lockId = 0) {
   if (cur && (!best || best === cur || bd > cd * 0.6)) return cur;
   return best;
 }
-
-// Pointing and clicking: an attack that's nearly on an enemy is helped the rest of the way. `still`: the pointer has been left alone for half a
-// second (on a trackpad, because your fingers are on the keys or clicking). Never far: you have to point at them, and a bow only goes part of
-// the way and leads them by half, so hitting someone who dodges is still up to you. Gives the aim, and whom it helped with (0: nobody).
-export const AIM_HELP = { blade: [0.2, 0.7], bow: [0.08, 0.17], pull: 0.8, lead: 0.5 };   // (either side, in radians: pointing, and left alone)
-export function aimHelp(m, me, ang, still, view) {
-  const W = WEAPONS[weaponOf(me).w], bow = W.kind === 'bow', range = bow ? 270 : W.reach + 14, cone = (bow ? AIM_HELP.bow : AIM_HELP.blade)[still ? 1 : 0];
-  let best = null, bs = cone;
-  for (const g of bodies(m)) {
-    if (!g.alive || g.empty || g.team === me.team || hiddenFrom(m, g, me)) continue;
-    if (view && (g.x < view.x0 || g.x > view.x1 || g.y - 10 < view.y0 || g.y > view.y1)) continue;
-    if (Math.hypot(g.x - me.x, g.y - me.y) > range + (g.mech ? g.r : 0) || (bow && !lineClear(m.map, me.x, me.y, g.x, g.y, me.team))) continue;
-    const da = turnTo(ang, bow ? leadAim(me, g, AIM_HELP.lead) : leadAim(me, g));
-    if (Math.abs(da) < bs) { bs = Math.abs(da); best = { id: g.id, da }; }
-  }
-  return best ? { id: best.id, aim: ang + best.da * (bow ? AIM_HELP.pull : 1) } : { id: 0, aim: ang };
-}
-const turnTo = (a, b) => ((b - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
 
 // With no enemy to lock onto, a swing goes for what's next to you that it can hit: a tree, a rock, an enemy piece (the
 // one you face first). Fists and blades only. Gives the aim, or null.
@@ -356,7 +342,7 @@ function velocity(g) {
 }
 // Where to aim at a target: with a bow, where they'll be when the arrow gets there (it flies faster the longer it's
 // drawn, as in fireArrow); with a blade, a touch ahead.
-function leadAim(me, t, part = 1) {
+function leadAim(me, t) {
   const W = WEAPONS[weaponOf(me).w], v = velocity(t);
   let lead = 0;
   if (W.kind === 'bow') {
@@ -365,7 +351,7 @@ function leadAim(me, t, part = 1) {
     lead = Math.min(0.9, Math.hypot(t.x + v.vx * lead - me.x, t.y + v.vy * lead - me.y) / speed);   // once more, from where they'll be
   }
   else lead = 0.05;
-  lead = (lead + Input.lag) * part;
+  lead += Input.lag;
   return Math.atan2(t.y + v.vy * lead - me.y, t.x + v.vx * lead - me.x);
 }
 
@@ -584,22 +570,18 @@ export function sample(m, me, toWorld) {
   info.manual = false; info.dragging = false; info.target = 0;
   if (I.mode === 'mouse' && I.mouse.t > 0) {
     const w = toWorld(I.mouse.x, I.mouse.y);
-    b.aim = Math.atan2(w.y - (me.y - 6), w.x - me.x); info.manual = true; info.lock = 0;
-    if (!I.build.on && !gun && (b.atk || (me.act && (me.act.type === 'draw' || (me.act.ch && !me.act.struck))))) {   // (a bow, or a mace, is let go on the tick after the button)
-      const a0 = toWorld(0, 0), a1 = toWorld(I.vw, I.vh), h = aimHelp(m, me, b.aim, performance.now() / 1000 - I.mouse.moveT > 0.5, { x0: a0.x, y0: a0.y, x1: a1.x, y1: a1.y });
-      b.aim = h.aim; info.target = h.id;
-    }
+    b.aim = Math.atan2(w.y - (me.y - 6), w.x - me.x); info.manual = true; info.lock = 0;   // exactly where you point: no help, nobody marked
   } else if (I.mode === 'touch' && S.id !== null && S.dragged) {
     b.aim = Math.atan2(S.y, S.x); info.manual = true; info.dragging = true; info.lock = 0;
   } else if (I.mode === 'touch' && S.release !== null) {
     b.aim = S.release; info.manual = true; info.lock = 0;          // the moment you let go of a drag (a drawn bow fires this way)
   } else {
     const a0 = toWorld(0, 0), a1 = toWorld(I.vw, I.vh), view = { x0: a0.x + 4, y0: a0.y + 4, x1: a1.x - 4, y1: a1.y - 4 };
-    const t = I.build.on || gun ? null : autoAim(m, me, ml > 0.1 ? I.face : me.aim, view, info.lock);
+    const t = I.mode !== 'touch' || I.build.on || gun ? null : autoAim(m, me, ml > 0.1 ? I.face : me.aim, view, info.lock);
     info.lock = t ? t.id : 0;
     const attacking = b.atk || I.held.atk;
     const running = sprint && ml > 0.1 && !attacking && !me.act && !me.mech && me.stamina > 0 && !me.exhausted;   // (a run is face first; to back away facing them, walk)
-    if (t && !running && (attacking || I.mode !== 'touch' || Math.hypot(t.x - me.x, t.y - me.y) < 200)) b.aim = leadAim(me, t);
+    if (t && !running && (attacking || Math.hypot(t.x - me.x, t.y - me.y) < 200)) b.aim = leadAim(me, t);
     else {
       b.aim = ml > 0.1 ? I.face : me.aim;
       const h = !t && attacking && ml <= 0.1 && !I.build.on ? hitAssist(m, me, b.aim) : null;   // standing still: the tree, rock or wall beside you

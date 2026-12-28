@@ -203,7 +203,7 @@ export function howtoHTML(touch) {
     ['Scoreboard', 'Tap the scores at the top'],
   ] : [
     ['Move', `${K('up')}${K('left')}${K('down')}${K('right')} or arrows · ${K('sprint')} sprint`],
-    ['Attack', `Click, or ${K('atk')} to auto-aim. Hold to keep swinging or draw a bow`],
+    ['Attack', `Click, or ${K('atk')}: it goes where you point. Hold to keep swinging or draw a bow`],
     ['Roll', `${K('roll')} or right click. Dodges anything for a moment. Costs stamina`],
     ['Build', `${K('build')}, then <kbd>1</kbd>-<kbd>9</kbd>, <kbd>0</kbd> or <kbd>-</kbd> for a piece. Click to place, drag for a line, or press its number again. Right-click one of yours to upgrade or remove it`],
     ['Open · take', `${K('use')}. Hold it on a supply crate. ${K('upgrade')} upgrades a weapon at your armory`],

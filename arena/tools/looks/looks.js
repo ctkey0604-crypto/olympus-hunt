@@ -99,6 +99,9 @@ window.LOOKS = {};
     #hRight{right:${K(36)};top:${K(36)}} #mini{display:block;width:${K(224)}!important;height:${K(224)}!important;box-shadow:0 0 0 ${K(5)} #1c1512,0 0 0 ${K(9)} #ebc152,0 0 0 ${K(14)} #1c1512!important} #pauseBtn{all:unset;position:absolute;left:${K(44)};top:${K(40)};display:flex!important;gap:${K(9)};opacity:.85} #pauseBtn i{all:unset;width:${K(12)};height:${K(38)};background:#f0e4cc;box-shadow:0 0 0 ${K(4)} #1c1512}
     #lkWhy{left:50%;top:${K(204)};translate:-50% 0;font-size:${K(26)};color:#ffe6a6;${outline('#1c1512')}}`; }, cloths: [['#d9493b', '#a8322a', '#ee7160'], ['#3f78d1', '#2b5aa5', '#6fa0ee'], ['#e0ad35', '#b5842a', '#f3cf6e']] };
 
+  // ---------------- 4. THE MIX: Timber's signs in the lobby and the menus, Fireside's open screen in the match.
+  LOOKS.mix = { name: 'Timber menus, Fireside match', fire: 0.5, css: () => LOOKS.timber.css().split('/* the match */')[0] + LOOKS.fireside.css().split('/* the match */')[1] };
+
   window.wearLook = (id, where) => { const L = LOOKS[id]; let st = document.getElementById('lookCss'); if (!st) { st = document.createElement('style'); st.id = 'lookCss'; document.head.append(st); } st.textContent = L.css() + '#hud>.lkx,.lobby>.lkx{position:absolute}.lkx small{font-size:inherit}';
     if (where === 'lobby') { const me = extra('lkMe', 'Player<small>Level 7<i></i></small>', '.lobby'); me.className = 'lkx'; extra('lkDay', "Today's challenges <b>1 of 3</b>", '.lobby').className = 'lkx'; extra('lkSpots', '', '.lobby').className = 'lkx'; document.querySelector('.lobby-nav [data-panel=locker]').classList.add('hot'); }
     else { extra('lkHeart', '').className = 'lkx'; document.querySelectorAll('.tm').forEach((e, i) => { const n = +e.querySelector('b').textContent; e.style.setProperty('--fl', flames[i]); e.style.setProperty('--n', n); e.style.setProperty('--p', n + '%'); if (L.cloths) e.style.setProperty('--cloth', lookArt.cloth(...L.cloths[i], 28, 45, 6)); }); }

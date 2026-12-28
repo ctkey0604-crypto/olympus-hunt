@@ -314,7 +314,7 @@ function portrait(c, k, i, s = 3) {                   // your fighter from the w
 // reached (tap it to try it on for a few seconds), NEW for what you've just unlocked; a strip underneath in its rarity.
 const CLOTHES = [
   { id: 'hat', name: 'Headwear', parts: [['hat', 'tiles']] },
-  { id: 'style', name: 'Hair', parts: [['style', 'tiles'], ['hair', 'colours', 'Colour']] },
+  { id: 'style', name: 'Hair', parts: [['style', 'tiles'], ['hair', 'colours', 'Color']] },
   { id: 'outfit', name: 'Outfit', parts: [['outfit', 'tiles']] },
   { id: 'body', name: 'Body', parts: [['body', 'tiles'], ['skin', 'colours', 'Skin'], ['eyes', 'colours', 'Eyes']] },
 ];
@@ -353,7 +353,7 @@ export function drawLocker() {
       const nw = t.crate ? t.fresh : (t.id === 'hat' && newHead()) || t.parts.some(([k]) => CUSTOM[k].options.some((o, i) => isNew(k, i)));
       return `<button type="button" role="tab" aria-selected="${t.id === tab.id}" class="${t.id === tab.id ? 'on' : ''}" data-tab="${t.id}">${esc(t.name)}${nw ? '<i class="newdot" aria-label="new"></i>' : ''}</button>`;
     }).join('')}</div>` +
-    (tab.crate ? skinTab(tab.id) : tab.parts.map(part).join('') + info + (tab.id === 'outfit' ? '<p class="hint lkhint">In a match you wear your team’s colour, with your outfit on the trim.</p>' : ''));
+    (tab.crate ? skinTab(tab.id) : tab.parts.map(part).join('') + info + (tab.id === 'outfit' ? '<p class="hint lkhint">In a match you wear your team’s color, with your outfit on the trim.</p>' : ''));
   drawUiIcons();
   if (lockerOpen()) markSeen();
   const navB = document.querySelector('.lobby-nav [data-panel="locker"]');
