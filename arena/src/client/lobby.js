@@ -14,7 +14,7 @@ import { setMuted, isMuted, volume, setVolume } from './audio.js';
 import { setMusic, isMusicOn } from './music.js';
 import { chatMode, setChatMode, showPartyChat, partySounds } from './chatbox.js';
 import { Land } from './land.js';
-import { ITCH, HOME, APP, GUEST, copyText } from './itch.js';
+import { ITCH, HOME, APP, SELF, GUEST, copyText } from './itch.js';
 import { Cloud, cloudLine, syncSave } from './cloud.js';
 import { Net, Acct, checkOnline, newRoomCode, joinRoom, leaveRoom, send, iLead, signedIn, startAccount, searchNames, addFriend, answerFriend, removeFriend, inviteFriend, forgetProfile } from './online.js';
 
@@ -412,7 +412,7 @@ document.addEventListener('panelopen', e => { if (e.detail === 'locker') { L.try
 function drawFriends() {
   const el = $('friends'), R = Net.room;
   if (ITCH && Net.ok !== false) { el.innerHTML = itchFriends(R) + (HOME ? '' : friendsHTML()); return; }
-  if (Net.ok === false) { el.innerHTML = `<h3>Play with friends</h3>${ITCH || /^https?:$/.test(location.protocol) ? '<p>The game\'s server isn\'t answering right now, so every match is you and bots. ' + (APP ? 'Open the game again' : 'Load the page again') + ' in a little while.</p>' : '<p>This copy of the game plays on its own: you and bots. To play with friends, get Hearthenfell on <b>itch.io</b>.</p>'}`; return; }
+  if (Net.ok === false) { el.innerHTML = `<h3>Play with friends</h3>${ITCH || /^https?:$/.test(location.protocol) ? '<p>The game\'s server isn\'t answering right now, so every match is you and bots. ' + (SELF ? 'It goes back online by itself when it can.' : (APP ? 'Open the game again' : 'Load the page again') + ' in a little while.') + '</p>' : '<p>This copy of the game plays on its own: you and bots. To play with friends, get Hearthenfell on <b>itch.io</b>.</p>'}`; return; }
   const party = R && R.people.length > 1 ? `<h3>Your party</h3>
     <ul class="roomlist">${R.people.map(p => `<li>${p.leader ? '<i>♦</i>' : '<i></i>'}${esc(p.name)}${p.pid === Net.you ? ' <small>(you)</small>' : ''}</li>`).join('')}</ul>
     <p class="hint">${R.phase === 'match' ? 'A match is on: press Join the match.' : iLead() ? 'You lead: pick the team size and press Play. You all play on one team.' : `Waiting for ${esc((R.people.find(p => p.leader) || {}).name || 'the leader')} to press Play.`}</p>

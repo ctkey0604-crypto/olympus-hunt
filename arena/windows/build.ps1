@@ -13,7 +13,7 @@ if (-not $Sdk) {
 $core = "$Sdk\lib\net462\Microsoft.Web.WebView2.Core.dll"; $forms = "$Sdk\lib\net462\Microsoft.Web.WebView2.WinForms.dll"; $loader = "$Sdk\runtimes\win-x64\native\WebView2Loader.dll"
 foreach ($f in $core, $forms, $loader) { $sig = Get-AuthenticodeSignature $f; if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Microsoft Corporation') { throw "$f isn't signed by Microsoft" } }
 
-# the game's page, for a first start with no internet
+# the game itself: what opens until the first update
 $gz = Join-Path $tmp 'game.html.gz'; $in = [IO.File]::ReadAllBytes((Join-Path $root 'public\index.html')); $fs = [IO.File]::Create($gz); $z = New-Object IO.Compression.GZipStream($fs, [IO.Compression.CompressionLevel]::Optimal); $z.Write($in, 0, $in.Length); $z.Dispose(); $fs.Dispose()
 
 # the icon, every size Windows asks for, from the game's own 512 px one
@@ -29,7 +29,7 @@ foreach ($p in $pics) { $w.Write([byte[]]$p[1]) }
 $w.Dispose()
 
 $exe = Join-Path $out 'Hearthenfell.exe'; $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-& $csc /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 "/out:$exe" "/win32icon:$ico" "/win32manifest:$here\app.manifest" "/r:$core" "/r:$forms" /r:System.Windows.Forms.dll /r:System.Drawing.dll "/resource:$core,Microsoft.Web.WebView2.Core.dll" "/resource:$forms,Microsoft.Web.WebView2.WinForms.dll" "/resource:$loader,WebView2Loader.dll" "/resource:$gz,game.html.gz" "$here\Hearthenfell.cs"
+& $csc /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 "/out:$exe" "/win32icon:$ico" "/win32manifest:$here\app.manifest" "/r:$core" "/r:$forms" /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Net.Http.dll "/resource:$core,Microsoft.Web.WebView2.Core.dll" "/resource:$forms,Microsoft.Web.WebView2.WinForms.dll" "/resource:$loader,WebView2Loader.dll" "/resource:$gz,game.html.gz" "$here\Hearthenfell.cs"
 if ($LASTEXITCODE) { throw 'The C# compiler said no' }
 $zip = Join-Path $root 'dist\Hearthenfell-Windows.zip'; if (Test-Path $zip) { Remove-Item $zip }; Compress-Archive $exe $zip
 '{0}: {1:N0} KB, zip {2:N0} KB' -f $exe, ((Get-Item $exe).Length / 1KB), ((Get-Item $zip).Length / 1KB)

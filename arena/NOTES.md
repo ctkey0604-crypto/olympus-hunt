@@ -11,7 +11,18 @@ handoffs below are history.**
 3. DONE (first cut sent to Connor, 25 December; `node tools/trailer.mjs trailer.mp4`, six minutes, shots in `tools/trailer/shots.js`; the film itself isn't in the repo): The cinematic trailer: real gameplay, the whole flow of a match, as an advertisement.
 4. A second look: long walks with nobody near, Outposts and Mortars wrecked within a minute, Duos' late Armory.
 
-## 0.17.2 (LIVE since 27 December 2026, Worker e2c1104f-7ad7-4beb-8ad5-d33c5f617469; the way back is 0.17.1, Worker 51ee2e1d-02c1-49cb-a387-6b46d3e92480: `npx wrangler rollback <id>`): the studio is InspiraPixel
+## 0.17.3 (LIVE since 27 December 2026, Worker 1ecad37c-b0b1-467f-a3a2-ee5421bf39eb; the way back is 0.17.2, Worker e2c1104f-7ad7-4beb-8ad5-d33c5f617469: `npx wrangler rollback <id>`): Hearthenfell for Windows runs from the computer
+
+Connor: "build it so it loads the latest copy, but updates the actual game whenever it does connect to internet", "so it actually loads the game. So you're not just like having a launcher".
+
+- **The game is on the computer** (`windows/Hearthenfell.cs`, app version 2.0): it always opens from there, internet or not, in about a second; before, it opened the site's page and the copy was only for when that failed. It's still shown under olympushunt.com/hearthenfell/, so accounts, matches and saves are as they were. First the copy in `%LOCALAPPDATA%\Hearthenfell\game.html`, or the one inside the .exe when that's newer (`game.from` says which .exe kept the copy).
+- **It updates while it's open**: it fetches the page at the start, whenever the computer's network changes, every 10 s while there's no answer, and every 20 minutes. Different from what it has: kept, and the page is told (`news` in itch.js), which loads again by itself, back where it was, only on the title or in the lobby with nothing open (`free` in main.js: no party, no search, no match, no typing). Same thing when it started without internet and the site answers now: that's how it goes online.
+- So **a deploy reaches open Windows games within 20 minutes**, and a rollback too. A page that breaks at the start would break the Windows game until the next one: check a deploy at once.
+- Half a page, an error or a Wi-Fi log-in page is never kept. A virus scanner can hold the file just written (it lost an update in a test), so keeping it is tried for about 20 s.
+- The first app (HearthenfellApp/1.x) goes on as before: it opens the site's page. Only a new download gets this.
+- The game is the only thing that updates itself: a change to `Hearthenfell.cs` still needs a new upload and a new download.
+
+## 0.17.2 (live 27 December 2026, Worker e2c1104f-7ad7-4beb-8ad5-d33c5f617469; the way back is 0.17.1, Worker 51ee2e1d-02c1-49cb-a387-6b46d3e92480: `npx wrangler rollback <id>`): the studio is InspiraPixel
 
 Connor asked for it: the name has a capital P everywhere, in the logo too (`GLYPH.P` in menus.js, as wide as the small p, so nothing moves), and one account works in "every InspiraPixel game". Olympus Hunt has the same (its splash, its sign-up box, the account page and the emails). Don't name Brick & Coin in account text. The font's name, "Inspirapixel Digits", is only in the code and stays.
 
@@ -31,7 +42,7 @@ Connor: "forcing it to be full screened. I want it to look like an actual game",
 
 - **Accounts** (`src/client/account.js`): log in, create an account, email for getting back in, forgotten password, log out, over the lobby (the last button in the menu; also in Friends and Settings). It uses Olympus Hunt's own `/api/login`, `register`, `forgot`, `account` on the same site: **no server change**. The password never goes to Hearthenfell's Worker. A reset link opens `/account.html`, as before.
 - **itch.io** (`src/client/itch.js`): `dist/itch/index.html` is what's uploaded there. If the site answers, it goes on to `/hearthenfell/?from=itch` in the same frame: always the newest version, and logins are safe (all itch.io games share one storage area). No answer: its own copy plays against bots. Progress made there comes along once (`carryIn` in cloud.js).
-- **Windows** (`windows/`): `node build.mjs`, then `powershell -ExecutionPolicy Bypass -File windows\build.ps1`: one small .exe, using WebView2 (part of Windows). It loads the site's version each time it opens and keeps a copy for when there's no internet. Not signed, so Windows warns the first time. The game knows it by `HearthenfellApp` in the browser name (`APP`).
+- **Windows** (`windows/`): `node build.mjs`, then `powershell -ExecutionPolicy Bypass -File windows\build.ps1`: one small .exe, using WebView2 (part of Windows). It loads the site's version each time it opens and keeps a copy for when there's no internet (since 0.17.3: always the copy, and it updates that). Not signed, so Windows warns the first time. The game knows it by `HearthenfellApp` in the browser name (`APP`).
 - **A change to the game needs only a deploy**: both get it. Upload to itch.io again only when `windows/` or the itch.io file's own part (`goHome`) changes. **Order matters the first time**: deploy first, then upload the new itch.io file (an older site doesn't know `?from=itch` and would play in the small frame).
 - Don't show players the address olympushunt.com/hearthenfell on itch.io or in either version (Connor, 27 December).
 - `itch/PAGE.md` and `tools/itch.mjs` (from another session the same day) are the earlier plan, bots only: not what's on itch.io. The page is up since 27 December: https://inspirapixel.itch.io/hearthenfell

@@ -37,14 +37,16 @@ const later = line(), laterOut = line();
 // Is there a server behind this page? (Asked once, quietly.)
 export async function checkOnline() {
   if (Net.ok !== null) return Net.ok;
-  if (!HOME && !/^https?:$/.test(location.protocol)) return (Net.ok = false);
+  return (Net.ok = await serverAnswers());
+}
+export async function serverAnswers() {
+  if (!HOME && !/^https?:$/.test(location.protocol)) return false;
   try {
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 3000);
     const r = await fetch(here('api/ping'), { signal: ctl.signal, cache: 'no-store', mode: HOME ? 'no-cors' : 'cors' });
     clearTimeout(t);
-    Net.ok = HOME ? r.type === 'opaque' || r.ok : r.ok && !!(await r.json()).online;   // (from another site: that it answered is all a page may know)
-  } catch (e) { Net.ok = false; }
-  return Net.ok;
+    return HOME ? r.type === 'opaque' || r.ok : r.ok && !!(await r.json()).online;   // (from another site: that it answered is all a page may know)
+  } catch (e) { return false; }
 }
 export async function newRoomCode() {
   if (HOME) return partyCode();

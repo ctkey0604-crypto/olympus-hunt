@@ -11,9 +11,11 @@ const $ = id => document.getElementById(id);
 const IGNORE = new Set(['Shift', 'Control', 'Alt', 'Meta', 'Tab', 'CapsLock', 'Escape', 'F5', 'F11', 'F12']);
 const STUDIO_TIME = 1.9;                              // seconds the name shows before the title
 
-export function showStart(onStart, afterTitle) {
+// back: the page loaded again by itself (the Windows app got a newer game: news in itch.js), so it goes on where it was.
+export function showStart(onStart, afterTitle, back) {
   const el = $('startScreen');
   if (!el) { if (onStart) onStart(); return; }
+  if (back && back.at === 'lobby') { unlockAudio(); if (onStart) onStart(); if (afterTitle) afterTitle(); return; }
   const studio = el.querySelector('.ss-studio'), title = el.querySelector('.ss-title'), brand = $('ssBrand'), emb = $('ssEmblem');
   const touch = matchMedia('(pointer: coarse)').matches;
   const say = () => { $('ssTap').textContent = needFull() ? (touch ? 'Tap to play full screen' : 'Click to play full screen') : touch ? 'Tap to start' : 'Click or press a key to start'; };
@@ -70,8 +72,13 @@ export function showStart(onStart, afterTitle) {
   const onKey = e => { if (!IGNORE.has(e.key) && !e.repeat) { e.preventDefault(); go(); } };
   el.addEventListener(tap, go);
   addEventListener('keydown', onKey);
+  if (back && back.at === 'title') toTitle(); else if (back && back.at === 'studio') t0 -= Math.min(back.t || 0, STUDIO_TIME) * 1000;
+  startedAt = t0;
   raf = requestAnimationFrame(tick);
 }
+let startedAt = 0;
+// Where it is now, to come back to.
+export const startPlace = () => (!starting() ? { at: 'lobby' } : $('startScreen').classList.contains('title') ? { at: 'title' } : { at: 'studio', t: (performance.now() - startedAt) / 1000 });
 // Moves element a onto where element b is (same size and place), in 0.6 s. text: match the words' own width, not the
 // boxes (a title's box can be narrower or wider than its words); otherwise line up the bottom middles (the emblems).
 function fly(a, b, text) {

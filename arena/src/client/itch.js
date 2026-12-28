@@ -1,5 +1,6 @@
 // THE ITCH.IO VERSION, and THE WINDOWS ONE: the same game, played only in full screen. In every other place ITCH is false and nothing here runs.
-//   - Windows (windows/Hearthenfell.cs): a window over the whole screen, showing olympushunt.com/hearthenfell/. It says so in its name (APP).
+//   - Windows (windows/Hearthenfell.cs): a window over the whole screen with the game that's on the computer, shown under the address
+//     olympushunt.com/hearthenfell/. It says so in its name (APP), and gets newer versions while it's open (news).
 //   - node build.mjs also writes dist/itch/index.html, the file on itch.io. When olympushunt.com answers, that page goes there
 //     at once (goHome), in the same frame: olympushunt.com/hearthenfell/?from=itch. So people always get the newest version, and
 //     can log in safely: every game on itch.io shares one storage area, where a login could be read by any other game.
@@ -13,7 +14,8 @@
 const COPY = typeof ARENA_ITCH !== 'undefined' && ARENA_ITCH;   // the file on itch.io itself
 const Q = new URLSearchParams(typeof location === 'undefined' ? '' : location.search), LOCAL = /^(127\.0\.0\.1|localhost)$/, framed = (() => { try { return self !== top; } catch (e) { return true; } })();
 export const APP = typeof navigator !== 'undefined' && / HearthenfellApp\//.test(navigator.userAgent);
-export const toApp = m => { try { window.chrome.webview.postMessage(m); } catch (e) { /* not in the app */ } };   // 'quit', 'full'
+export const SELF = APP && !/ HearthenfellApp\/1\./.test(navigator.userAgent);   // (the first one showed the site's page, and only looked when it was opened)
+export const toApp = m => { try { window.chrome.webview.postMessage(m); } catch (e) { /* not in the app */ } };   // 'quit', 'full', 'ready'
 export const ITCH = COPY || APP || (framed && Q.get('from') === 'itch');
 // The server's address, when this page isn't on it (for testing on this computer: ?server=http://127.0.0.1:8787/hearthenfell/)
 export const HOME = COPY ? (LOCAL.test(location.hostname) && Q.get('server')) || 'https://olympushunt.com/hearthenfell/' : '';
@@ -37,6 +39,26 @@ export function carried() {
   const raw = location.hash.slice(6);
   try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* fine */ }
   try { const from = new URL(document.referrer).hostname; if (!/(^|\.)itch\.(io|zone)$/.test(from) && !(LOCAL.test(from) && LOCAL.test(location.hostname))) return null; return JSON.parse(decodeURIComponent(raw)); } catch (e) { return null; }
+}
+
+// The Windows app's news: 'new' (a newer game is on the computer now) or 'online' (the site answers; the game may have started without).
+// Either way the page loads again by itself, back where it was: that's under a second. Only when nobody's in the middle of anything.
+// game: { free(): is now a good time, place(): where to come back to, offline(): it started without the server, answers(): does it answer now, away(fn): fade out, then fn }
+const RETURN = 'hf.back';
+export const cameBack = (() => { try { const v = SELF && sessionStorage.getItem(RETURN); sessionStorage.removeItem(RETURN); return v ? JSON.parse(v) : null; } catch (e) { return null; } })();
+export function news(game) {
+  if (!SELF) return;
+  let why = '', going = false;
+  const look = async () => {
+    if (!why || going || !game.free()) return;
+    if (cameBack && performance.now() < (why === 'new' ? 10000 : 60000)) return;   // (it only just did: a connection that comes and goes mustn't make the game do the same)
+    going = true;
+    if (why === 'online' && !(game.offline() && await game.answers())) { why = ''; going = false; return; }
+    if (!game.free()) { going = false; return; }
+    game.away(() => { try { sessionStorage.setItem(RETURN, JSON.stringify({ why, was: ARENA_VERSION, ...game.place() })); } catch (e) { /* from the start, then */ } location.reload(); });
+  };
+  try { window.chrome.webview.addEventListener('message', e => { if (e.data === 'new' || (e.data === 'online' && !why)) { why = e.data; look(); } }); } catch (e) { return; }
+  setInterval(look, 500); toApp('ready');
 }
 
 const CODE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ';               // as the server's: no I or O (they look like 1 and 0)

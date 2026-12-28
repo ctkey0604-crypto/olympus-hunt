@@ -28,10 +28,10 @@ import { iconURL, SPELL_COL, STARRY, mortarMouth } from './art.js';
 import { initCrates, drawCrates, resultCrates } from './crates.js';
 import { fireCols, spellCols, skinOf, slashTime } from './skins.js';
 import { bodyFrames, newFaces, makeFaces, looksKept } from './body.js';
-import { showStart } from './start.js';
-import { dip, reveal } from './fade.js';
-import { Net, Acct, send, inRoom, iLead, hubRoom, joinRoom, leaveRoom, answerFriend, findMatch, cancelFind, finding } from './online.js';
-import { ITCH, keepFull, pointers, goHome, toApp } from './itch.js';
+import { showStart, starting, startPlace } from './start.js';
+import { dip, dipping, reveal } from './fade.js';
+import { Net, Acct, send, inRoom, iLead, hubRoom, joinRoom, leaveRoom, answerFriend, findMatch, cancelFind, finding, serverAnswers } from './online.js';
+import { ITCH, keepFull, pointers, goHome, toApp, news, cameBack } from './itch.js';
 import { initAccount, firstAccount, closeAccount } from './account.js';
 import { carryIn, carryOut } from './cloud.js';
 import { fromKeyframe } from '../shared/net.js';
@@ -1167,7 +1167,16 @@ function boot() {
   startTitle();
   pointers(); $('quitBtn').addEventListener('click', () => toApp('quit'));
   const full = keepFull({ playing: () => G.state === 'play' && $('results').hidden, pause: () => setPause(true), resume: () => setPause(false), starting: () => document.body.classList.contains('starting') });   // (the itch.io version: full screen only)
-  showStart(null, () => { if (full) full.look(); firstAccount(); });                  // InspiraPixel, the title, "tap to start" (once, on opening)
+  showStart(null, () => { if (full) full.look(); firstAccount(); }, cameBack);        // InspiraPixel, the title, "tap to start" (once, on opening)
+  // The Windows app got a newer game, or the internet's back: the page loads again when you're on the title, or in the lobby with nothing
+  // open and nobody waiting for you. (With no server, Friends and the account box only say so: those may be open.)
+  const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '');
+  news({
+    free: () => starting() || (G.state === 'title' && !$('menu').hidden && !dipping() && !inRoom() && !Net.ws && !G.rejoin && !finding() && !typing() && ['mmBox', 'crateBox', 'inviteBox', 'results'].every(id => $(id).hidden) &&
+      ($('account').hidden || Net.ok === false) && ($('lobbyPanel').hidden || (Net.ok === false && $('lobbyPanel').dataset.open === 'friends'))),
+    place: startPlace, offline: () => Net.ok === false, answers: serverAnswers, away: fn => (starting() ? fn() : dip(() => { fn(); document.body.style.visibility = 'hidden'; })),   // (dark till the new page is there)
+  });
+  if (cameBack && cameBack.at === 'lobby') setTimeout(() => tell(cameBack.why === 'online' ? 'You’re back online' : cameBack.was === ARENA_VERSION ? 'The game was updated' : `Updated to version ${ARENA_VERSION}`), 700);
   requestAnimationFrame(frame);
   G.art = { bodyFrames, lookFrom };   // tests: draw any look
   G.toScreen = (x, y) => ({ x: ((x - G.cam.x) * V.scale) / V.dpr, y: ((y - G.cam.y) * V.scale) / V.dpr });   // tests: where a map point is on screen

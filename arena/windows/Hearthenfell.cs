@@ -1,7 +1,9 @@
 // HEARTHENFELL FOR WINDOWS: a window with no frame, over the whole screen, showing the game with the browser engine that's part of Windows
-// (WebView2). It opens olympushunt.com/hearthenfell/, so the newest version is there every time it's opened: a change to the game needs no new
-// .exe, only a change to this file does. It keeps a copy of the last version it got. No internet: that copy plays, against bots, with the same
-// saved progress (it's shown under the same address). The very first time, before it has a copy, there's one inside the .exe.
+// (WebView2). The game is on the computer: it always opens from there, at once, internet or not (the first one is inside the .exe). It's shown
+// under the address olympushunt.com/hearthenfell/, so accounts, online matches and saved progress work as on the site.
+// While it's open it asks the site for the newest version: at the start, whenever the computer gets a connection, and every 20 minutes. A newer
+// one is kept on the computer and the page is told ('new'); it loads again when nobody's in the middle of anything (news in src/client/itch.js).
+// So a change to the game needs no new .exe, only a change to this file does.
 //
 // Built by build.ps1 (next to this file) with the C# compiler that comes with Windows, so nothing newer than C# 5 in here.
 // For testing: Hearthenfell.exe --site http://127.0.0.1:8790/hearthenfell/ (this computer's own addresses only; saves go to a separate folder).
@@ -12,8 +14,12 @@ using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.IO.Compression;
+using System.Net;
+using System.Net.Http;
+using System.Net.NetworkInformation;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -25,8 +31,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyProduct("Hearthenfell")]
 [assembly: AssemblyCompany("InspiraPixel")]
 [assembly: AssemblyCopyright("InspiraPixel")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("2.0.0.0")]
+[assembly: AssemblyFileVersion("2.0.0.0")]
 
 static class Program
 {
@@ -62,7 +68,7 @@ static class Program
         Uri test;
         if (args.Length == 2 && args[0] == "--site" && Uri.TryCreate(args[1], UriKind.Absolute, out test) && test.IsLoopback) { site = test.AbsoluteUri; folder = Path.Combine(Path.GetTempPath(), "HearthenfellTest"); }
         bool first;
-        using (Mutex one = new Mutex(true, "Hearthenfell.InspiraPixel" + (folder.EndsWith("Test") ? ".Test" : ""), out first))
+        using (Mutex one = new Mutex(true, "Hearthenfell.InspiraPixel" + (folder.EndsWith("Test") ? ".Test" + new Uri(site).Port : ""), out first))
         {
             if (!first)                                    // already open: bring that one to the front
             {
@@ -79,24 +85,26 @@ static class Program
 
 class Game : Form
 {
-    readonly string site, folder, copy;
+    readonly string site, folder, copy, mark;
     readonly WebView2 web = new WebView2();
-    readonly System.Windows.Forms.Timer slow = new System.Windows.Forms.Timer();
     readonly Label words = new Label();
     static readonly Color Dark = Color.FromArgb(11, 7, 6);
     CoreWebView2Environment env;
-    bool full = true, shown, offline;
+    bool full = true, ready, answers, kept;                // ready: the page listens; answers: the site did, the last time it was asked; kept: the newest game is on the disk
+    byte[] page, showing, inside;                          // the newest game on this computer, the one on the screen, the one that came in the .exe
+    TaskCompletionSource<bool> wake = new TaskCompletionSource<bool>();
 
     public Game(string site, string folder)
     {
-        this.site = site; this.folder = folder; copy = Path.Combine(folder, "game.html");
+        this.site = site; this.folder = folder; copy = Path.Combine(folder, "game.html"); mark = Path.Combine(folder, "game.from");
         Text = "Hearthenfell"; BackColor = Dark; KeyPreview = true; StartPosition = FormStartPosition.Manual;
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         words.Dock = DockStyle.Fill; words.TextAlign = ContentAlignment.MiddleCenter; words.ForeColor = Color.FromArgb(185, 167, 139); words.BackColor = Dark; words.Font = new Font("Segoe UI", 14f); words.Text = "";
         web.Dock = DockStyle.Fill; web.DefaultBackgroundColor = Dark; web.Visible = false;
         Controls.Add(web); Controls.Add(words);
         Fit(Screen.FromPoint(Cursor.Position));
-        Shown += async delegate { await Open(); };
+        page = Newest();
+        Shown += async delegate { Updates(); await Open(); };   // (side by side: the newest version is often here before the window can show anything)
     }
 
     // Over the whole screen, or in a window (F11).
@@ -128,66 +136,121 @@ class Game : Form
         catch (Exception e) { MessageBox.Show(this, "Hearthenfell couldn't start.\n\n" + e.Message, "Hearthenfell"); Close(); return; }
 
         CoreWebView2 w = web.CoreWebView2; CoreWebView2Settings s = w.Settings;
-        s.UserAgent = s.UserAgent + " HearthenfellApp/1.0";  // (how the game knows: src/client/itch.js)
+        s.UserAgent = s.UserAgent + " " + AppName;  // (how the game knows: src/client/itch.js)
         s.AreDefaultContextMenusEnabled = false; s.AreBrowserAcceleratorKeysEnabled = false; s.IsStatusBarEnabled = false; s.IsZoomControlEnabled = false; s.IsPinchZoomEnabled = false; s.IsSwipeNavigationEnabled = false; s.AreDevToolsEnabled = false;
         w.WebMessageReceived += Said;
+        w.AddWebResourceRequestedFilter(site + "*", CoreWebView2WebResourceContext.Document);
+        w.WebResourceRequested += Serve;
         w.NavigationStarting += delegate(object o, CoreWebView2NavigationStartingEventArgs e) { if (!e.Uri.StartsWith(site, StringComparison.OrdinalIgnoreCase)) { e.Cancel = true; Out(e.Uri); } };
         w.NewWindowRequested += delegate(object o, CoreWebView2NewWindowRequestedEventArgs e) { e.Handled = true; Out(e.Uri); };
-        w.ContentLoading += delegate { slow.Stop(); };
         w.NavigationCompleted += Arrived;
-        w.WebResourceResponseReceived += Keep;
         w.ProcessFailed += delegate(object o, CoreWebView2ProcessFailedEventArgs e) { if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited || e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessUnresponsive) w.Reload(); };
-        w.DocumentTitleChanged += delegate { };
         await w.AddScriptToExecuteOnDocumentCreatedAsync("addEventListener('keydown',function(e){if(e.key==='F11'||(e.key==='Enter'&&e.altKey)){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)chrome.webview.postMessage('full')}},true)");
-        words.Text = "Getting the newest version…";
-        slow.Interval = 9000; slow.Tick += delegate { slow.Stop(); if (!shown) { w.Stop(); Offline(); } }; slow.Start();
         w.Navigate(site);
     }
 
-    // The game says: quit, or full (screen or window). Only its own page is listened to.
+    // The game says: quit, full (screen or window), or ready (to be told about a newer version). Only its own page is listened to.
     void Said(object o, CoreWebView2WebMessageReceivedEventArgs e)
     {
         if (!e.Source.StartsWith(site, StringComparison.OrdinalIgnoreCase)) return;
         string m; try { m = e.TryGetWebMessageAsString(); } catch (ArgumentException) { return; }
         if (m == "quit") Close();
+        else if (m == "ready") { ready = true; Tell(); }
         else if (m == "full") { full = !full; Fit(Screen.FromControl(this)); }
     }
 
     void Arrived(object o, CoreWebView2NavigationCompletedEventArgs e)
     {
-        slow.Stop();
-        if (e.IsSuccess) { shown = true; web.Visible = true; web.BringToFront(); web.Focus(); return; }
-        if (e.WebErrorStatus == CoreWebView2WebErrorStatus.OperationCanceled && (shown || offline)) return;
-        if (!shown) Offline();
+        if (e.IsSuccess) { web.Visible = true; web.BringToFront(); web.Focus(); }
+        else if (!web.Visible) words.Text = "Hearthenfell couldn't open. Close it (Alt and F4) and open it again.";
     }
 
-    // No answer from the site: the copy from last time (or the one that came inside the .exe), under the same address, so the progress is the same.
-    void Offline()
+    // ---- the game on this computer ----
+    // The page itself comes from here, never from the site; everything else (accounts, matches) goes to the site as always.
+    void Serve(object o, CoreWebView2WebResourceRequestedEventArgs e)
     {
-        if (offline) return; offline = true;
-        web.CoreWebView2.AddWebResourceRequestedFilter(site + "*", CoreWebView2WebResourceContext.Document);
-        web.CoreWebView2.WebResourceRequested += delegate(object o, CoreWebView2WebResourceRequestedEventArgs e)
-        {
-            byte[] page = null; try { if (File.Exists(copy)) page = File.ReadAllBytes(copy); } catch (IOException) { }
-            if (!Whole(page)) page = Unzip(Program.Inside("game.html.gz"));
-            e.Response = env.CreateWebResourceResponse(new MemoryStream(page), 200, "OK", "Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store");
-        };
-        words.Text = "No connection. Opening the copy on this PC…";
-        web.CoreWebView2.Navigate(site);
+        if (e.Request.Uri.Split('?', '#')[0] != site) return;
+        showing = page; ready = false;
+        e.Response = env.CreateWebResourceResponse(new MemoryStream(page), 200, "OK", "Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store");
     }
-
-    // The newest version came in: keep it for a day without internet.
-    async void Keep(object o, CoreWebView2WebResourceResponseReceivedEventArgs e)
+    // The copy that was kept, or the one inside the .exe. A copy kept by this same .exe is always the newer of the two (it came from the site
+    // later); one kept by another .exe may be older than what this one brought along.
+    byte[] Newest()
     {
-        if (offline || e.Request.Uri != site || e.Response.StatusCode != 200) return;
+        inside = Unzip(Program.Inside("game.html.gz"));
         try
         {
-            byte[] page;
-            using (Stream s = await e.Response.GetContentAsync()) using (MemoryStream m = new MemoryStream()) { if (s == null) return; await s.CopyToAsync(m); page = m.ToArray(); }
-            if (!Whole(page)) return;
-            string part = copy + ".new"; File.WriteAllBytes(part, page); if (File.Exists(copy)) File.Delete(copy); File.Move(part, copy);
+            if (!File.Exists(copy)) return inside;
+            byte[] had = File.ReadAllBytes(copy); if (!Whole(had)) return inside;
+            if (File.Exists(mark) && File.ReadAllText(mark) == Print(inside)) { kept = true; return had; }
+            return Number(had) >= Number(inside) ? had : inside;
         }
-        catch (Exception) { }                              // (nothing kept this time: the copy from before stays)
+        catch (IOException) { return inside; }
+        catch (UnauthorizedAccessException) { return inside; }
+    }
+    static Version Number(byte[] b)
+    {
+        const string sign = "const ARENA_VERSION = \""; string t = Encoding.UTF8.GetString(b); int i = t.IndexOf(sign, StringComparison.Ordinal); Version v;
+        if (i < 0) return new Version(0, 0); i += sign.Length; int j = t.IndexOf('"', i);
+        return j > i && Version.TryParse(t.Substring(i, j - i), out v) ? v : new Version(0, 0);
+    }
+    static string Print(byte[] b) { using (SHA256 h = SHA256.Create()) return BitConverter.ToString(h.ComputeHash(b)); }
+    static bool Same(byte[] a, byte[] b) { if (a == b) return true; if (a == null || b == null || a.Length != b.Length) return false; for (int i = 0; i < a.Length; i++) if (a[i] != b[i]) return false; return true; }
+
+    // ---- the newest one, while it's open ----
+    const string AppName = "HearthenfellApp/2.0";          // (how the game knows, and which one: src/client/itch.js)
+    HttpClient http;
+    async void Updates()
+    {
+        ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;   // TLS 1.2 (older .NET doesn't ask for it by itself)
+        http = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate }) { Timeout = TimeSpan.FromSeconds(60) };
+        http.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", AppName); http.DefaultRequestHeaders.TryAddWithoutValidation("Cache-Control", "no-cache");
+        NetworkChange.NetworkAddressChanged += delegate { wake.TrySetResult(true); };   // (a cable, a Wi-Fi: ask at once)
+        int often = new Uri(site).IsLoopback ? 4 : 20 * 60; DateTime last = DateTime.MinValue;
+        while (!IsDisposed)
+        {
+            if (!answers || (DateTime.UtcNow - last).TotalSeconds >= Math.Min(often, 60))   // (a computer whose network keeps changing: once a minute is plenty)
+            {
+                answers = await Ask(); if (IsDisposed) return;
+                if (answers) { last = DateTime.UtcNow; Tell(); if (!kept) { byte[] b = page; kept = await Task.Run(() => Keep(b)); } }
+            }
+            wake = new TaskCompletionSource<bool>();
+            await Task.WhenAny(wake.Task, Task.Delay(TimeSpan.FromSeconds(answers ? often : Math.Min(often, 10))));
+            if (wake.Task.IsCompleted) await Task.Delay(1000);   // (a connection that just came up needs a moment)
+        }
+    }
+    async Task<bool> Ask()
+    {
+        byte[] b;
+        try { b = await Task.Run(() => http.GetAsync(site).ContinueWith(t => t.Result.StatusCode == HttpStatusCode.OK ? t.Result.Content.ReadAsByteArrayAsync() : Task.FromResult<byte[]>(null)).Unwrap()); }
+        catch (Exception) { return false; }                // (no internet, or the site is down: the game goes on, and it asks again)
+        if (!Whole(b)) return false;                       // (half a page, or a hotel's "log in to the Wi-Fi" page)
+        if (!Same(b, page)) { page = b; kept = false; }
+        return true;
+    }
+    // Onto the disk, in one step: the old copy stays whole until the new one takes its place. A virus scanner looking at a file that was just
+    // written holds it for a moment (seen in a test: the new version was gone the next time), so it tries for about 20 seconds.
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool MoveFileEx(string from, string to, int how);
+    bool Keep(byte[] b)
+    {
+        string part = copy + ".new", sign = Print(inside); bool there = false;
+        for (int i = 0; i < 12; i++)
+        {
+            if (i > 0) Thread.Sleep(Math.Min(250 * i, 2500));
+            try
+            {
+                if (!there) { Directory.CreateDirectory(folder); File.WriteAllBytes(part, b); there = MoveFileEx(part, copy, 1 | 8); }   // (1: over the old one, 8: really on the disk)
+                if (there) { File.WriteAllText(mark, sign); return true; }
+            }
+            catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
+        return false;                                      // (a full disk, say: this one plays now, and it's kept the next time the site is asked)
+    }
+    // To the page: a newer game is here, or: the site answers (it may have started without).
+    void Tell()
+    {
+        if (!ready || !answers || web.CoreWebView2 == null) return;
+        try { web.CoreWebView2.PostWebMessageAsString(Same(page, showing) ? "online" : "new"); } catch (Exception) { }
     }
     static bool Whole(byte[] b)
     {
