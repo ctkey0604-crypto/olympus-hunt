@@ -1,6 +1,10 @@
 # Olympus Hunt on itch.io (https://inspirapixel.itch.io/olympus-hunt)
 
-Made 28 December 2026. Connor said yes to it the same day ("Put all three live"); `studio/` is InspiraPixel's own page (https://inspirapixel.itch.io), a draft until Connor says yes to that one.
+LIVE since 28 December 2026, with Connor's yes. So is InspiraPixel's own page, https://inspirapixel.itch.io (`studio/`: Edit theme for the banner, Edit profile for the text).
+
+**The way back**: the file from before (olympus-hunt-itch.zip) is still on the page, hidden: swap the "played in the browser" and "hide" ticks. The theme was itch.io's own (`#eeeeee`, `#ffffff`, `#222222`, `#fa5c5c`, no pictures). The texts from before are in `before.md`. The five old screenshots still stand after the six new ones: ask Connor before deleting them, no other copy is known.
+
+**Uploading through a browser tool**: itch.io's buttons make a file box and click it. Catch `HTMLInputElement.prototype.click` for file boxes, put the box in the page, and give it the file. Screenshots show only with Edit theme > Screenshots on Sidebar.
 
 **The game file.** `python game-src/build.py` makes `dist/itch.html`: zip it as `index.html` and upload it. It opens olympushunt.com in itch.io's own window by itself (`94_itch.js`), so players always
 get the newest game with multiplayer, and it needs no new upload for a new version. Put the site live first: the version before 1.2.2 shows its save list on arrival. Settings there: 960 x 540, fullscreen button on.
