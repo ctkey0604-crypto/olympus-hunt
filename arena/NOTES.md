@@ -16,6 +16,8 @@ handoffs below are history.**
 ## 0.20.0: light, fire and sound (LIVE since 29 December 2026, Worker b11edd8e-0a96-452f-8a02-aa6e8b3ef788; the way back is 0.19.2, Worker d4fc7a09-f0d6-438e-a3f0-4434944244b8: `npx wrangler rollback <id>`)
 
 
+On itch.io since the same day: the new `Hearthenfell-Windows.zip` (0.20.0; the same name replaces the old one and keeps its price, its Windows tick and the count) and two lines about the ray tracing. The browser file there is still 0.19.2: it goes on to the site, so it needs no upload. The page's pictures are still from before 0.20.0. (Chrome's upload tool takes 10 MB at a time: the zip went over in pieces, was joined on the page and compared by its SHA-256.)
+
 Connor: "don't compromise the shadows. I just want them to be more steady"; "ultra mode needs to be harder on hardware ... from an optimized but looking beautiful standpoint", "and have it scale linearly with high, medium, and low"; "the fireball gives off like a black disk instead of FX"; "add sound effects to make it more alive"; "look up ways to make the sound more atmospheric too"; "make the tree hitting sound more like wood"; "Mention the custom ray tracing".
 
 - **Steady** (`windows/test/shade_check.mjs`; dots that change with each step, Ultra: 465 in the live version, about 4 now, all your own shadow walking). The sunbeams lie on the ground; the picture is drawn wider than the screen (`X.room`); grass grows a little past the edges (its shadows popped in on the left); snow glitters in its own time, not by where you stand. Any dither goes by the GROUND (`uAt`), never by the screen.
