@@ -58,12 +58,12 @@ void main(){
 export const PEAK = HEAD + `
 uniform sampler2D uGeo, uMineGeo; uniform vec2 uAt; uniform vec3 uMineAt; out vec4 o;
 void main(){
-  ivec2 b = ivec2(gl_FragCoord.xy) * 8, z = textureSize(uGeo, 0), mz = textureSize(uMineGeo, 0); float top = 0.0;
+  ivec2 b = ivec2(gl_FragCoord.xy) * 8, z = textureSize(uGeo, 0), mz = textureSize(uMineGeo, 0); float top = 0.0, bare = 0.0;
   for (int j = 0; j < 8; j++) for (int i = 0; i < 8; i++) {
-    ivec2 q = b + ivec2(i, j); if (q.x >= z.x || q.y >= z.y) continue; vec4 g = texelFetch(uGeo, q, 0); int k = int(g.b * 255.0 / 32.0 + 0.5); if (g.a > 0.5 && (k == 1 || k == 2 || k == 4 || k == 6)) top = max(top, g.g);
-    if (uMineAt.z > 0.5) { ivec2 m = ivec2(vec2(q) + uAt - uMineAt.xy); if (m.x >= 0 && m.y >= 0 && m.x < mz.x && m.y < mz.y) { vec4 n = texelFetch(uMineGeo, m, 0); if (n.a > 0.5) top = max(top, n.g); } }
+    ivec2 q = b + ivec2(i, j); if (q.x >= z.x || q.y >= z.y) continue; vec4 g = texelFetch(uGeo, q, 0); int k = int(g.b * 255.0 / 32.0 + 0.5); if (g.a > 0.5 && (k == 1 || k == 2 || k == 4 || k == 6)) { top = max(top, g.g + 0.004); if (g.a > 0.9) bare = max(bare, g.g + 0.004); }
+    if (uMineAt.z > 0.5) { ivec2 m = ivec2(vec2(q) + uAt - uMineAt.xy); if (m.x >= 0 && m.y >= 0 && m.x < mz.x && m.y < mz.y) { vec4 n = texelFetch(uMineGeo, m, 0); if (n.a > 0.5) { top = max(top, n.g + 0.004); bare = max(bare, n.g + 0.004); } } }
   }
-  o = vec4(top, 0.0, 0.0, 1.0);
+  o = vec4(top, bare, 0.0, 1.0);      // (red: all of it, green: without the grass, 0: nothing at all)
 }`;
 
 // 2. LIGHT. For each pixel: where on the ground it stands, how high it is and which way it faces; then the sky, the sun with its long shadows, and every
@@ -84,15 +84,16 @@ float reach(vec3 from, vec3 to, float skip, int steps, float jit){
 // goes toward the sun a pixel at a time and looks whether something's there: a tree's own crown and trunk, blown by the wind, a fighter in the middle of a swing. What can't be seen from here
 // (behind something, or off the picture) is taken from its footprint instead. 1: in the sun.
 // (Before 28 Dec it felt its way through the footprints in a few long steps, with a dot pattern to hide the gaps: speckled bands, people with wedges for shadows, and a second shadow painted on the ground.)
-uniform sampler2D uMineGeo, uPeak; uniform float uSkip; uniform vec3 uMineAt; uniform int uRays, uCastSteps; uniform float uStride, uFleck, uRim, uAo; uniform int uPrizes; uniform vec4 uPrize[12];
-float cast(vec2 w, vec3 d){
-  vec2 o = w - uAt, v = vec2(d.x, d.y - d.z), inv = vec2(abs(v.x) > 0.0001 ? 1.0 / v.x : 100000.0, abs(v.y) > 0.0001 ? 1.0 / v.y : 100000.0), ahead = vec2(v.x > 0.0 ? 8.0 : 0.0, v.y > 0.0 ? 8.0 : 0.0);      // (on the picture a ray is a straight line too: v)
-  for (int i = 0; i < uCastSteps; i++) {
-    float t = 1.5 + float(i) * uStride; vec2 p = w + d.xy * t; float z = d.z * t; if (z > 62.0) break; vec2 at = floor(vec2(p.x, p.y - z)); ivec2 s = ivec2(at - uAt), n = textureSize(uGeo, 0); bool blind = s.x < 0 || s.y < 0 || s.x >= n.x || s.y >= n.y;
-    if (uSkip > 0.5 && !blind) { ivec2 b = s / 8; if (texelFetch(uPeak, b, 0).r * 255.0 < z - 3.5) { vec2 out_ = abs((vec2(b) * 8.0 + ahead - o) * inv); i += max(0, int(ceil((min(out_.x, out_.y) - t) / uStride - 0.001)) - 1); continue; } }      // (nothing here comes up to the ray: on to the next block)
+uniform int uSteps_; uniform vec4 uStep[16]; uniform sampler2D uMineGeo, uPeak; uniform float uSkip; uniform vec3 uMineAt; uniform int uRays, uCastSteps, uFireRays, uStand; uniform float uFine, uSpread, uFlame, uStride, uFleck, uRim, uAo; uniform int uPrizes; uniform vec4 uPrize[12];
+// (z0: how high over the ground it begins, t0: how far off it starts to look, so nothing shades itself)
+float cast(vec2 w, vec3 d, float z0, float t0, float most, int steps, bool grassy){
+  vec2 o = w - uAt - vec2(0.0, z0), v = vec2(d.x, d.y - d.z), inv = vec2(abs(v.x) > 0.0001 ? 1.0 / v.x : 100000.0, abs(v.y) > 0.0001 ? 1.0 / v.y : 100000.0), ahead = vec2(v.x > 0.0 ? 8.0 : 0.0, v.y > 0.0 ? 8.0 : 0.0);      // (on the picture a ray is a straight line too: v)
+  for (int i = 0; i < steps; i++) {
+    float t = t0 + float(i) * uStride; vec2 p = w + d.xy * t; float z = z0 + d.z * t; if (z > 62.0 || t > most) break; vec2 at = floor(vec2(p.x, p.y - z)); ivec2 s = ivec2(at - uAt), n = textureSize(uGeo, 0); bool blind = s.x < 0 || s.y < 0 || s.x >= n.x || s.y >= n.y;
+    if (uSkip > 0.5 && !blind) { ivec2 b = s / 8; vec4 pk = texelFetch(uPeak, b, 0); float top = grassy ? pk.r : pk.g; if (top < 0.002 || top * 255.0 < z - 2.5) { vec2 out_ = abs((vec2(b) * 8.0 + ahead - o) * inv); i += max(0, int(ceil((min(out_.x, out_.y) - t) / uStride - 0.001)) - 1); continue; } }      // (nothing here comes up to the ray: on to the next block)
     if (!blind) {
       vec4 g = texelFetch(uGeo, s, 0); int k = int(g.b * 255.0 / 32.0 + 0.5);
-      if (g.a > 0.5 && (k == 1 || k == 2 || k == 4 || k == 6)) { float off = at.y + g.g * 255.0 - p.y + 0.5, thick = k == 2 ? (z > 13.0 ? 2.4 : 0.9) : k == 4 ? 1.0 : 1.7; if (abs(off) <= thick) { if (k != 2 || z <= 13.0) return 0.0; return uFleck > 0.0 && noise(vec2(w.x * 0.30 + sin(uT * 0.9 + w.y * 0.05) * 0.5, w.y * 0.42 + uT * 0.12)) > 0.80 - 0.10 * uFleck ? 0.62 : 0.0; } if (off > thick) blind = true; }
+      if (g.a > (grassy ? 0.5 : 0.9) && (k == 1 || k == 2 || k == 4 || k == 6)) { float off = at.y + g.g * 255.0 - p.y + 0.5, thick = k == 2 ? (z > 13.0 ? 2.4 : 0.9) : k == 4 ? 1.0 : 1.7; if (abs(off) <= thick) { if (k != 2 || z <= 13.0) return 0.0; return uFleck > 0.0 && noise(vec2(w.x * 0.30 + sin(uT * 0.9 + w.y * 0.05) * 0.5, w.y * 0.42 + uT * 0.12)) > 0.80 - 0.10 * uFleck ? 0.62 : 0.0; } if (off > thick) blind = true; }
     }
     if (uMineAt.z > 0.5) { ivec2 m = ivec2(at - uMineAt.xy), mn = textureSize(uMineGeo, 0); if (m.x >= 0 && m.y >= 0 && m.x < mn.x && m.y < mn.y) { vec4 g = texelFetch(uMineGeo, m, 0); if (g.a > 0.5 && g.b > 0.4 && g.b < 0.6 && abs(at.y + g.g * 255.0 - p.y + 0.5) <= 1.0) return 0.0; } }
     if (blind) { vec4 f = feet(p); if (f.r > z + 1.0 && f.r > 2.0) return 0.0; if (f.b > 5.0 && z > f.g + 1.0 && z < f.b - 2.0) return 0.0; }
@@ -100,10 +101,17 @@ float cast(vec2 w, vec3 d){
   return 1.0;
 }
 // the sun isn't a point: from a few places on it, so that the farther a shadow falls the softer its edge
-float sunOn(vec2 w){
+// (spread: how wide it is. mix_: from 0 to 1, a little different at every dot of the GROUND, so the few rays blend into one soft edge instead of steps, and it lies still as you walk)
+float sunOn(vec2 w, float mix_, float z0, float t0, int uRays){
   vec2 f = normalize(uSunDir.xy); float up = min(uSunDir.z / length(uSunDir.xy), 1.2), sum = 0.0; up = max(up, 0.36);
-  for (int r = 0; r < uRays; r++) { float a = uRays > 1 ? (float(r) / float(uRays - 1) - 0.5) * 2.0 : 0.0, b = uRays > 3 ? (float((r * 2) % uRays) / float(uRays - 1) - 0.5) * 2.0 : 0.0; sum += cast(w, vec3(normalize(f + vec2(-f.y, f.x) * a * 0.050), up + b * 0.045)); }
+  for (int r = 0; r < uRays; r++) { float n = float(uRays), a = uRays > 1 ? ((float(r) + mix_) / n - 0.5) * 2.0 : 0.0, b = uRays > 3 ? ((float((r * 2) % uRays) + 1.0 - mix_) / n - 0.5) * 2.0 : 0.0; sum += cast(w, vec3(normalize(f + vec2(-f.y, f.x) * a * uSpread), up + b * uSpread * 0.9), z0, t0, 999.0, uCastSteps, true); }
   return sum / float(uRays);
+}
+// THE SAME BY FIRELIGHT: whoever stands by a Hearth throws the shadow of what they are, sword and all, not a blob. A flame is wide, so close by the shadow is sharp and far off it's soft.
+float fireOn(vec2 w, vec3 l, int n, float mix_){
+  vec2 to = l.xy - w; float L = length(to); if (L < 23.0) return 1.0; vec2 side = vec2(-to.y, to.x) / L; float s = 0.0;
+  for (int r = 0; r < n; r++) { float k = n > 1 ? ((float(r) + mix_) / float(n) - 0.5) * 2.0 : 0.0; vec2 q = to + side * k * uFlame; float far = length(q); s += cast(w, vec3(q / far, (l.z + k * 1.5) / far), 0.0, 1.5, far - 21.0, int(max(0.0, far - 21.0) / uStride) + 1, false); }      // (21: the last bit is the fire's own ring of stones)
+  return s / float(n);
 }
 // where a thing meets the ground it's a little darker, all round
 float corner(vec2 w){ float s = 0.0; for (int i = 0; i < 8; i++) { float a = float(i) * 0.7854; vec2 o = vec2(cos(a), sin(a) * 0.7); vec4 n = feet(w + o * 2.5), f = feet(w + o * 5.5); s += step(6.0, n.r) * 0.6 + step(6.0, f.r) * 0.4; } return s / 8.0; }
@@ -130,11 +138,12 @@ float shore(ivec2 q){
   return best;
 }
 void main(){
-  ivec2 q = ivec2(gl_FragCoord.xy); vec4 c = texelFetch(uCol, q, 0); if (c.a < 0.02 || float(q.x) < uSeen.x - 24.0 || float(q.y) < uSeen.y - 24.0 || float(q.x) > uSeen.z + 24.0 || float(q.y) > uSeen.w + 24.0) {   // (off the screen only its shape is needed; and a little light, for the glow)
+  vec2 fc = gl_FragCoord.xy / uFine; ivec2 q = ivec2(fc); vec2 sub = uFine > 1.5 ? fract(fc) - 0.5 : vec2(0.0); vec4 c = texelFetch(uCol, q, 0); if (c.a < 0.02 ||      // (sub: where in the art's dot this dot of light is: on Ultra the light is finer than the drawing)
+     float(q.x) < uSeen.x - 24.0 || float(q.y) < uSeen.y - 24.0 || float(q.x) > uSeen.z + 24.0 || float(q.y) > uSeen.w + 24.0) {   // (off the screen only its shape is needed; and a little light, for the glow)
      oCol = vec4(0); oGlow = vec4(0); return; }
   vec3 raw = c.rgb / max(c.a, 0.001); vec4 g = texelFetch(uGeo, q, 0); float coal = 0.0;
   if (uLowK > 0.0 && g.a < 0.9) { vec4 d = texelFetch(uLow, q, 0); raw = raw * (1.0 - d.a) + d.rgb; coal = d.a * smoothstep(0.75, 0.95, max(d.r, d.b)) * smoothstep(0.45, 0.65, 1.0 - min(d.r, min(d.g, d.b))); }      // what lies on the ground; coals in it still glow
-  vec3 base = lin(raw); vec2 w = vec2(q) + uAt; float dith = bayer(q + ivec2(mod(uAt, 8.0)));
+  vec3 base = lin(raw); vec2 w = vec2(q) + uAt; float dith = bayer(ivec2(gl_FragCoord.xy) + ivec2(mod(uAt * uFine, 8.0)));
   int kind = uOver == 1 ? 1 : int(g.b * 255.0 / 32.0 + 0.5); int nn = int(g.r * 255.0 + 0.5); vec3 N = vec3(float(nn >> 4) / 7.5 - 1.0, float(nn & 15) / 7.5 - 1.0, 0.0);
   float h = g.g * 255.0; float mx = max(raw.r, max(raw.g, raw.b)), mn = min(raw.r, min(raw.g, raw.b)), sat = mx > 0.0 ? (mx - mn) / mx : 0.0;
   float self = coal * 0.8;
@@ -147,13 +156,14 @@ void main(){
   if (kind == 0 && uWetK > 0.0) { float low = noise(w * vec2(0.026, 0.050) + 60.0) * 0.72 + noise(w * vec2(0.09, 0.16) + 11.0) * 0.28; pool = smoothstep(0.90 - 0.19 * uWetK, 0.925 - 0.19 * uWetK, low + (dith - 0.5) * 0.015); }
   if (wet) { float r1 = noise(vec2(w.x * 0.16 + uT * 0.5, w.y * 0.42 - uT * 0.35)), r2 = noise(vec2(w.x * 0.3 - uT * 0.7, w.y * 0.8 + uT * 0.4)); N = vec3((r1 - 0.5) * 0.9, (r2 - 0.5) * 0.9, 0.0); h = 0.0; }
   N.z = sqrt(max(0.04, 1.0 - dot(N.xy, N.xy))); N = normalize(N);
-  vec3 P = vec3(w.x + 0.5, w.y + 0.5 + h, h); if (wet) P.z = 0.0; float skip = h > 0.0 || kind > 0 ? 9.0 : 2.5;
+  vec3 P = vec3(w.x + 0.5 + sub.x, w.y + 0.5 + h + sub.y, h); if (wet) P.z = 0.0; float skip = h > 0.0 || kind > 0 ? 9.0 : 2.5;
   // the sky, and clouds drifting over
   float cloud = uCloud > 0.0 ? smoothstep(0.42, 0.62, fbm(P.xy * 0.0062 + vec2(uT * 0.021, uT * 0.009))) * uCloud : 0.0;
   float ao = kind == 0 ? 1.0 : mix(0.82, 1.0, smoothstep(0.0, 9.0, h));
   vec3 sky = uSky * (0.80 + 0.20 * N.z) * ao; vec3 sum = sky;
   // the sun (or the moon)
-  bool flat0 = kind == 0 || wet; float sun = uRays > 0 && flat0 ? sunOn(w + 0.5) : uSunSteps > 0 ? sunny(P, flat0 ? 2.0 : 10.0, uRays > 0 ? 0.5 : dith) : 1.0; if (uAo > 0.0 && flat0) sum *= 1.0 - uAo * corner(w + 0.5); float face = max(0.0, dot(N, normalize(uSunDir))); if (kind == 0) face = mix(face, normalize(uSunDir).z, 0.6);
+  bool flat0 = kind == 0 || wet; // (what stands gets its shadows the same way: they climb up walls and over people with the outline of whatever throws them)
+  int many = flat0 ? uRays : kind != 5 && uOver == 0 ? uStand : 0; float sun = many > 0 ? sunOn(flat0 ? w + 0.5 + sub : P.xy, dith, flat0 ? 0.0 : h, flat0 ? 1.5 : kind == 2 ? 15.0 : 10.0, many) : uSunSteps > 0 ? sunny(P, flat0 ? 2.0 : 10.0, uRays > 0 ? 0.5 : dith) : 1.0; if (uAo > 0.0 && flat0) sum *= 1.0 - uAo * corner(w + 0.5 + sub); float face = max(0.0, dot(N, normalize(uSunDir))); if (kind == 0) face = mix(face, normalize(uSunDir).z, 0.6);
   if (kind == 2) { sun = mix(sun, 1.0, 0.30 * smoothstep(16.0, 44.0, h)); face = face * 1.25 + 0.10; }
   float steel = uRich > 0.0 && uOver == 0 && (kind == 4 || kind == 1) ? smoothstep(0.20, 0.08, sat) * smoothstep(0.50, 0.72, mx) : 0.0; vec3 gleams = vec3(0);      // (blades and helmets catch every light)
   float day = sun * (1.0 - cloud); sum += uSun * face * day; sum += uBolt * vec3(0.75, 0.85, 1.1) * (0.35 + 0.65 * max(0.0, dot(N, normalize(vec3(0.45, -0.2, 0.7)))));
@@ -168,7 +178,7 @@ void main(){
     fall = floor(fall * 15.0 + (dith - 0.5) * 0.9 + 0.5) / 15.0; if (fall <= 0.0 && !wet) continue;
     vec3 dir = normalize(vec3(d.xy, d.z)); float diff = kind == 0 ? 0.42 + 0.58 * max(0.0, dot(N, normalize(vec3(dir.xy, 0.75)))) : 0.12 + 0.95 * max(0.0, dot(N, dir));
     if (uOver == 1) diff = 0.85;
-    float open = uLit[i].a > 0.5 && uSteps > 0 && uOver == 0 ? reach(vec3(P.xy, P.z + 1.0), l, skip, uSteps, dith) : 1.0;
+    float open = uLit[i].a > 0.5 && uFireRays > 0 && flat0 && len > 12.0 ? fireOn(w + 0.5 + sub, l, fall * max(uLit[i].r, max(uLit[i].g, uLit[i].b)) > 0.10 ? uFireRays : 1, dith) : uLit[i].a > 0.5 && uSteps > 0 && uOver == 0 ? reach(vec3(P.xy, P.z + 1.0), l, skip, uSteps, dith) : 1.0;
     if (wet && d.y < 2.0) { float wob = (noise(vec2(w.y * 0.5 - uT * 2.2, l.x)) - 0.5) * 7.0; float s = exp(-abs(d.x + wob) * 0.42) * max(0.0, 1.0 + d.y / (R * 0.9)); shine += uLit[i].rgb * step(dith * 0.9, s) * s * 0.55; }
     fire += uLit[i].rgb * fall * diff * mix(0.06, 1.0, open); if (steel > 0.0) gleams += uLit[i].rgb * fall * open * pow(max(0.0, dot(N, normalize(dir + vec3(0.0, 0.0, 1.0)))), 9.0);
   }
@@ -190,7 +200,8 @@ void main(){
     }
     vec3 deep = body * (uSky * 0.55 + uSun * 0.18 * day) * (1.0 + 0.35 * uRich); shine *= 1.0 + 0.4 * uRich; float glint = step(0.905 + dith * 0.05, noise(vec2(w.x * 0.21 + uT * 0.32, w.y * 0.75 - uT * 0.21))) * day; col = deep + base * fire * 0.35 + shine + uSun * glint * 0.42 + uSky * 0.10 * step(0.72, noise(vec2(w.x * 0.1 - uT * 0.2, w.y * 0.55 + uT * 0.12))); col += foam * (uSky * 0.62 + uSun * 0.40 * day + fire * 0.5); }
   if (wet || pool > 0.0) {
-    float ring = uRain > 0.0 ? rings(w, 11.0, 1.5, 0.15 + 0.4 * uRain) : wet ? rings(w, 34.0, 0.32, 0.16) : 0.0; vec4 im = mirror(q, w, (noise(vec2(w.y * 0.35 - uT * 1.3, w.x * 0.05)) - 0.5) * (wet ? 3.4 : 1.6) + ring * 2.0);
+    float ring = uRain > 0.0 ? rings(w, 11.0, 1.5, 0.15 + 0.4 * uRain) : wet ? rings(w, 34.0, 0.32, 0.16) : 0.0; for (int i = 0; i < uSteps_; i++) { vec2 d = (w - uStep[i].xy) * vec2(1.0, 1.7); float far = length(d), k = uStep[i].z; if (far < 24.0) ring = max(ring, (step(abs(far - 2.0 - k * 19.0), 0.7) + 0.6 * step(abs(far - 1.0 - k * 11.0), 0.6)) * (1.0 - k) * uStep[i].w); }      // (and rings where feet come down)
+    vec4 im = mirror(q, w, (noise(vec2(w.y * 0.35 - uT * 1.3, w.x * 0.05)) - 0.5) * (wet ? 3.4 : 1.6) + ring * 2.0);
     vec3 up = uSky * 0.42 + uSun * day * 0.10 + uBolt * vec3(0.5, 0.6, 0.8); vec3 lookAt = im.a > 0.5 ? im.rgb * (im.a > 1.5 ? vec3(1.3) : (uSky * 0.7 + uSun * 0.35 + fire * 0.6)) : up * vec3(0.62, 0.74, 0.86);
     if (wet) col = mix(col, lookAt, im.a > 0.5 ? 0.52 : 0.0) + ring * (uSky * 0.5 + uSun * 0.2);
     else { vec3 gleam = vec3(0); for (int i = 0; i < uN; i++) { vec2 d = uPos[i].xy - w; if (d.y > 2.0 || -d.y > uPos[i].w || abs(d.x) > 10.0) continue; gleam += uLit[i].rgb * exp(-abs(d.x + (noise(vec2(w.y * 0.5 - uT * 1.4, uPos[i].x)) - 0.5) * 4.0) * 0.5) * max(0.0, 1.0 + d.y / uPos[i].w) * 0.5; } col = mix(col, mix(base * sum * 0.55, lookAt, 0.5) + gleam + ring * (uSky * 0.55 + uSun * 0.25 + fire * 0.4), pool * 0.92); }
@@ -203,8 +214,8 @@ void main(){
 
 // (your own fighter has a picture of their own: what shines in it is added to the world's glow, where they stand)
 export const PUT = HEAD + `
-uniform sampler2D uTex; uniform ivec2 uOff; out vec4 o;
-void main(){ ivec2 q = ivec2(gl_FragCoord.xy) - uOff, z = textureSize(uTex, 0); o = q.x < 0 || q.y < 0 || q.x >= z.x || q.y >= z.y ? vec4(0) : vec4(texelFetch(uTex, q, 0).rgb, 0.0); }`;
+uniform sampler2D uTex; uniform ivec2 uOff; uniform float uFine; out vec4 o;
+void main(){ ivec2 q = ivec2(gl_FragCoord.xy / uFine) - uOff, z = textureSize(uTex, 0); o = q.x < 0 || q.y < 0 || q.x >= z.x || q.y >= z.y ? vec4(0) : vec4(texelFetch(uTex, q, 0).rgb, 0.0); }`;
 // 3. GLOW: what shines, spread out softly (twice smaller, across, then down)
 export const BLUR = HEAD + `
 in vec2 uv; uniform sampler2D uTex; uniform vec2 uStep; out vec4 o;
@@ -222,17 +233,38 @@ void main(){
   float edge = smoothstep(0.15, 0.6, sum) * smoothstep(1.0, 0.72, sum); o = vec4(vec3(edge * smoothstep(0.52, 0.80, bands)), 1.0);
 }`;
 
+// FIRELIGHT IN THE AIR: smoke and damp near a fire catch its light, and whoever stands in it leaves a dark shaft behind them. Half size (it's soft anyway), and it lies still on the ground.
+export const AIR = HEAD + `
+#define MOST 28
+uniform sampler2D uFeet; uniform vec4 uSeen; uniform vec2 uAt, uFeetAt; uniform float uT; uniform int uN, uAirSteps; uniform vec4 uPos[MOST], uLit[MOST]; out vec4 o;
+void main(){
+  vec2 px = floor(gl_FragCoord.xy) * 2.0, w = px + uAt + vec2(1.0, 9.0); if (px.x < uSeen.x - 4.0 || px.y < uSeen.y - 4.0 || px.x > uSeen.z + 4.0 || px.y > uSeen.w + 4.0) { o = vec4(0); return; }
+  float mix_ = bayer(ivec2(gl_FragCoord.xy) + ivec2(mod(uAt * 0.5, 8.0))); vec3 sum = vec3(0);
+  for (int i = 0; i < uN; i++) {
+    vec2 d = uPos[i].xy - w; float len = length(d * vec2(1.0, 1.25)), R = uPos[i].w * 1.05, fall = 1.0 - len / R; if (fall <= 0.0) continue; fall = fall * fall * (0.35 + 0.65 * fall);
+    float open = 1.0; if (uLit[i].a > 0.5 && len > 16.0) { float far = length(d); for (int k = 0; k < uAirSteps; k++) { float t = (float(k) + mix_) / float(uAirSteps), z = mix(7.0, uPos[i].z, t); vec2 p = w + d * t * (1.0 - 12.0 / far); float h = texture(uFeet, (p - uFeetAt) * 0.5 / vec2(textureSize(uFeet, 0))).r * 63.75; open *= 1.0 - 0.62 * smoothstep(-2.0, 2.0, h - z); } }
+    sum += uLit[i].rgb * fall * open;
+  }
+  float dust = 0.35 + 0.9 * fbm(w * vec2(0.021, 0.034) + vec2(uT * 0.055, -uT * 0.075)); o = vec4(sum * dust, 1.0);
+}`;
+
 // 4. TOGETHER: the world, what flies over it, embers, glow and mist, then the colours of the hour. Still on the small picture; once for the
 // world and once for your own fighter (uPart 1), who stands at a place of their own between two of its pixels.
 export const GRADE = HEAD + `
-uniform sampler2D uWorld, uOverT, uGlow, uBits, uBeam, uGeo; uniform float uRain, uBeamK, uFog; uniform vec3 uBeamCol, uRainCol, uSmokeCol; uniform vec4 uSmoke[8]; uniform int uSmokes; uniform vec2 uAt, uSize; uniform vec4 uSeen; uniform ivec2 uOff; uniform int uPart; uniform float uT, uMist, uGrey, uGlowK, uSatur, uContrast, uEdge; uniform vec3 uLift, uGain, uMistCol;
+uniform sampler2D uWorld, uOverT, uGlow, uBits, uBeam, uGeo, uAir; uniform int uPuffs; uniform vec4 uPuff[32], uPuffC[32]; uniform float uAirK, uRain, uBeamK, uFog; uniform vec3 uBeamCol, uRainCol, uSmokeCol; uniform vec4 uSmoke[8]; uniform int uSmokes; uniform vec2 uAt, uSize; uniform vec4 uSeen; uniform ivec2 uOff; uniform int uPart; uniform float uFine, uT, uMist, uGrey, uGlowK, uSatur, uContrast, uEdge; uniform vec3 uLift, uGain, uMistCol;
 out vec4 o;
 void main(){
-  ivec2 me = ivec2(gl_FragCoord.xy), q = me + uOff; vec4 m = texelFetch(uWorld, me, 0); if (m.a < 0.004) { o = vec4(0); return; } vec3 c = m.rgb / m.a; float dith = bayer(q + ivec2(mod(uAt, 8.0)));
+  ivec2 me = ivec2(gl_FragCoord.xy), q = uPart == 1 ? me + uOff : ivec2(gl_FragCoord.xy / uFine), oq = uPart == 1 ? q * int(uFine) : me; vec4 m = texelFetch(uWorld, me, 0);      // (q: which dot of the art, oq: which dot of the light)
+  if (m.a < 0.004) { o = vec4(0); return; } vec3 c = m.rgb / m.a; float dith = bayer(oq + ivec2(mod(uAt * uFine, 8.0))); vec2 fq = uPart == 1 ? vec2(q) + 0.5 : gl_FragCoord.xy / uFine;
   // (rain, fog and mist go easy on anybody standing in them: nobody is ever harder to see for the weather)
   float see = uPart == 1 ? 0.35 : int(texelFetch(uGeo, q, 0).b * 255.0 / 32.0 + 0.5) == 4 ? 0.35 : 1.0; bool inside = q.x >= 0 && q.y >= 0 && q.x < int(uSize.x) && q.y < int(uSize.y); vec3 gl = vec3(0);
-  if (inside) { vec4 ov = texelFetch(uOverT, q, 0); c = c * (1.0 - ov.a) + ov.rgb; vec4 bits = texelFetch(uBits, q, 0); c = c * (1.0 - bits.a) + bits.rgb; vec2 gz = vec2(textureSize(uGlow, 0)) * 2.0; gl = texture(uGlow, (vec2(q) + 0.5) / gz).rgb * (uPart == 1 ? 0.5 : 1.0); c += gl * uGlowK;
-    if (uBeamK > 0.0) { float b = texture(uBeam, (vec2(q) + 0.5) / (vec2(textureSize(uBeam, 0)) * 2.0)).r; b = floor(b * 9.0 + dith) / 9.0 * uBeamK; c = c * (1.0 + b * vec3(1.05, 0.80, 0.30)) + uBeamCol * b * 0.012; }
+  if (inside) { vec2 gz = vec2(textureSize(uGlow, 0)) * 2.0; gl = texture(uGlow, fq / gz).rgb * (uPart == 1 ? 0.5 : 1.0);
+    // puffs of smoke: billows with a lit side and a dark one, frayed by the air, instead of flat patches. Under the flames, never over them
+    for (int i = 0; i < uPuffs; i++) { vec4 p = uPuff[i]; vec2 at = fq + uAt - p.xy, d = at / p.z; float qq = dot(d, d); if (qq > 1.9) continue; float n = fbm(at * (1.9 / (p.z + 3.0)) + p.w * 7.3 + vec2(uT * 0.10, -uT * 0.28));
+      float s = smoothstep(0.05, 0.85, 0.82 - qq * 0.80 + (n - 0.5) * 3.0); s = floor(s * 7.0 + dith) / 7.0; float l = 0.95 + 0.7 * clamp(-d.y * 0.6 - d.x * 0.35 + (n - 0.5) * 1.6, -0.6, 0.8); c = mix(c, (0.10 + uPuffC[i].rgb * 1.7) * uSmokeCol * 1.5 * l + gl * 0.9, s * uPuffC[i].a * see); }
+    vec4 ov = texelFetch(uOverT, oq, 0); c = c * (1.0 - ov.a) + ov.rgb; vec4 bits = texelFetch(uBits, oq, 0); c = c * (1.0 - bits.a) + bits.rgb; c += gl * uGlowK;
+    if (uBeamK > 0.0) { float b = texture(uBeam, fq / (vec2(textureSize(uBeam, 0)) * 2.0)).r; b = floor(b * 9.0 + dith) / 9.0 * uBeamK; c = c * (1.0 + b * vec3(1.05, 0.80, 0.30)) + uBeamCol * b * 0.012; }
+    if (uAirK > 0.0) { vec3 air = texture(uAir, fq / (vec2(textureSize(uAir, 0)) * 2.0)).rgb; c += air * uAirK * see / (1.0 + 1.6 * dot(c, vec3(0.3, 0.59, 0.11))); }
     // smoke going up from every hearth, warm at the foot of it, torn by the wind; thin, and thinner over anybody
     for (int i = 0; i < uSmokes; i++) { vec4 s = uSmoke[i]; vec2 w = vec2(q) + uAt; float up = s.y - w.y; if (up < 9.0 || up > 104.0) continue; float k = up / 104.0, cx = s.x + up * k * 0.42 + sin(uT * 0.6 + up * 0.05 + s.w) * k * 6.0, wide = 3.5 + up * 0.17, off = abs(w.x - cx) / wide; if (off > 1.2) continue;
       float n = fbm(vec2((w.x - cx) * 0.105 + s.w, (w.y + uT * 19.0) * 0.068)), d = smoothstep(0.34, 0.66, n * (1.22 - off * off * 0.85)) * smoothstep(9.0, 24.0, up) * (1.0 - k) * s.z; d = floor(d * 5.0 + dith) / 5.0; c = mix(c, uSmokeCol + vec3(0.62, 0.25, 0.07) * exp(-up * 0.050) + gl * 0.7, d * 0.50 * see); }
@@ -247,18 +279,18 @@ void main(){
 }`;
 // and onto the real screen, a whole number of times bigger
 export const SHOW = HEAD + `
-uniform sampler2D uWorld, uMine, uUi, uMyUi; uniform vec2 uScreen, uPut, uPutMine; uniform float uScale, uHave; out vec4 o;
+uniform sampler2D uWorld, uMine, uUi, uMyUi; uniform vec2 uScreen, uPut, uPutMine; uniform float uScale, uHave, uFine; out vec4 o;
 vec4 pick(sampler2D s, vec2 px){ ivec2 q = ivec2(floor(px)); ivec2 z = textureSize(s, 0); return q.x < 0 || q.y < 0 || q.x >= z.x || q.y >= z.y ? vec4(0) : texelFetch(s, q, 0); }
 void main(){
-  vec2 px = vec2(gl_FragCoord.x, uScreen.y - gl_FragCoord.y), a = (px - uPut) / uScale; vec3 s = pick(uWorld, a).rgb;
+  vec2 px = vec2(gl_FragCoord.x, uScreen.y - gl_FragCoord.y), a = (px - uPut) / uScale; vec3 s = pick(uWorld, a * uFine).rgb;
   if (uHave > 0.5) { vec2 b = (px - uPutMine) / uScale; vec4 m = pick(uMine, b); s = s * (1.0 - m.a) + m.rgb; vec4 mu = pick(uMyUi, b); s = s * (1.0 - mu.a) + mu.rgb; }
   vec4 u = pick(uUi, a); o = vec4(s * (1.0 - u.a) + u.rgb, 1.0);
 }`;
 
 // 5. BITS: embers, sparks, leaves, snow, sand, fireflies: thousands of small squares.
 export const BITS_V = `#version 300 es
-layout(location=0) in vec4 a; layout(location=1) in vec4 b; uniform vec2 uAt, uSize; out vec4 c;
-void main(){ vec2 p = floor(a.xy - uAt) + 0.5 * mod(a.z, 2.0); gl_Position = vec4(p.x / uSize.x * 2.0 - 1.0, p.y / uSize.y * 2.0 - 1.0, 0.0, 1.0); gl_PointSize = a.z; c = b; }`;
+layout(location=0) in vec4 a; layout(location=1) in vec4 b; uniform vec2 uAt, uSize; uniform float uFine; out vec4 c;
+void main(){ vec2 p = floor(a.xy - uAt) + 0.5 * mod(a.z, 2.0); gl_Position = vec4(p.x / uSize.x * 2.0 - 1.0, p.y / uSize.y * 2.0 - 1.0, 0.0, 1.0); gl_PointSize = a.z * uFine; c = b; }`;
 export const BITS_F = `#version 300 es
 precision highp float; in vec4 c; layout(location=0) out vec4 o; layout(location=1) out vec4 g; uniform float uLitK; uniform vec3 uAmb;
 void main(){ float self = step(1.0, c.a); float al = self > 0.5 ? c.a - 1.0 : c.a; vec3 k = self > 0.5 ? c.rgb * 1.5 : c.rgb * uAmb; o = vec4(k * al, al); g = vec4(self > 0.5 ? c.rgb * al * 0.9 : vec3(0), 0.0); }`;

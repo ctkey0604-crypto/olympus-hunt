@@ -425,7 +425,7 @@ export function drawWorld(V, m, cam, fx, o) {
       ctx.globalAlpha = 1;
     }
   }
-  if (Land.soft) drawPrints(ctx, t, inView);
+  if (Land.soft) drawPrints(ctx, t, inView); else if (X && V.weather && V.weather.wet > 0.25) drawPrints(X.low, t, inView, true);      // (Windows: feet leave marks in the mud when it has rained)
   // the ashes of a Hearth that's out, with the time until it lights again
   for (const tm of m.teams) if (!tm.hearth) {
     const f = map.forts[tm.id];

@@ -67,7 +67,7 @@ export function drawScorch(ctx, x, y, r, kind = 0) {
     return d > 0.55 && small > 0.72 ? [58, 44, 38, al * 200] : [24, 16, 13, al * 190];
   }); ctx.drawImage(p, Math.round(x) - (w >> 1), Math.round(y) - (h >> 1));
 }
-export const Look = { lit: false };                       // (Windows, in a match: the chip lights the ground, so no painted light)
+export const Look = { lit: false, puffs: false, PUFF: 4 };                       // (lit: Windows, in a match: the chip lights the ground, so no painted light. puffs: it draws the smoke too, from this size up)
 // ---- light on the ground, for a version with no light of its own: strongest in the middle, thinning out dot by dot ----
 export function drawShine(ctx, x, y, rx, ry, col) {
   rx = Math.max(2, Math.round(rx / 2) * 2); ry = Math.max(1, Math.round(ry)); const c = rgb(col), w = rx * 2 + 1, h = ry * 2 + 1, p = make('g' + [rx, ry, col].join(), w, h, (X, Y) => { const dx = (X - rx) / rx, dy = (Y - ry) / ry, q = 1 - dx * dx - dy * dy; if (q <= 0) return null; const al = Math.floor(q * 4 + BAYER[(Y & 3) * 4 + (X & 3)]) / 4; return al > 0 ? [c[0], c[1], c[2], al * 255] : null; });

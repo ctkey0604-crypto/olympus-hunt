@@ -12,7 +12,7 @@
 
 import { piecesOf } from './pieces.js';
 import { Land, SNOW } from './land.js';
-import { puffPic } from './blaze.js';
+import { puffPic, Look } from './blaze.js';
 import { T } from '../shared/map.js';
 import { PIECES, TEAMS } from '../shared/data.js';
 import { sizeOf } from '../shared/build.js';
@@ -88,7 +88,7 @@ export function stepParts(P, dt) {
 export function drawParts(ctx, P, seen) {
   for (const p of P) {
     const x = Math.round(p.x), y = Math.round(p.y - p.z);
-    if (!seen(p.x, p.y - p.z, 12)) continue;
+    if (!seen(p.x, p.y - p.z, 12) || (Look.puffs && Look.lit && p.k === 'smoke' && p.s >= Look.PUFF)) continue;
     const a = p.life / p.max; ctx.fillStyle = p.col;
     if (p.k === 'smoke' || p.k === 'dust') {
       const s = Math.max(1, Math.round(p.k === 'smoke' ? p.s * (0.7 + (1 - a) * 1.4) : p.s * (0.5 + (1 - a))));

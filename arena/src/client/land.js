@@ -93,7 +93,8 @@ function dent(big) {                                         // a dent, its far 
   const L = DENTS[Land.id]; if (L[big]) return L[big];
   const w = big ? 8 : 3, h = big ? 4 : 2, c = L[big] = document.createElement('canvas'); c.width = w; c.height = h + 1; const x = c.getContext('2d'); x.fillStyle = Land.snow ? '#74879e' : '#94703f'; x.fillRect(0, 0, w, h); x.fillStyle = Land.snow ? '#e6eef6' : '#e6c88c'; x.fillRect(0, h, w, 1); return c;
 }
-export function drawPrints(ctx, now, see) {
-  for (const p of Prints.list) { const a = now - p.t; if (a > 6 || a < 0 || !see(p.x, p.y, 8)) continue; const c = dent(p.big ? 1 : 0); ctx.globalAlpha = 0.85 * Math.min(1, (6 - a) / 3); ctx.drawImage(c, p.x - (c.width >> 1), p.y - (c.height >> 1)); }
+const MUD = []; function mud(big) { let c = MUD[big]; if (!c) { c = MUD[big] = document.createElement('canvas'); const w = big ? 9 : 4, h = big ? 5 : 3, g = (c.width = w, c.height = h, c.getContext('2d')); g.fillStyle = 'rgba(38,26,16,.62)'; g.fillRect(1, 0, w - 2, h); g.fillRect(0, 1, w, h - 2); g.fillStyle = 'rgba(20,14,10,.5)'; g.fillRect(1, 1, w - 2, 1); } return c; }
+export function drawPrints(ctx, now, see, wet = false) {
+  for (const p of Prints.list) { const a = now - p.t; if (a > 6 || a < 0 || !see(p.x, p.y, 8)) continue; const c = wet ? mud(p.big ? 1 : 0) : dent(p.big ? 1 : 0); ctx.globalAlpha = 0.85 * Math.min(1, (6 - a) / 3); ctx.drawImage(c, p.x - (c.width >> 1), p.y - (c.height >> 1)); }
   ctx.globalAlpha = 1;
 }

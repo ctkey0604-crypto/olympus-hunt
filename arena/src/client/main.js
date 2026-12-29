@@ -443,7 +443,7 @@ function updateFx(dt) {
   const fx = G.fx;
   fx.slashes = fx.slashes.filter(s => (s.age += dt) < s.max); if (fx.clash.length) fx.clash = fx.clash.filter(q => (q.life -= dt) > 0); if (fx.shocks.length) fx.shocks = fx.shocks.filter(q => (q.life -= dt) > 0);
   stepParts(fx.parts, dt);
-  if (G.m) { const view = { x: G.cam.x, y: G.cam.y, w: V.w, h: V.h }; worldParts(fx.parts, G.m, view, dt); if (G.state === 'play' && !G.paused) stepBirds(G.m, view, dt, G.viewer, fx.booms, V.hour, G.time); footsteps(); if (Land.soft && !G.paused) prints(); whistles(); if (G.time - (G.airT || 0) > 0.25) { G.airT = G.time; around(); } }
+  if (G.m) { const view = { x: G.cam.x, y: G.cam.y, w: V.w, h: V.h }; worldParts(fx.parts, G.m, view, dt); if (G.state === 'play' && !G.paused) stepBirds(G.m, view, dt, G.viewer, fx.booms, V.hour, G.time); footsteps(); if ((Land.soft || (V.gfx && V.gfx.on && V.weather && V.weather.wet > 0.05)) && !G.paused) prints(); whistles(); if (G.time - (G.airT || 0) > 0.25) { G.airT = G.time; around(); } }
   fx.rings = fx.rings.filter(r => (r.life -= dt) > 0); if (fx.booms.length) fx.booms = fx.booms.filter(b => (b.life -= dt) > 0); if (fx.spells.length) fx.spells = fx.spells.filter(b => (b.life -= dt) > 0);
   fx.nums = fx.nums.filter(n => (n.t += dt) < n.max);
   if (fx.hops.length) fx.hops = fx.hops.filter(h => G.time - h.t < HOP);
