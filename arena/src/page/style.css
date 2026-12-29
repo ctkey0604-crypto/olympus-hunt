@@ -960,3 +960,6 @@ body.touch{--w1:var(--t1);--w2:var(--t2);--w3:var(--t3);--w5:var(--t5)}
 #ver,.ver,#startScreen p,#road span,#buildPieces b,#buildPieces .nm,#boardTeams i,#boardTeams em,#hud #perf,#hud #perf b{text-shadow:var(--edge1)}
 #getWin{font-size:15px;line-height:1.2;color:var(--gold);text-decoration:underline;text-underline-offset:4px;padding:4px 0;text-shadow:var(--edge1)}#getWin[hidden]{display:none}#getWin:hover{color:#fff6dc}
 .ss-kind{margin:calc(var(--u)*.7) 0 0;font-size:clamp(17px,calc(var(--u)*2.9),52px);line-height:1;color:var(--gold)}.ss-kind[hidden]{display:none}#startScreen.leaving .ss-kind{opacity:0;transition:opacity .18s}
+
+/* on a phone, the line with the version makes room for the party's chat */
+@media (max-height:500px){body:has(#partyChat:not([hidden])) #ver{display:none}}
