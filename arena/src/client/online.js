@@ -67,14 +67,19 @@ export function joinRoom(code, hello) {
   // every 2 s: how long a message takes there and back (the ping); it also keeps a quiet connection from being dropped
   // Nothing heard for 6 s in a room (a phone that lost its signal often never sees the connection close): call it lost.
   // (A page that was asleep, such as a locked phone, gets the same 6 s from when it wakes: its messages may be waiting.)
+  tend(ws);
+  return ws;
+}
+// Looks after the line you're on: what comes over it, how long an answer takes, and whether it's still alive.
+function tend(ws) {
   let heard = performance.now(), woke = heard;
   const beat = setInterval(() => {
-    const now = performance.now(); if (now - woke > 5000) heard = Math.max(heard, now); woke = now;
+    const now = performance.now(); if (now - woke > 5000) heard = Math.max(heard, now); woke = now; if (Net.ws !== ws) { clearInterval(beat); return; }
     if (ws.readyState === 1) { const c = performance.now(); laterOut(() => { if (ws.readyState === 1) ws.send(JSON.stringify({ t: 'ping', c })); }); } else if (ws.readyState > 1) clearInterval(beat);
-    if (Net.ws === ws && Net.room && performance.now() - heard > 6000) { clearInterval(beat); const f = ws.onclose; ws.onclose = null; try { ws.close(); } catch (e) { /* fine */ } if (f) f(); }
+    if (Net.ws === ws && Net.room && performance.now() - heard > 6000) { clearInterval(beat); if (swap()) return; const f = ws.onclose; ws.onclose = null; try { ws.close(); } catch (e) { /* fine */ } if (f) f(); }
   }, 2000);
-  ws.onmessage = e => later(() => {
-    heard = performance.now();
+  quietWatch(); ws.onmessage = e => later(() => {
+    if (Net.ws !== ws) return; heard = ws.heard = performance.now();
     const t = clock();
     let msg; try { msg = JSON.parse(e.data); } catch (err) { return; }
     if (msg.t === 'room') { Net.room = msg; Net.you = msg.you; if (Net.on.room) Net.on.room(msg); }
@@ -87,8 +92,8 @@ export function joinRoom(code, hello) {
     else if ((msg.t === 'note' || msg.t === 'full') && Net.on.note) Net.on.note(msg.t === 'full' ? 'That room is full' : msg.text);
     tookMessage(t);
   });
-  ws.onclose = () => { if (Net.ws !== ws) return; Net.ws = null; const had = !!Net.room; Net.room = null; if (Net.on.closed) Net.on.closed(had); };
-  return ws;
+  // (cut off in the middle of a match, by a change of network say: the server may not know yet, so first a fresh line and only what was missed. ws.done: that was tried)
+  ws.onclose = e => { if (Net.ws !== ws || swap()) return; if (!ws.done && e && e.code !== 1000 && Net.room && Net.room.two > 1 && Net.at && Net.at() !== undefined) { ws.done = true; noSpare(); spareLine(Net.at()); if (Net.spare) return; } Net.ws = null; const had = !!Net.room; Net.room = null; if (Net.on.closed) Net.on.closed(had); };
 }
 // Play, online: the matchmaker puts you in a match with whoever else is looking right now (each party on its own
 // team). on: { wait(others), go({ code, team }), fail() }; fail means play on your own here (no answer, or no server).
@@ -122,11 +127,33 @@ export function send(o) { const ws = Net.ws, text = JSON.stringify(o); laterOut(
 // A SECOND LINE TO THE SAME MATCH, only once the first has proved uneven (netplay.js, uneven). On a line that loses something now and then, everything behind it waits until it's been
 // sent again, a quarter of a second or more: that's what freezes a match. Two lines seldom lose something at the same moment, so the same updates come over both and the first copy
 // counts; your buttons go over both too, three packets in one. Lost or refused, nothing changes: the first line has everything.
-export function spareLine() {
-  const main = Net.ws; if (!main || Net.spare || !Net.room || !Net.room.two || !SID || (Net.spares || 0) >= 3) return; Net.spares = (Net.spares || 0) + 1;
-  const u = wsURL('ws'); u.search = '?room=' + Net.code + '&spare=' + SID; let ws; try { ws = new WebSocket(u.href); } catch (e) { return; } Net.spare = ws; Net.kept = [];
-  ws.onmessage = e => later(() => { if (Net.ws !== main) { ws.close(); return; } let msg; try { msg = JSON.parse(e.data); } catch (err) { return; } if (msg.t === 'd' && Net.on.delta) Net.on.delta(msg); });
-  ws.onclose = () => { if (Net.spare === ws) Net.spare = null; }; main.addEventListener('close', () => { try { ws.close(); } catch (e) { /* gone */ } });
+// WHEN IT GOES QUIET (nothing for two thirds of a second, in the middle of a match: Wi-Fi that dropped out, a phone that changed networks), there's no waiting for the old line: it may be dead for good with nobody told, and even a
+// living one takes its time, twice as long with each try. A fresh one is opened beside it, again and again till one gets through, and asks for the updates since the last one you got (worker.js, catchUp). The match never stops being
+// the same match. Whichever line speaks first goes on; one that stays silent while the other works is let go (swap). (It used to take 6 to 8 s, a bot at your buttons and the whole match loaded again.)
+function quietWatch() {
+  if (quietWatch.on) return; let last = performance.now(), fine = last, got; quietWatch.on = setInterval(() => {
+    const now = performance.now(), slept = now - last > 1500; last = now; if (!Net.ws) { clearInterval(quietWatch.on); quietWatch.on = 0; return; }
+    const at = Net.room && Net.room.two > 1 && Net.room.phase === 'match' && Net.at ? Net.at() : undefined;      // (two: 2, a server that can tell what was missed)
+    if (at === undefined || at !== got || slept) { got = at; fine = now; }      // (what counts is that the match goes on, not that something came. A page that was asleep: what it missed may be waiting)
+    if (at === undefined) return; const quiet = now - fine, s = Net.spare; if (quiet < 650) { if (s && (Net.ws.readyState > 1 || now - (Net.ws.heard || now) > 2500)) swap(); return; }
+    if (quiet > 7000) { fine = now; lost(); return; }
+    // (an old spare is as quiet as the main one. A new one gets 2.5 s to open: far off, over a slow line, that takes a second or more)
+    if (!(s && s.fresh && now - s.asked < (s.readyState === 1 ? 1500 + (s.openAt - s.asked) : 2500))) { noSpare(); spareLine(at); }
+  }, 100);
+}
+function noSpare() { const s = Net.spare; Net.spare = null; if (s) { s.onclose = s.onmessage = null; try { s.close(); } catch (e) { /* gone */ } } }
+// Too long ago, or nobody can say what was missed: in again from the start, as after any lost connection.
+function lost() { noSpare(); const ws = Net.ws, f = ws && ws.onclose; if (f) { ws.done = true; ws.onclose = null; try { ws.close(); } catch (e) { /* gone */ } f(); } }
+// The second line, if it works, becomes the one you're on.
+function swap() {
+  const s = Net.spare, was = Net.ws; if (!s || !Net.room || !(Net.room.two > 1) || s.readyState !== 1 || !s.heard || performance.now() - s.heard > 1000) return false;
+  Net.spare = null; Net.ws = s; s.send(JSON.stringify({ t: 'main' })); if (was) { was.onmessage = was.onclose = null; try { was.close(); } catch (e) { /* gone */ } } tend(s); return true;
+}
+export function spareLine(from) {
+  const main = Net.ws; if (!main || Net.spare || !Net.room || !Net.room.two || !SID || (from === undefined && (Net.spares || 0) >= 3)) return; if (from === undefined) Net.spares = (Net.spares || 0) + 1;
+  const u = wsURL('ws'); u.search = '?room=' + Net.code + '&spare=' + SID + '&nth=' + (Net.nth = (Net.nth || 0) + 1) + (from === undefined ? '' : '&from=' + from); let ws; try { ws = new WebSocket(u.href); } catch (e) { return; } Net.spare = ws; Net.kept = []; ws.fresh = from !== undefined; ws.asked = ws.openAt = performance.now(); ws.onopen = () => { ws.openAt = performance.now(); };
+  ws.onmessage = e => later(() => { if (Net.spare !== ws) { if (Net.ws !== ws) ws.close(); return; } let msg; try { msg = JSON.parse(e.data); } catch (err) { return; } if (msg.t === 'lost') lost(); else if (msg.t === 'd' && Net.on.delta) { ws.heard = performance.now(); Net.on.delta(msg); } });
+  ws.onclose = e => { if (Net.spare !== ws) return; Net.spare = null; if (Net.ws && Net.ws.readyState > 1 && e.code === 1000) lost(); };      // (the server has already given the seat away: in again the long way)
 }
 export const inRoom = () => !!(Net.ws && Net.room);
 export const iLead = () => !!(Net.room && Net.room.people.some(p => p.pid === Net.you && p.leader));

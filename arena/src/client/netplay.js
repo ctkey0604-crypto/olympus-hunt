@@ -53,11 +53,13 @@ export function arrive(R, d, now) {
   if (d.p !== undefined && d.p > R.top && R.early.size < 40) { R.early.set(d.p, d); return; }
   hear(R, d, now); R.top = d.tick; let next; while ((next = R.early.get(R.top))) { R.early.delete(R.top); hear(R, next, now); R.top = next.tick; } if (R.early.size) for (const k of R.early.keys()) if (k < R.top) R.early.delete(k);
 }
-// Do the updates come so unevenly that a spare line would help? (Over 65 ms between the quick ones and the slow ones, for two seconds and more.)
-export function uneven(R, now) { const L = R.late; if (L.length < 60) return false; const a = L.map(l => l.a).sort((x, y) => x - y), wide = a[Math.floor((a.length - 1) * 0.95)] - a[0] > 4; if (!wide) R.wide = 0; else if (!R.wide) R.wide = now; return wide && now - R.wide > 2; }
+// Do the updates come so unevenly that a spare line would help? (Over 65 ms between the quick ones and the slow ones, for a second and more.)
+export function uneven(R, now) { const L = R.late; if (L.length < 40) return false; const a = L.map(l => l.a).sort((x, y) => x - y), wide = a[Math.floor((a.length - 1) * 0.95)] - a[0] > 4; if (!wide) R.wide = 0; else if (!R.wide) R.wide = now; return wide && now - R.wide > 1; }
 export function hear(R, d, now) {
   // How late is it, next to the quickest of the last few seconds? Nearly all of them should be in time to be shown.
   const a = now * 60 - d.tick;
+  // What comes after a silence is late once, not as a habit: no delay we'd allow could hide it, so it doesn't count (one blip of 0.7 s used to show everybody a fifth of a second late for the next 8 s). Unless it stays that way.
+  if (R.late.length && (a - R.base > 20 || (a - R.base > 3 && now - (R.burst || -9) < 0.15))) { if (a - R.base > 20) R.burst = now; if (!R.odd) R.odd = now; if (now - R.odd < 1.5) { R.q.push(d); while (R.q.length > 40) play(R, R.q.shift()); return; } R.late.length = 0; } R.odd = 0;
   R.late.push({ at: now, a });
   while (R.late.length && now - R.late[0].at > 8) R.late.shift();
   const all = R.late.map(l => l.a).sort((x, y) => x - y);

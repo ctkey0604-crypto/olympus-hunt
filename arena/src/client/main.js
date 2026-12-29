@@ -1066,6 +1066,7 @@ function boot() {
   };
   $('mmCancel').addEventListener('click', () => { cancelFind(); if (G.mmDone) G.mmDone(); });
   Net.on.key = msg => { if (G.rejoin) { G.rejoin = null; toast('Back in the match', 'gold'); } if (G.mmDone) G.mmDone(); G.online = true; $('menu').hidden = true; beginMatch(fromKeyframe(msg.k), msg.you); };
+  Net.at = () => (G.online && G.state === 'play' && G.play && G.play.m === G.m && G.m.phase !== 'over' ? G.play.top ?? G.play.t1 : undefined);      // (how far this match has got here: online.js, quietWatch)
   Net.on.delta = d => {
     const m = G.m; if (!G.online || !m || G.state !== 'play') return;
     if (G.play && G.play.m === m) { arrive(G.play, d, performance.now() / 1000); if (!Net.spare && uneven(G.play, performance.now() / 1000)) spareLine(); }

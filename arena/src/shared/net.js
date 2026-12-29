@@ -69,6 +69,34 @@ export function diff(a, b, path = [], out = []) {
   return out;
 }
 
+// The same edits as diff(sent, syncCopy(live)), found in one walk with no copy of the whole match made first, and `sent` brought up to date on the way: what the server does twenty times a second (test/net_check.mjs holds the two against each other).
+export const follow = (sent, live) => { const out = []; walk(sent, live, [], out, true); return out; };
+const value = (k, v) => (k in COOL && typeof v === 'number' ? Math.max(COOL[k], round(v)) : v === null || typeof v !== 'object' ? round(v) : v);
+function walk(a, live, path, out, top) {
+  const bot = live.ctrl === 'bot'; let flat = null, n = 0;
+  for (const k in live) {
+    if (k[0] === '_' || (top ? SKIP_TOP.has(k) : SKIP_IN.has(k)) || (bot && BOT_OWN.has(k))) continue; const v = value(k, live[k]); if (v === undefined || (v !== null && typeof v === 'object' && ArrayBuffer.isView(v))) continue; n++;
+    const x = a[k]; if (v === null || typeof v !== 'object') { if (x !== v || (x === undefined && !(k in a))) { a[k] = v; (flat || (flat = {}))[k] = v; } continue; }
+    if (x === undefined || x === null || typeof x !== 'object') { a[k] = copy(v); (flat || (flat = {}))[k] = copy(v); continue; }
+    if (Array.isArray(v) !== Array.isArray(x)) { a[k] = copy(v); out.push([[...path, k], copy(v)]); continue; }
+    if (!Array.isArray(v)) { walk(x, v, [...path, k], out, false); continue; }
+    if ((keyed(x) || !x.length) && keyed(v)) list(a, k, x, v, [...path, k], out); else if (!alike(x, v)) { a[k] = copy(v); out.push([[...path, k], copy(v)]); }
+  }
+  if (flat) out.push([path, flat, 1]);
+  let had = 0; for (const k in a) { had++; if (had > n) break; } if (had > n) for (const k of Object.keys(a)) if (!(k in live) || live[k] === undefined || (bot && BOT_OWN.has(k))) { delete a[k]; out.push([[...path, k]]); }
+}
+function list(own, key, a, live, path, out) {
+  const byId = new Map(); for (const x of a) byId.set(x.id, x); const next = [];
+  for (const x of live) { const o = byId.get(x.id); if (o) { byId.delete(x.id); walk(o, x, [...path, '#' + x.id], out, false); next.push(o); } else { next.push(copy(x)); out.push([[...path, '#' + x.id], copy(x)]); } }
+  for (const x of a) if (byId.has(x.id)) out.push([[...path, '#' + x.id]]); own[key] = next;
+}
+// (is a list without ids still the same, as it would be sent?)
+function alike(a, v) {
+  if (v === null || typeof v !== 'object') return a === round(v); if (a === null || typeof a !== 'object' || Array.isArray(a) !== Array.isArray(v)) return false;
+  if (Array.isArray(v)) { if (a.length !== v.length) return false; for (let i = 0; i < v.length; i++) if (!alike(a[i], v[i])) return false; return true; }
+  return JSON.stringify(a) === JSON.stringify(copy(v));
+}
+
 // Apply edits from diff() to an object (the player's copy of the match, or the server's record of it).
 export function apply(root, ops) {
   for (const op of ops) {
@@ -112,6 +140,7 @@ export function fromKeyframe(k) {
   for (const f of m.fighters) { f.px = f.x; f.py = f.y; f.prev = {}; }
   return m;
 }
+const WORDS = new WeakMap(), words = a => { let w = WORDS.get(a); if (!w) WORDS.set(a, w = a.byteOffset % 4 ? new Uint32Array(0) : new Uint32Array(a.buffer, a.byteOffset, a.byteLength >> 2)); return w; };
 // Which grid tiles changed since the copies in `seen` (kept by the server): { tiles: [i, v, i, v, ...], ... }.
 export function gridEdits(m, seen) {
   const out = {};
@@ -119,8 +148,9 @@ export function gridEdits(m, seen) {
     const cur = m.map[g]; if (!cur) continue;
     const old = seen[g];
     if (!old) { seen[g] = cur.slice(); continue; }
-    let list = null;
-    for (let i = 0; i < cur.length; i++) if (cur[i] !== old[i]) { (list || (list = [])).push(i, cur[i]); old[i] = cur[i]; }
+    let list = null; const A = words(cur), B = words(old), W = 4 / cur.BYTES_PER_ELEMENT;      // (four bytes at a glance: nearly nothing ever changes)
+    for (let w = 0; w < A.length; w++) if (A[w] !== B[w]) for (let i = w * W; i < w * W + W; i++) if (cur[i] !== old[i]) { (list || (list = [])).push(i, cur[i]); old[i] = cur[i]; }
+    for (let i = A.length * W; i < cur.length; i++) if (cur[i] !== old[i]) { (list || (list = [])).push(i, cur[i]); old[i] = cur[i]; }
     if (list) out[g] = list;
   }
   return out;

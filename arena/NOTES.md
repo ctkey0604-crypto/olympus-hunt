@@ -13,7 +13,19 @@ handoffs below are history.**
 3. DONE (first cut sent to Connor, 25 December; `node tools/trailer.mjs trailer.mp4`, six minutes, shots in `tools/trailer/shots.js`; the film itself isn't in the repo): The cinematic trailer: real gameplay, the whole flow of a match, as an advertisement.
 4. A second look: long walks with nobody near, Outposts and Mortars wrecked within a minute, Duos' late Armory.
 
+## 0.21.1: spotty internet (NOT live yet)
+
+Connor (29 Dec): "further improve server performance on spotty internet and in general". Only the site and the server change: no new .exe.
+
+- **A line that goes quiet** (Wi-Fi that drops out, another network) used to cost 6 to 8 s, a bot at your buttons and the whole match (137 KB) again. Now, after 0.65 s without the match going on, `quietWatch` (online.js) opens a fresh line beside the old one and asks for the updates since the last one it got; the server keeps the last 6.5 s of them (`past`, `catchUp`, worker.js). The match stays the same match. If the old line stays silent the new one takes over, seat and all (`swap` here, `promote` there). Too long ago (`lost`): in again the old way. Attempts are numbered (`nth`): one given up on can arrive late and must not push out the one that works. `room.two` is 2 on a server that can do this; with an older one the page does as before.
+- Measured, before and now: line dead for good 7.8 s and loaded again, 0.8 s; cut off at once 0.5 s and loaded again, not noticeable; nothing at all for 3.3 s, 6.3 s, 3.6 s; 0.7 s of nothing, 1.5 s, 0.8 s. An old page on the new server, and a new page on an old one, do as the old did (tried).
+- **A blip slows nothing down afterwards**: what comes after a silence no longer counts as the usual lateness (`hear`, netplay.js), so others are shown 73 ms late again at once, not 207 for 8 s. A second line is opened after one uneven second, not two.
+- **The server** works out what changed in one walk (`follow`, net.js) with no copy of the whole match, and compares the map four bytes at a time: 0.89 ms for every 50, was 1.36. `net_check` holds it against the old way.
+- Test: `test/spotty_check.mjs` (needs the local server): a line on this computer that breaks on purpose, four ways.
+
 ## 0.21.0: faster on Windows, real rain (LIVE since 29 December 2026, Worker 0159c8bc-fb02-4284-bde0-a90891fa44a1; the way back is 0.20.0, Worker b11edd8e-0a96-452f-8a02-aa6e8b3ef788: `npx wrangler rollback <id>`)
+
+On itch.io since the same day: the new `Hearthenfell-Windows.zip` (0.21.0) and the seven new pictures (six screenshots, one in the text); the old ones are kept in itch-0.18/ (outside the repo).
 
 Connor (29 Dec): the frame rate dropped whenever it started raining; "the rain sounds like little dribbles ... make the droplets localized to each individual puddle"; "it said I have a poor connection when I don't think I have"; "make a dynamic system that gives cores depending on your PC jobs to do"; "the big black circle ... as soon as you press R".
 

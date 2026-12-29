@@ -14,7 +14,7 @@ import { joinSeat, leaveSeat, teamForPeople } from '../src/shared/seats.js';
 import { TEAMS, lookFrom, PAGE } from '../src/shared/data.js';
 import { keepSkins } from '../src/shared/save.js';
 import { oldPage } from '../src/shared/loot.js';
-import { syncCopy, diff, keyframe, gridEdits, newLine, pushInput, takeInputs, lastInput } from '../src/shared/net.js';
+import { syncCopy, follow, keyframe, gridEdits, newLine, pushInput, takeInputs, lastInput } from '../src/shared/net.js';
 import { cleanChat } from '../src/shared/chat.js';
 
 const BASE = '/hearthenfell';
@@ -75,6 +75,7 @@ export default {
 };
 
 const ROOMS_BY_IP = new Map();                              // address -> times it made a room in the last minute
+const PAST = 130;                                            // updates kept for somebody whose line went quiet: six and a half seconds (about 200 KB a match)
 const STEP = 1000 / 60, EVERY = 50;                          // 60 rules steps a second; every 50 ms, the steps due and one update
 const MAX_PEOPLE = 12, NAME_MAX = 12;
 const cleanName = s => String(s || '').replace(/[^\p{L}\p{N} _.'-]/gu, '').trim().slice(0, NAME_MAX) || 'Player';
@@ -115,22 +116,30 @@ export class Room {
     const spare = url.searchParams.get('spare');              // somebody's second line (online.js, spareLine): the same updates, their buttons again; nothing else goes over it
     if (spare !== null) {
       const o = spare.length >= 16 && [...this.people.values()].find(q => q.sid === spare); if (!o || !o.fid) { server.close(1000, 'no'); return new Response(null, { status: 101, webSocket: client }); }
-      if (o.spare) try { o.spare.close(1000, 'moved'); } catch (e) { /* gone */ } o.spare = server; const off = () => { if (o.spare === server) o.spare = null; try { server.close(1000, 'bye'); } catch (e) { /* already closed */ } };
-      server.addEventListener('message', e => { try { const g = JSON.parse(e.data); if (g.t === 'ins' && Array.isArray(g.a) && o.fid) for (const i of g.a.slice(0, 12)) if (i && i.i && typeof i.i === 'object') pushInput(o.line, i); } catch (err) { /* a bad message: ignore it */ } });
+      const nth = +url.searchParams.get('nth') || 0; if (nth && nth < (o.nth || 0)) { server.close(1000, 'older'); return new Response(null, { status: 101, webSocket: client }); } o.nth = nth;      // (one they had given up on can still get here after the one that worked: it changes nothing)
+      if (o.spare) try { o.spare.close(1000, 'moved'); } catch (e) { /* gone */ } o.spare = server; if (url.searchParams.has('from')) this.catchUp(o, server, +url.searchParams.get('from')); const off = () => { if (o.spare === server) o.spare = null; if (this.people.has(server)) this.leave(server); try { server.close(1000, 'bye'); } catch (e) { /* already closed */ } };
+      server.addEventListener('message', e => { try { const g = JSON.parse(e.data); if (this.people.get(server) === o) { this.onMessage(server, o, g); return; } if (g.t === 'main') { if (o.spare === server) this.promote(o); return; } if (g.t === 'ins') o.heard = Date.now(); if (g.t === 'ins' && Array.isArray(g.a) && o.fid) for (const i of g.a.slice(0, 12)) if (i && i.i && typeof i.i === 'object') pushInput(o.line, i); } catch (err) { /* a bad message: ignore it */ } });
       server.addEventListener('close', off); server.addEventListener('error', off); return new Response(null, { status: 101, webSocket: client });
     }
     if (this.people.size >= MAX_PEOPLE) { server.send(JSON.stringify({ t: 'full' })); server.close(1000, 'full'); return new Response(null, { status: 101, webSocket: client }); }
     const p = { pid: this.nextPid++, name: 'Player', look: null, leader: false, fid: 0, line: newLine(), needKey: false, hello: false };
     this.people.set(server, p);
     server.addEventListener('message', e => { try { this.onMessage(server, p, JSON.parse(e.data)); } catch (err) { /* a bad message: ignore it */ } });
-    const bye = () => { this.leave(server); try { server.close(1000, 'bye'); } catch (e) { /* already closed */ } };   // (answer a close, so the player's side finishes closing)
+    const bye = () => { if (p.spare && p.spare.readyState === 1 && this.people.get(server) === p) this.promote(p); else this.leave(server); try { server.close(1000, 'bye'); } catch (e) { /* already closed */ } };   // (answer a close, so the player's side finishes closing)
     server.addEventListener('close', bye); server.addEventListener('error', bye);
     return new Response(null, { status: 101, webSocket: client });
   }
+  // A line that went quiet: the player opened a new one and says how far they'd got (online.js, freshLine). They get every update since then and the match just goes on; the 137 KB of a whole match, and a bot at their buttons, only if it was too long ago.
+  catchUp(p, ws, tick) {
+    const L = (this.past || []).filter(q => q.tick > tick); if (!this.m || !Number.isFinite(tick) || (L.length && L[0].p > tick)) { this.send(ws, { t: 'lost' }); return; }
+    const f = this.m.fighters.find(g => g.id === p.fid), team = f ? f.team : -9; for (const q of L) this.send(ws, q.teams ? q.teams[team] || q.all : q.all);
+  }
+  // Their second line becomes the one they're on, seat, buttons and all.
+  promote(p) { const s = p.spare, had = [...this.people].find(([, q]) => q === p); if (!s || !had) return; p.spare = null; this.people.delete(had[0]); this.people.set(s, p); try { had[0].close(1000, 'moved'); } catch (e) { /* gone */ } }
   send(ws, o) { try { ws.send(typeof o === 'string' ? o : JSON.stringify(o)); } catch (e) { /* gone */ } }
   everyone(o) { const s = JSON.stringify(o); for (const ws of this.people.keys()) this.send(ws, s); }
   roomInfo() {
-    return { t: 'room', two: 1, code: this.code, phase: this.phase, size: this.size, auto: !!this.auto,
+    return { t: 'room', two: 2, code: this.code, phase: this.phase, size: this.size, auto: !!this.auto,
       people: [...this.people.values()].filter(p => p.hello).map(p => ({ pid: p.pid, name: p.name, look: p.look, leader: p.leader })) };
   }
   tellRoom() { const info = this.roomInfo(); for (const [ws, p] of this.people) this.send(ws, { ...info, you: p.pid }); }
@@ -204,7 +213,7 @@ export class Room {
     for (const p of people) delete p.team;                // (a new match: last match's team doesn't count)
     for (const p of people) this.seat(p, team >= 0 && this.m.fighters.some(f => f.team === team && f.ctrl === 'bot') ? team : undefined);
     this.phase = 'match'; this.sent = syncCopy(this.m); this.seen = {}; gridEdits(this.m, this.seen);
-    this.ev = []; this.steps = 0; this.lastTick = this.m.tick; this.last = Date.now(); this.acc = 0; this.overAt = 0;
+    this.ev = []; this.steps = 0; this.past = []; this.lastTick = this.m.tick; this.last = Date.now(); this.acc = 0; this.overAt = 0;
     this.tellRoom();
     clearInterval(this.timer);
     this.timer = setInterval(() => this.loop(), EVERY);
@@ -240,17 +249,14 @@ export class Room {
     if (this.overAt && now - this.overAt > 8000) this.end();  // the results are on everyone's screen: back to the room
   }
   broadcast() {
-    const m = this.m, cur = syncCopy(m), ops = diff(this.sent, cur), g = gridEdits(m, this.seen);
-    this.sent = cur;
+    const m = this.m, ops = follow(this.sent, m), g = gridEdits(m, this.seen);      // (this.sent: what everyone has now)
     const acks = {};                                        // how far into each player's buttons these steps got
     for (const p of this.people.values()) if (p.fid && p.line.seq !== undefined) acks[p.fid] = p.line.seq;
     const ev = this.ev, base = { t: 'd', ops, g, ev, tick: m.tick, p: this.lastTick, acks }; this.lastTick = m.tick;   // (p: the update before this one)
     // Team chat goes only to that team: when there's any, each team gets its own copy of the update.
-    const teamLines = ev.some(e => e.type === 'chat' && e.team >= 0), byTeam = {};
-    const msgFor = team => {
-      if (!teamLines) return byTeam.all || (byTeam.all = JSON.stringify(base));
-      return byTeam[team] || (byTeam[team] = JSON.stringify({ ...base, ev: ev.filter(e => e.type !== 'chat' || e.team < 0 || e.team === team) }));
-    };
+    const teamLines = ev.some(e => e.type === 'chat' && e.team >= 0), only = team => JSON.stringify({ ...base, ev: ev.filter(e => e.type !== 'chat' || e.team < 0 || e.team === team) });
+    const said = { p: base.p, tick: m.tick, all: teamLines ? only(-9) : JSON.stringify(base), teams: teamLines ? Object.fromEntries([...new Set(m.fighters.map(f => f.team))].map(t => [t, only(t)])) : null }, msgFor = team => (said.teams && said.teams[team]) || said.all;
+    this.past.push(said); while (this.past.length > PAST) this.past.shift();
     this.ev = [];
     for (const [ws, p] of this.people) {
       if (p.needKey) { p.needKey = false; this.send(ws, { t: 'key', k: keyframe(m), you: p.fid }); }   // joiners: the whole match, as of now
