@@ -1,4 +1,4 @@
-// The film for a store page: cuts what windows.mjs filmed, puts the words on, and squeezes it into an .mp4 that itch.io takes in a page's text (3 MB at most).
+// The film for a store page: cuts what windows.mjs filmed, puts the words on, and squeezes it into an .mp4 of a size you choose. (itch.io's page text takes no .mp4, whatever its window says: gif.mjs makes the one for there.)
 //   node tools/trailer/page_film.mjs <folder with the filmed scenes> out.mp4 [--w 960] [--mb 2.95] [--sound] [--logo picture] [--sheet out.png: stills instead]
 // No ffmpeg: Google Chrome (its own, unseen) does the squeezing (WebCodecs), and the .mp4 is put together here.
 import { createServer } from 'node:http'; import { readFileSync, writeFileSync, existsSync } from 'node:fs'; import { inflateRawSync } from 'node:zlib'; import { createRequire } from 'node:module'; import { dirname, join } from 'node:path'; import { fileURLToPath } from 'node:url'; import { bundle } from '../../build.mjs';

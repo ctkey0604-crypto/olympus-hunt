@@ -146,10 +146,11 @@ Connor: "when their arms extend outward to slam, they look like they extend, whi
 
 ## The store page video (28 December 2026; tools only, nothing in the game changed)
 
-Connor: "I need a video ad for it in itch.io. I don't have a YouTube channel", "look up advertisement qualities online", "Reduce film quality as well if you need to in order to get across the hook". itch.io's trailer box takes only YouTube and Vimeo; its page editor takes an .mp4 of up to 3 MB with the picture button. A draft: it goes on the page only when Connor says yes. The films aren't in the repo.
+Connor: "I need a video ad for it in itch.io. I don't have a YouTube channel", "look up advertisement qualities online", "Reduce film quality as well if you need to in order to get across the hook". itch.io's trailer box takes only YouTube and Vimeo; its page editor says it takes .mp4 with the picture button, but the server answers "invalid image type" (tried 28 December). **So the page gets a .gif** (3 MB at most; it plays by itself, tried in the editor). It goes on the page only when Connor says yes. The films aren't in the repo.
 
 - `node tools/trailer/windows.mjs <folder>` films soon.js's scenes in the real Windows program at Ultra, a picture at a time on a held clock, on a hidden desktop (half a minute for all, some 230 MB). `node tools/trailer/page_film.mjs <folder> out.mp4 --logo <the wordmark>` cuts them, puts the words on and squeezes to `--mb` (2.95); `--sheet out.png` gives stills, `--w 1280 --mb 9.4 --sound` the one to share. No ffmpeg: Chrome squeezes it, unseen.
 - 22.5 s, no sound on the page's one (a film without a sound track may start by itself). The hook: the goal, the danger and the blow in the first 0.6 s, no logo first. One idea a shot, words that read at the size of a thumbnail, faster cuts toward the last stand, then the name and "Available on Windows", large (Connor: not "play free in your browser", that's the small line).
+- The .gif: `windows.mjs <folder> --still --fps 12.5`, then `node tools/trailer/gif.mjs <folder> out.gif --logo <the wordmark>`: 15.7 s, 720x402, every dot of the game whole, only what changes drawn again. Sharper than the .mp4 at the same size, but 12.5 pictures a second.
 - The camera is closer than in a match and there are no names or bars. The label "Windows version" stays on: the web version doesn't look like this.
 
 ## The "Coming soon" ad (27 December 2026; tools only, nothing in the game changed)
