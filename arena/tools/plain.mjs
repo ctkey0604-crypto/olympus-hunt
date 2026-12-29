@@ -1,0 +1,4 @@
+// The finished page as it's written, for checks and tools that look inside it (the real one is made small, and its names are gone): built in a folder of its own, so nothing here changes.
+import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'; import { execFileSync } from 'node:child_process'; import { dirname, join } from 'node:path'; import { fileURLToPath } from 'node:url'; import { tmpdir } from 'node:os';
+const ARENA = join(dirname(fileURLToPath(import.meta.url)), '..');
+export function plainPage(which = 'public/index.html') { const at = mkdtempSync(join(tmpdir(), 'plain-')); try { for (const f of ['src', 'build.mjs', 'package.json']) cpSync(join(ARENA, f), join(at, f), { recursive: true }); execFileSync(process.execPath, [join(at, 'build.mjs'), '--plain'], { stdio: 'ignore' }); return readFileSync(join(at, which), 'utf8'); } finally { rmSync(at, { recursive: true, force: true }); } }

@@ -324,11 +324,15 @@ const HAT_PAL = {
 };
 
 // A picture made the first time it's asked for, then kept. Those not asked for yet are also made in the browser's spare
-// moments (between frames, a few at a time), so a fight seldom has to make one mid-frame.
+// moments (between frames, a few at a time), so a fight seldom has to make one mid-frame. (soon false: only when it's asked for. Most of those are never seen: a body or an arm by itself, now that
+// the two are one picture on the move. Making them all took a school laptop's first seconds of a match.)
 const SPARE = [];
-const lazy = (o, k, make) => {
-  Object.defineProperty(o, k, { configurable: true, enumerable: true, get() { const v = make(); Object.defineProperty(o, k, { value: v, enumerable: true }); return v; } });
-  SPARE.push([o, k]); spare();
+// How long, in ms, making pictures may still take in this frame (render.js, drawWorld and shown). When it's used up, others' fighters keep the picture they had for a moment longer.
+export const Making = { most: 1, left: 1 };
+const timed = fn => { const t = performance.now(), v = fn(); Making.left -= performance.now() - t; return v; };
+const lazy = (o, k, make, soon = true) => {
+  Object.defineProperty(o, k, { configurable: true, enumerable: true, get() { const v = timed(make); Object.defineProperty(o, k, { value: v, enumerable: true }); return v; } });
+  if (soon) { SPARE.push([o, k]); spare(); }
 };
 let spareOn = false, spareOff = false;
 // Another match: what the last one's people still had to come is forgotten (it's made if it's ever drawn). off: the match behind the lobby,
@@ -348,12 +352,12 @@ function spare() {
 // One frame: its pixels are worked out now; its four pictures (n, f flipped, wn and wf white for a hit) are made the first
 // time each is drawn. A fighter has about 70 frames: making all ~300 pictures at once stalled the game for a moment
 // each time someone new came on screen (about 60 ms on a slow laptop), and most are seldom or never drawn.
-function frame(def, pal, view) {
+function frame(def, pal, view, soon = true) {
   const P = spritePixels(def.rows, pal), fr = { ox: def.ox, gw: Math.max(...def.rows.map(r => r.length)), foot: def.foot ?? def.rows.length - 1, hand: def.hand || [def.ox, 10], P, dressed: [] };
-  lazy(fr, 'n', () => pixelCanvas(P)); lazy(fr, 'f', () => pixelCanvas(P, true));
-  lazy(fr, 'wn', () => pixelCanvas(P, false, true)); lazy(fr, 'wf', () => pixelCanvas(P, true, true));
+  lazy(fr, 'n', () => pixelCanvas(P), soon); lazy(fr, 'f', () => pixelCanvas(P, true), soon);
+  lazy(fr, 'wn', () => pixelCanvas(P, false, true), false); lazy(fr, 'wf', () => pixelCanvas(P, true, true), false);
   // This body without its painted arms, on the legs of a stride (gait.js): step 0 to 7, run, rel: which way it walks under itself, in eighths; still, or braced (wide); painted: with the arms left on.
-  const strides = []; fr.go = (o) => { const i = o.still ? (o.wide ? 129 : 128) : (o.painted ? 256 : 0) + (o.run ? 64 : 0) + o.rel * 8 + o.step; if (strides[i]) return strides[i]; const d = strideBody(def.rows.slice(0, -3), def.ox, view, { ...o, bare: !o.painted, hand: def.hand, rel: (o.rel || 0) * Math.PI / 4 }), g = frame(d, pal, view); g.lean = d.lean; g.rise = d.rise; return (strides[i] = g); };
+  const strides = [], nth = o => (o.still ? (o.wide ? 129 : 128) : (o.painted ? 256 : 0) + (o.run ? 64 : 0) + o.rel * 8 + o.step); fr.had = o => strides[nth(o)]; fr.go = o => strides[nth(o)] || timed(() => { const i = nth(o), d = strideBody(def.rows.slice(0, -3), def.ox, view, { ...o, bare: !o.painted, hand: def.hand, rel: (o.rel || 0) * Math.PI / 4 }), g = frame(d, pal, view, false); g.lean = d.lean; g.rise = d.rise; return (strides[i] = g); });
   // This body on legs that step their own way: how = which of GAIT, step = which picture of it, other = drawn the other way round.
   const on = [];
   fr.on = (how, step, other) => {
@@ -388,7 +392,7 @@ function framesOf(look) {
   const out = { arm: armsOf(pal), skin: [pal.s, pal.S], hand: spritePixels(['S'], pal, CLEAR).px[4] };
   for (const [name, D] of [['side', SIDE], ['front', FRONT], ['back', BACK], ['fdiag', FDIAG], ['bdiag', BDIAG]]) {
     out[name] = {};
-    for (const [k, def] of Object.entries(D)) out[name][k] = frame(styled(def, name, look.style, look.body, hat), pal, name);
+    for (const [k, def] of Object.entries(D)) out[name][k] = frame(styled(def, name, look.style, look.body, hat), pal, name, !/^(walk|run|pant)/.test(k));
   }
   // (the roll's turns, the fallen body and the white roll: made the first time they're drawn, like the frames)
   lazy(out, 'ball', () => makeSprite(ROLL, pal));
@@ -411,15 +415,30 @@ function cutTo(M, x, y, w, h) { const px = new Uint32Array(w * h); for (let j = 
 const ARMS = new Map(), CLEAR = 'rgba(0,0,0,0)';
 function armsOf(pal) {
   const who = pal.a + pal.A + pal.s + pal.S, P2 = { a: pal.a, A: pal.A, s: pal.s, S: pal.S }; let kept = ARMS.get(who); if (!kept) { if (ARMS.size > 90) ARMS.clear(); ARMS.set(who, kept = new Map()); }
-  return (e, h, far) => {
-    const ex = Math.round(e[0] * 2), ey = Math.round(e[1] * 2), hx = Math.round(h[0] * 2), hy = Math.round(h[1] * 2), key = ((((ex + 32) * 64 + ey + 32) * 64 + hx + 32) * 64 + hy + 32) * 2 + (far ? 1 : 0); let p = kept.get(key); if (p) return p; if (kept.size > 1500) kept.clear();
-    const { rows, o } = armRows(ex / 2, ey / 2, hx / 2, hy / 2, far), w = rows[0].length + 2, F = spritePixels(rows, P2, CLEAR), on = (i, j) => rows[j] && rows[j][i] && rows[j][i] !== '.', mix = (edge, fill) => { const M = { w, h: rows.length + 2, px: new Uint32Array(w * (rows.length + 2)) }; for (let j = -1; j <= rows.length; j++) for (let i = -1; i <= rows[0].length; i++) { const q = (j + 1) * w + i + 1; M.px[q] = on(i, j) ? (fill ? F.px[q] : 0) : on(i - 1, j) || on(i + 1, j) || on(i, j - 1) || on(i, j + 1) ? edge : 0; } return M; };
-    const B = trim(mix(0xff0b0d14, true)), fit = (edge, fill) => cutTo(mix(edge, fill), B.x, B.y, B.w, B.h);   // (l, lf, t: where its corner goes from the shoulder, as drawn and flipped)
-    p = { l: B.x - o - 1, lf: 2 + o - B.x - B.w, t: B.y - o - 1, mix: k => (k === 'e' ? fit(0xff0b0d14, false) : fit(k === 's' ? 0x6b0b0d14 : 0xff0b0d14, true)) }; const add = (n, edge, fill, white) => { lazy(p, n, () => pixelCanvas(fit(edge, fill), false, white)); lazy(p, n + 'f', () => pixelCanvas(fit(edge, fill), true, white)); }; add('b', 0xff0b0d14, true, false); add('s', 0x6b0b0d14, true, false); add('e', 0xff0b0d14, false, false); add('w', 0, true, true); kept.set(key, p); return p;
+  return (e, h, far, whole) => {                       // (whole: to the nearest whole pixel. In a swing the arm is somewhere else every picture, and to the half pixel each one was a new drawing: a raid on a school laptop ran at half the speed)
+    const m = whole ? 1 : 2, ex = Math.round(e[0] * m) * 2 / m, ey = Math.round(e[1] * m) * 2 / m, hx = Math.round(h[0] * m) * 2 / m, hy = Math.round(h[1] * m) * 2 / m, key = ((((ex + 32) * 64 + ey + 32) * 64 + hx + 32) * 64 + hy + 32) * 2 + (far ? 1 : 0); let p = kept.get(key); if (p) return p; if (kept.size > 1500) kept.clear();
+    const { rows, o } = armRows(ex / 2, ey / 2, hx / 2, hy / 2, far), w = rows[0].length + 2, F = spritePixels(rows, P2, CLEAR), is = new Uint8Array(w * (rows.length + 2)), B = { x: w, y: 1e9, w: 0, h: 0 }; let x1 = 0, y1 = 0;   // (is: 1 the arm, 2 the edge round it; B: the box it's in)
+    for (let j = 0; j < rows.length; j++) for (let i = 0; i < w - 2; i++) if (rows[j][i] !== '.') { const q = (j + 1) * w + i + 1; is[q] = 1; for (const n of [q - 1, q + 1, q - w, q + w]) if (!is[n]) is[n] = 2; B.x = Math.min(B.x, i); B.y = Math.min(B.y, j); x1 = Math.max(x1, i + 2); y1 = Math.max(y1, j + 2); }
+    if (y1) { B.w = x1 - B.x + 1; B.h = y1 - B.y + 1; } else { B.x = B.y = 0; B.w = B.h = 1; }
+    const fit = (edge, fill) => { const px = new Uint32Array(B.w * B.h); for (let j = 0; j < B.h; j++) for (let i = 0; i < B.w; i++) { const q = (B.y + j) * w + B.x + i; px[j * B.w + i] = is[q] === 1 ? (fill ? F.px[q] : 0) : is[q] ? edge : 0; } return { w: B.w, h: B.h, px, x: B.x, y: B.y }; }, made = {}, drawn = {};   // (l, lf, t: where its corner goes from the shoulder, as drawn and flipped)
+    p = { l: B.x - o - 1, lf: 2 + o - B.x - B.w, t: B.y - o - 1, mix: k => made[k] || (made[k] = k === 'e' ? fit(0xff0b0d14, false) : fit(k === 's' ? 0x6b0b0d14 : 0xff0b0d14, true)), used: {}, wide: B.w,
+      strips: k => drawn[k] || (drawn[k] = stripsOf(k === 'w' ? fit(0, true) : p.mix(k), k === 'w')) }; const add = (n, edge, fill, white) => { lazy(p, n, () => pixelCanvas(fit(edge, fill), false, white), false); lazy(p, n + 'f', () => pixelCanvas(fit(edge, fill), true, white), false); }; add('b', 0xff0b0d14, true, false); add('s', 0x6b0b0d14, true, false); add('e', 0xff0b0d14, false, false); add('w', 0, true, true); kept.set(key, p); return p;
   };
 }
+// A picture as strips of one color: [color, [x, y, how long, x, y, how long, ...]], ...
+function stripsOf(M, white) { const by = new Map(); for (let y = 0; y < M.h; y++) for (let x = 0; x < M.w;) { const v = M.px[y * M.w + x]; let n = 1; while (x + n < M.w && M.px[y * M.w + x + n] === v) n++; if (v >>> 24) { const c = white ? '#ffffff' : '#' + [v & 255, (v >> 8) & 255, (v >> 16) & 255, v >>> 24].map(q => q.toString(16).padStart(2, '0')).join(''); if (!by.has(c)) by.set(c, []); by.get(c).push(x, y, n); } x += n; } return [...by]; }
+function drawStrips(ctx, strips, x, y, flip, wide) { for (const [c, L] of strips) { ctx.fillStyle = c; for (let n = 0; n < L.length; n += 3) ctx.fillRect(flip ? x + wide - L[n] - L[n + 2] : x + L[n], y + L[n + 1], L[n + 2], 1); } }
+// What a hand on a weapon's grip looks like over it (dress, top), at the corner x, y.
+export function putTop(ctx, u, x, y, flip) { if (Straight.on && u.used++ < 6) drawStrips(ctx, u.strips || (u.strips = stripsOf(u.M, false)), x, y, flip, u.M.w); else ctx.drawImage(flip ? u.f : u.n, x, y); }
 // Draws an arm (gait.js: elbow and hand from the shoulder B) for a fighter standing at X, Y. k: which of its pictures.
-export function putArm(ctx, F, A, B, X, Y, flip, far, k) { const s = F.arm(A.e, A.h, far), i = Math.round(B[0]); ctx.drawImage(s[flip ? k + 'f' : k], flip ? X - i + s.lf : X + i + s.l, Y + Math.round(B[1]) + s.t); }
+// (Straight: an arm in a pose hardly seen yet is drawn as strips; only one that keeps coming back gets a picture of its own. A picture costs a slow computer as much as ten arms drawn in strips. Not in the
+// Windows program, which reads the pictures for their shapes: geo.js.)
+export const Straight = { on: true };
+export function putArm(ctx, F, A, B, X, Y, flip, far, k) {
+  const s = F.arm(A.e, A.h, far, true), i = Math.round(B[0]), x = flip ? X - i + s.lf : X + i + s.l, y = Y + Math.round(B[1]) + s.t, name = flip ? k + 'f' : k;
+  if (!Straight.on || (s.used[name] = (s.used[name] || 0) + 1) > 6) { ctx.drawImage(s[name], x, y); return; }
+  drawStrips(ctx, s.strips(k), x, y, flip, s.wide);
+}
 // Where a body bends: the rows its belt and its legs begin at. The hips go along with the chest, a pixel at most (left behind, they stuck out: Connor, 28 Dec: "with their butts sticking out").
 export const waistOf = fr => { const n = Math.max(4, Math.min(fr.P.h - 3, fr.foot - 3 - (fr.rise || 0))); return [n, n + 2]; };
 export const hipsOf = u => Math.sign(u);
@@ -427,15 +446,16 @@ export const hipsOf = u => Math.sign(u);
 // a stride and kept with it (render.js, drawStanding). One drawing call where there would be six.
 const ROOM = 8, EDGE = 0xff0b0d14;
 // (apart: what goes over a weapon held in front is a picture of its own, top. dab: a far hand on the grip, just the hand: [x, y])
-export function dress(F, fr, under, over, ux, uy, apart = false, dab = null) {
+export function dress(...a) { return timed(() => dressed(...a)); }
+function dressed(F, fr, under, over, ux, uy, apart = false, dab = null) {
   const { P } = fr, w = P.w + ROOM * 2, h = P.h + ROOM * 2, px = new Uint32Array(w * h), q = place(fr, 0, 0, false), put = (S, x, y, from = 0, to = S.h) => { for (let j = from; j < to; j++) for (let i = 0; i < S.w; i++) { const v = S.px[j * S.w + i], a = v >>> 24; if (!a) continue; const X = x + i, Y = y + j; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const n = Y * w + X, b = px[n]; if (a === 255 || !b) { px[n] = v; continue; } const k = a / 255, m = c => Math.round(((v >>> c) & 255) * k + ((b >>> c) & 255) * (1 - k)); px[n] = ((b & 0xff000000) | (m(16) << 16) | (m(8) << 8) | m(0)) >>> 0; } };
   const arm = ([A, B, far, k]) => { const p = F.arm(A.e, A.h, far); put(p.mix(k), ROOM - q.dx + Math.round(B[0]) + p.l, ROOM - q.dy + Math.round(B[1]) + p.t); }, [waist, seat] = waistOf(fr);
   const back = under.filter(a => a[3] !== 'e'), rims = under.filter(a => a[3] === 'e'); back.forEach(arm); const bare = back.length ? px.slice() : null; put(P, ROOM, ROOM, seat); put(P, ROOM + hipsOf(ux), ROOM + hipsOf(uy), waist, seat); put(P, ROOM + ux, ROOM + uy, 0, waist);
   if (bare) for (let n = w; n < px.length - w; n++) if (px[n] === EDGE && bare[n] === EDGE && ![n - 1, n + 1, n - w, n + w].some(q => px[q] === bare[q] && px[q] && px[q] !== EDGE)) px[n] = 0;   // (an arm behind the body: its dark edge only where some arm shows, or it doubled the body's own)
   if (rims.length) { const all = px.slice(); px.fill(0); rims.forEach(arm); for (let n = 0; n < px.length; n++) if (all[n]) px[n] = all[n]; }
   const keep = apart ? px.slice() : null; if (apart) px.fill(0); over.forEach(arm); if (dab) { const c = F.hand; for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const n = (ROOM - q.dy + Math.round(dab[1]) - 1 + j) * w + ROOM - q.dx + Math.round(dab[0]) - 1 + i; if (!px[n]) px[n] = c; } }
-  let top = null; if (apart) { const K = trim({ w, h, px: px.slice() }); top = { x: q.dx - ROOM + K.x, xf: 1 + ROOM - q.dx - K.x - K.w, y: q.dy - ROOM + K.y }; lazy(top, 'n', () => pixelCanvas(K)); lazy(top, 'f', () => pixelCanvas(K, true)); px.set(keep); }
-  const M = trim({ w, h, px }), out = { top, x: q.dx - ROOM + M.x, xf: 1 + ROOM - q.dx - M.x - M.w, y: q.dy - ROOM + M.y }; lazy(out, 'n', () => pixelCanvas(M)); lazy(out, 'f', () => pixelCanvas(M, true)); return out;
+  let top = null; if (apart) { const K = trim({ w, h, px: px.slice() }); top = { x: q.dx - ROOM + K.x, xf: 1 + ROOM - q.dx - K.x - K.w, y: q.dy - ROOM + K.y, M: K, used: 0 }; lazy(top, 'n', () => pixelCanvas(K), false); lazy(top, 'f', () => pixelCanvas(K, true), false); px.set(keep); }
+  const M = trim({ w, h, px }), out = { top, x: q.dx - ROOM + M.x, xf: 1 + ROOM - q.dx - M.x - M.w, y: q.dy - ROOM + M.y }; lazy(out, 'n', () => pixelCanvas(M), false); lazy(out, 'f', () => pixelCanvas(M, true), false); return out;
 }
 // Where to draw a frame so the feet land on (x, y), and where its weapon hand ends up.
 export function place(fr, x, y, flip) {

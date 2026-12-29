@@ -4,7 +4,7 @@
 // each play is a touch higher or lower than the last. Sounds far from the camera are quieter, duller, and come from
 // the left or right. Everything goes through one gentle limiter, so a big fight never crackles.
 
-import { wildBuffer } from './wild.js';
+import { wildBuffer, keepWild } from './wild.js';
 import { FOLEY, made, making } from './foley.js';
 
 export const A = { ac: null, master: null, fx: null, music: null, amb: null, room: null, noiseBuf: null };   // the graph (music.js uses it too)
@@ -337,24 +337,33 @@ export function play(name, vol = 1, pan = 0, far = 0) {
 // each time: many times a second in a fight, on a phone too. So each is recorded once, off to the side (an offline
 // recording, two takes so a repeat isn't the same), and played back after that; how far, which side and the room are
 // still added each time, as before. Until its recording is ready a sound is built as before, so nothing is ever missing.
-// (foley.js's are worked out here instead, four of each and one at a time: you hear those most, over and over.)
+// (foley.js's are worked out instead, four of each, on a thread of their own: you hear those most, over and over. Where there's no such thread, the Windows program too, a step at a time between pictures.)
 const TAKES = new Map(), toRecord = [];
 const LONG = {};                                         // (a sound found to run long: how long to record it)
 let recording = false;
+const later8 = fn => (typeof requestIdleCallback === 'function' ? requestIdleCallback(fn, { timeout: 3000 }) : setTimeout(fn, 30));
 const full = name => (TAKES.get(name) || []).length >= (FOLEY[name] ? 4 : 1), spare = fn => (typeof requestIdleCallback === 'function' ? requestIdleCallback(fn, { timeout: 400 }) : setTimeout(fn, 8));
 function foley(name, { y, sr } = made(name)) { const b = A.ac.createBuffer(1, y.length, sr); b.copyToChannel(y, 0); if (!full(name)) TAKES.set(name, [...(TAKES.get(name) || []), b]); return b; }
+let helper = null;                                        // the thread, while it's at it
+function aside() {
+  const text = typeof document !== 'undefined' && document.getElementById('foleyWorker'); if (!text || typeof Worker !== 'function' || typeof Blob !== 'function') return false;
+  const over = () => { if (helper) helper.terminate(); helper = null; for (const n in FOLEY) record(n); };   // (done, or it wouldn't start: whatever is still missing is made here)
+  try { const at = URL.createObjectURL(new Blob([text.textContent], { type: 'text/javascript' })); helper = new Worker(at); helper.onmessage = e => { if (e.data.done) { URL.revokeObjectURL(at); over(); } else if (e.data.wild) keepWild(A.ac, e.data.wild, e.data); else foley(e.data.name, e.data); }; helper.onerror = e => { if (e.preventDefault) e.preventDefault(); over(); }; return true; } catch (e) { helper = null; return false; }
+}
 function record(name) {
-  if (A.recording || full(name) || toRecord.includes(name) || typeof OfflineAudioContext === 'undefined') return;
+  if (A.recording || (helper && FOLEY[name]) || full(name) || toRecord.includes(name) || typeof OfflineAudioContext === 'undefined') return;
   toRecord.push(name); nextRecording();
 }
 const bitByBit = g => new Promise((ok, no) => { const go = d => { const t = performance.now(); try { for (;;) { const r = g.next(); if (r.done) return ok(r.value); if (performance.now() - t > 4 || (d && d.timeRemaining() < 2)) break; } } catch (e) { return no(e); } spare(go); }; spare(go); });   // (only while there's time to spare before the next picture)
-async function nextRecording() {
+// (d: how much time there is. Putting a sound together takes a school laptop 5 ms or more, so with less than half a frame free it waits, 3 seconds at most: it used to go on through the first fight. The Windows program puts them together on a thread of its own.)
+async function nextRecording(d) {
   if (recording || !toRecord.length || !A.ac) return;
+  if (d && d.timeRemaining && !d.didTimeout && !globalThis.HF_NATIVE && d.timeRemaining() < 8) { later8(nextRecording); return; }
   recording = true;
   const name = toRecord.shift();
   try { if (FOLEY[name]) while (!full(name)) foley(name, await bitByBit(making(name))); else TAKES.set(name, [await take(name), await take(name)]); } catch (e) { /* this browser can't: built each time, as before */ }
   recording = false;
-  if (toRecord.length) spare(nextRecording);
+  if (toRecord.length) later8(nextRecording);
 }
 async function take(name) {
   const live = A.ac, sr = live.sampleRate, secs = LONG[name] || 0.9, off = new OfflineAudioContext(1, Math.ceil(sr * secs), sr);
@@ -372,14 +381,14 @@ async function take(name) {
 }
 export const SOUND_TEST = { TAKES, LONG };                // (tests: how long each recording is)
 // Records every sound in the background, one at a time in spare moments, once sound is on (unlockAudio).
-export function recordAll() { for (const n of [...Object.keys(FOLEY), ...Object.keys(SFX)]) record(n); }   // (foley.js's first: those take a moment to work out)
+export function recordAll() { if (!helper && !Object.keys(FOLEY).every(full)) aside(); for (const n of [...Object.keys(FOLEY), ...Object.keys(SFX)]) record(n); }   // (foley.js's first: those take a moment to work out)
 
 // One sound at a set time, for a recording (tools/record_music.mjs).
 export function recordSound(name, t) { vary = 1; const g = A.ac.createGain(), s = A.ac.createGain(); s.gain.value = DRY.has(name) ? 0 : 0.14; g.connect(A.fx); g.connect(s); s.connect(A.room); SFX[name](g, t); }
 
 // ---- the world around you: fires, a little wind, birds ----
 // Called a few times a second. fire: how near the closest lit fire is (0 to 1), and on which side; water: the same for
-// a pond; quiet: no birds (a fight, the lobby).
+// a pond; birds: whether it's calm enough for anything out there to call (not in a fight or the lobby); flock: whether there are birds at all (birds.js).
 const W = { fire: null, wind: null, water: null, bird: 0 };
 function loop(make, secs) {
   const ac = A.ac, sr = 22050, n = Math.floor(sr * secs), buf = ac.createBuffer(1, n, sr), y = buf.getChannelData(0);
@@ -389,7 +398,7 @@ function loop(make, secs) {
   s.buffer = buf; s.loop = true; s.loopEnd = (n - x) / sr; g.gain.value = 0; s.connect(g); if (p) { g.connect(p); p.connect(A.amb); } else g.connect(A.amb);
   s.start(); return { g, p, ac };
 }
-export function ambience({ fire = 0, firePan = 0, water = 0, waterPan = 0, wind = 1, birds = true, land = 'green', hour = 0, flew = null }) {
+export function ambience({ fire = 0, firePan = 0, water = 0, waterPan = 0, wind = 1, birds = true, flock = false, land = 'green', hour = 0, flew = null }) {
   if (!soundOn() || A.recording) return;
   const ac = A.ac, now = ac.currentTime, R = Math.random;
   if (!W.fire || W.fire.ac !== ac) {
@@ -417,11 +426,11 @@ export function ambience({ fire = 0, firePan = 0, water = 0, waterPan = 0, wind 
   }
   const set = (l, v, pan) => { l.g.gain.setTargetAtTime(v, now, 0.25); if (l.p && pan !== undefined) l.p.pan.setTargetAtTime(Math.max(-0.7, Math.min(0.7, pan)), now, 0.2); };
   set(W.fire, fire * fire * 0.5, firePan); set(W.wind, wind * 0.1); set(W.water, water * water * 0.22, waterPan);
-  wild(ac, now, { birds, land, hour, water, waterPan, flew });
+  wild(ac, now, { birds, flock, land, hour, water, waterPan, flew });
 }
 // The wild, always somewhere out there and never in front: birds by day, fewer toward dusk; crickets, an owl and frogs by night; wolves far off over the snow.
 // The moment there's danger they stop, those in the middle of a call too, and only start again once it's been quiet for a while. (Connor, 27 Dec: they chirped loudly right through the fights.)
-function wild(ac, now, { birds, land, hour, water, waterPan, flew }) {
+function wild(ac, now, { birds, flock, land, hour, water, waterPan, flew }) {
   const R = Math.random, night = Math.max(0, Math.min(1, hour - 0.7)), day = Math.max(0, 1 - hour * 0.8);
   if (land === 'green' && night > 0.02 && (!W.crickets || W.crickets.ac !== ac)) { W.crickets = wildLoop(ac, 'crickets', -0.35); W.trill = wildLoop(ac, 'trill', 0.4); }
   if (W.crickets && W.crickets.ac === ac) { const v = land === 'green' ? night * (birds ? 1 : 0.25) : 0; W.crickets.g.gain.setTargetAtTime(v * 0.26, now, 0.9); W.trill.g.gain.setTargetAtTime(v * 0.17, now, 1.4); }
@@ -429,11 +438,11 @@ function wild(ac, now, { birds, land, hour, water, waterPan, flew }) {
   if (flew && flew.v > 0) once(ac, 'wings', now, flew.v * 0.16, flew.pan, 1 - flew.v);
   if (now - (W.tense ?? -99) < 9) { W.bird = W.owl = W.frog = now + 2 + R() * 6; return; }
   if (now > (W.bird || 0)) {
-    if (W.bird && R() < day + 0.08 && land !== 'snow') once(ac, land === 'desert' ? (R() < 0.6 ? 'finch' : 'feebee') : ['robin', 'finch', 'sparrows', 'feebee', 'dove', 'robin', 'sparrows'][(R() * 7) | 0], now, 0.05 + R() * 0.06, R() * 1.6 - 0.8, 0.45 + R() * 0.45);
-    else if (W.bird && land === 'snow' && R() < 0.35) once(ac, night > 0.3 ? 'wolf' : 'feebee', now, 0.05 + R() * 0.05, R() * 1.6 - 0.8, 0.6 + R() * 0.35);
+    if (flock && W.bird && R() < day + 0.08 && land !== 'snow') once(ac, land === 'desert' ? (R() < 0.6 ? 'finch' : 'feebee') : ['robin', 'finch', 'sparrows', 'feebee', 'dove', 'robin', 'sparrows'][(R() * 7) | 0], now, 0.05 + R() * 0.06, R() * 1.6 - 0.8, 0.45 + R() * 0.45);
+    else if (W.bird && land === 'snow' && (flock || night > 0.3) && R() < 0.35) once(ac, night > 0.3 ? 'wolf' : 'feebee', now, 0.05 + R() * 0.05, R() * 1.6 - 0.8, 0.6 + R() * 0.35);
     W.bird = now + (day > 0.4 ? 7 + R() * 14 : 14 + R() * 18);
   }
-  if (now > (W.owl || 0)) { if (W.owl && night > 0.35 && land !== 'desert') once(ac, R() < 0.6 ? 'owl' : 'tawny', now, 0.06 + R() * 0.07, R() * 1.6 - 0.8, 0.5 + R() * 0.4); W.owl = now + 22 + R() * 30; }
+  if (now > (W.owl || 0)) { if (flock && W.owl && night > 0.35 && land !== 'desert') once(ac, R() < 0.6 ? 'owl' : 'tawny', now, 0.06 + R() * 0.07, R() * 1.6 - 0.8, 0.5 + R() * 0.4); W.owl = now + 22 + R() * 30; }
   if (now > (W.frog || 0)) { if (W.frog && night > 0.2 && water > 0.15 && land === 'green') once(ac, 'frogs', now, water * 0.14, waterPan, 1 - water * 0.7); W.frog = now + 6 + R() * 8; }
 }
 function wildLoop(ac, name, pan) { const s = ac.createBufferSource(), g = ac.createGain(), p = ac.createStereoPanner ? ac.createStereoPanner() : null; s.buffer = wildBuffer(ac, name); s.loop = true; g.gain.value = 0; s.connect(g); if (p) { p.pan.value = pan; g.connect(p); p.connect(A.amb); } else g.connect(A.amb); s.start(); return { g, p, ac }; }

@@ -20,10 +20,11 @@ check(want.size > 30 && !lost.length, `${want.size} sounds asked for, all of the
 // ---- blows, footsteps, the bow, wood and stone (foley.js): none silent, cut off or louder than meant, and neither the bow nor armor keeps ringing (Connor heard a guitar in one and a bell in the other) ----
 const { FOLEY, made, loudest } = await import('../src/client/foley.js'), odd = [], ringing = [];
 for (const n in FOLEY) for (let i = 0; i < 6; i++) {
-  const { y, sr } = made(n), loud = loudest(y, sr) / FOLEY[n][0], part = (a, b) => { let e = 0; for (let j = Math.floor(a * sr); j < Math.min(y.length, b * sr); j++) e += y[j] * y[j]; return e / ((b - a) * sr); };
+  const { y, sr } = made(n), loud = loudest(y, sr) / FOLEY[n][0];
   if (!(loud > 0.8 && loud < 1.02) || y.some(q => !(Math.abs(q) <= 1.61)) || Math.abs(y[y.length - 1]) > 0.01) odd.push(n);
-  if ((n === 'bow' || n === 'armor') && part(0.2, 0.25) > part(0, 0.05) * 0.01) ringing.push(n);
 }
+// (over 40 of each: armor's rattle is a little different every time)
+for (const n of ['bow', 'armor']) { let a = 0, b = 0; for (let i = 0; i < 40; i++) { const { y, sr } = made(n); for (let j = 0; j < y.length; j++) { if (j < 0.05 * sr) a += y[j] * y[j]; else if (j >= 0.2 * sr && j < 0.25 * sr) b += y[j] * y[j]; } } if (b > a * 0.012) ringing.push(n); }
 check(!odd.length, `${Object.keys(FOLEY).length} sounds from foley.js: none silent, cut off or louder than meant${odd.length ? ': not ' + odd.join(', ') : ''}`);
 check(!ringing.length, `the bow and armor are over in a fifth of a second${ringing.length ? ': not ' + ringing.join(', ') : ''}`);
 

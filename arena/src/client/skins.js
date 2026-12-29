@@ -67,16 +67,19 @@ export const swingEase = (w, p) => (w === 'axe' || w === 'mace' ? Math.pow(p, 1.
 // An axe or a mace comes down from whichever end of its sweep is nearer overhead (1: clockwise, -1: the other way round).
 export const chopSide = (aim, arc) => { const off = a => { const d = a + Math.PI / 2; return Math.abs(d - Math.round(d / 6.2831853) * 6.2831853); }; return off(aim - arc / 2) <= off(aim + arc / 2) ? 1 : -1; };
 const sweepLong = lv => SWEEP_T + lv * 0.1, sweepNum = lv => (lv ? 11 : SWEEP_N);
+const POLAR = new Map();                                  // (how far and which way every spot is from the middle: the same for every picture of one size)
+function polar(W2, H2) { const k = W2 * 1000 + H2; let P = POLAR.get(k); if (!P) { const n = (W2 * 2 + 1) * (H2 * 2 + 1); P = { r: new Float32Array(n), a: new Float32Array(n) }; let i = 0; for (let y = -H2; y <= H2; y++) for (let x = -W2; x <= W2; x++, i++) { const Y = y / 0.85; P.r[i] = Math.hypot(x, Y); P.a[i] = Math.atan2(Y, x); } POLAR.set(k, P); } return P; }
 function sweepPic(w, n, side, f, pow, sets, key) {
   let c = SWEEPS.get(key); if (c) return c; if (SWEEPS.size > 500) SWEEPS.clear();
   const D = WEAPONS[w], thrust = w === 'spear' || w === 'dagger' || w === 'fists', RR = D.reach + pow * 2 + (thrust ? 2 : 0), aim = (n / SWEEP_AIMS) * 6.2832, W2 = Math.ceil(RR) + 2, H2 = Math.ceil(RR * (thrust ? 1 : 0.85)) + 2, ca = Math.cos(aim), sa = Math.sin(aim);
   c = mkCanvas(W2 * 2 + 1, H2 * 2 + 1); const g = c.getContext('2d'), k = (f + 0.5) / sweepNum(pow), T = (f + 0.35) / sweepNum(pow) * sweepLong(pow), inner = (D.tip || 0.55) - pow * 0.15;
   const lead = thrust ? Math.min(1, 0.45 + k * 2.2) : swingEase(w, Math.min(1, T / D.active)), tail = Math.max(0, (k - 0.16) * (thrust ? 1.1 : 1.2)), thin = k > 0.5 ? 1 - (k - 0.5) * 1.5 : 1;
+  const P = polar(W2, H2); let i = -1;
   for (let y = -H2; y <= H2; y++) for (let x = -W2; x <= W2; x++) {
-    const sp = (SPECK[(y & 3) * 4 + (x & 3)] + 0.5) / 16; let p, depth, wide;                                       // p: how far along the sweep this spot is
+    i++; const sp = (SPECK[(y & 3) * 4 + (x & 3)] + 0.5) / 16; let p, depth, wide;                                       // p: how far along the sweep this spot is
     if (thrust) { const r0 = D.reach * 0.35; p = (x * ca + y * sa - r0) / (RR - r0); if (p > lead || p < tail) continue; const u = (p - tail) / Math.max(0.01, lead - tail); wide = (w === 'fists' ? 3.6 : 3.2) * thin * Math.pow(u, 0.6) * Math.min(1, (lead - p) * (RR - r0) / 5 + 0.25); depth = Math.abs(-x * sa + y * ca); if (depth > wide || sp > u * 1.5 + 0.3 - k * 0.5) continue; g.fillStyle = sets[0][depth < 0.8 ? 0 : depth < 1.8 ? 1 : 2]; }
     else {
-      const Y = y / 0.85, r = Math.hypot(x, Y); if (r > RR + 0.4 || r < RR * inner * 0.85) continue; let q = Math.atan2(Y, x) - aim; q -= Math.round(q / 6.28318) * 6.28318; p = (q * side) / D.arc + 0.5; if (p > lead || p < tail) continue;
+      const r = P.r[i]; if (r > RR + 0.4 || r < RR * inner * 0.85) continue; let q = P.a[i] - aim; q -= Math.round(q / 6.28318) * 6.28318; p = (q * side) / D.arc + 0.5; if (p > lead || p < tail) continue;
       const u = (p - tail) / Math.max(0.01, lead - tail); wide = Math.max(1.2, (1 - inner) * RR * thin * (0.10 + 0.90 * Math.pow(u, 0.8))); depth = RR - r; if (depth > wide || sp > 0.38 + u * 1.25 - k * 0.55 - (depth / wide) * 0.35) continue;
       const C = sets[Math.min(sets.length - 1, Math.floor(p * sets.length))]; g.fillStyle = C[depth < 1.3 ? 0 : depth < wide * 0.5 ? 1 : 2];
     }

@@ -26,13 +26,14 @@ function sprite(kind, pose, flip) {
   rows.forEach((r, j) => { for (let i = 0; i < r.length; i++) { const q = r[i]; if (q === '.') continue; x.fillStyle = q === 'K' ? '#1f1a1c' : q === 'e' ? '#120e10' : L[q]; x.fillRect(flip ? w - 1 - i : i, j, 1, 1); } });
   return made[k] = c;
 }
-export const Birds = { list: [], m: null, next: 2, flew: 0 };    // (flew: when some last took off, and where: for their wings to be heard)
+// on: only in the Windows program (gfx.js). The web version has none, to stay light on a school laptop (Connor, 28 Dec: "you can get rid of birds in the optimized web version").
+export const Birds = { on: false, list: [], m: null, next: 2, flew: 0 };    // (flew: when some last took off, and where: for their wings to be heard)
 const open = (m, x, y) => { const TS = m.map.tile, tx = Math.floor(x / TS), ty = Math.floor(y / TS); if (tx < 1 || ty < 1 || tx >= m.map.n - 1 || ty >= m.map.n - 1) return false; const v = m.map.tiles[ty * m.map.n + tx]; return (v === T.GRASS || v === T.MEADOW || v === T.SAND || v === T.FOREST) && !m.map.sKind[ty * m.map.n + tx]; };
 const seenBy = (m, f, viewer) => f.alive && !(viewer && f !== viewer && hiddenFrom(m, f, viewer));
 function away(b, x, y) { b.s = 'fly'; const a = Math.atan2(b.y - y, b.x - x) + (R() - 0.5) * 0.9; b.vx = Math.cos(a) * (70 + R() * 40); b.vy = Math.sin(a) * (48 + R() * 26); b.vz = 34 + R() * 22; b.flip = b.vx < 0; b.wait = R() * 0.16; }
 // view: what's on the screen; hour: 0 day to 2 night (birds go to roost)
 export function stepBirds(m, view, dt, viewer, booms, hour, t) {
-  const B = Birds; if (B.m !== m) { B.m = m; B.list.length = 0; B.next = t + 2 + R() * 3; }
+  const B = Birds; if (!B.on) return; if (B.m !== m) { B.m = m; B.list.length = 0; B.next = t + 2 + R() * 3; }
   const day = hour < 1.25;
   if (day && t > B.next && B.list.length < 9) {
     B.next = t + 5 + R() * 9; const kinds = KINDS[m.map.land || 'green'];

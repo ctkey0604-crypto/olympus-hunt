@@ -16,7 +16,7 @@
 //   - export only with: export function / export const / export class / export { a, b }
 //   - no "export let" (another file would never see it change: use an object instead), no default exports.
 
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'; import { brotliCompressSync, constants } from 'node:zlib'; import { createHash } from 'node:crypto';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'; import { createRequire } from 'node:module'; import { brotliCompressSync, constants } from 'node:zlib'; import { createHash } from 'node:crypto';
 import { dirname, resolve, relative, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -25,6 +25,13 @@ const SRC = join(HERE, 'src');
 const ENTRY = join(SRC, 'client', 'main.js');
 const VERSION = JSON.parse(readFileSync(join(HERE, 'package.json'), 'utf8')).version;   // the one version number: package.json (the Android app reads it too)
 
+// The finished script made small: half the size, so it comes down and starts sooner on a school Chromebook. esbuild comes with wrangler (npm install). Without it, or with --plain (for the
+// tools that say which function the time went to), it stays as written. The first lines stay readable: the Windows game people already have looks for `const ARENA_VERSION = "` before it takes a new page.
+function small(code) {
+  if (process.argv.includes('--plain')) return code; let es; try { es = createRequire(import.meta.url)('esbuild'); } catch (e) { console.log('NOT MADE SMALL: esbuild isn’t here (npm install). Don’t put this build live.'); return code; }
+  const line = 'const ARENA_ITCH = false;\n', at = code.indexOf(line), cut = at + line.length, end = code.lastIndexOf('})();'); if (at < 0 || end < 0) throw new Error('the script doesn’t begin as expected');
+  return code.slice(0, cut) + es.transformSync(`(() => {\n${code.slice(cut, end)}})();`, { minify: true, target: 'es2020', charset: 'utf8', legalComments: 'none' }).code + '})();\n';
+}
 // Joins one entry file and everything it imports into one script.
 export function bundle(entry) {
 const mods = new Map();          // path -> { id, deps, code }
@@ -69,7 +76,7 @@ let css = read('page/style.css').replace(/url\(FONT:([\w.-]+)\)/g, (_, n) => `ur
 css = read('page/fonts/digits.css') + '\n' + css;
 const about = read('page/about.html').replaceAll('{{VERSION}}', VERSION);   // credits and privacy: in Settings, and as privacy.html
 const body = read('page/body.html').replace('{{ABOUT}}', about).replaceAll('{{VERSION}}', VERSION);
-const js = bundle(ENTRY);
+const all = bundle(ENTRY), js = small(all), side = small(bundle(join(SRC, 'client', 'foley_worker.js')));   // (side: works out sounds on a thread of its own, audio.js)
 const favicon = read('page/favicon.txt').trim();   // made by tools/make_icons.mjs
 
 const TITLE = 'Hearthenfell · InspiraPixel';
@@ -94,6 +101,7 @@ ${css}
 </head>
 <body>
 ${body}
+<script type="text/plain" id="foleyWorker">${side}</script>
 <script>
 ${js}</script>
 </body>
@@ -105,7 +113,7 @@ mkdirSync(join(HERE, 'dist'), { recursive: true });
 // artifact has only the built-in tab icon (it can't reach other files).
 writeFileSync(join(HERE, 'public', 'index.html'), page.replace('LINKS', '<link rel="manifest" href="manifest.webmanifest">\n<link rel="apple-touch-icon" href="icons/icon-180.png">'));
 writeFileSync(join(HERE, 'dist', 'artifact.html'), page.replace('LINKS\n', ''));
-const desk = bundle(join(SRC, 'desktop', 'main.js')), deskPage = page.replace('LINKS\n', '').replace(js, () => desk);   // the Windows version
+const desk = small(bundle(join(SRC, 'desktop', 'main.js'))), deskPage = page.replace('LINKS\n', '').replace(js, () => desk).replace(`<script type="text/plain" id="foleyWorker">${side}</script>\n`, '');   // the Windows version
 mkdirSync(join(HERE, 'dist', 'desktop'), { recursive: true });
 writeFileSync(join(HERE, 'dist', 'desktop', 'index.html'), deskPage);
 // ... and where the Windows program finds the newest one, on the site (windows/app/update.js): packed small, with a note of which it is.
@@ -134,7 +142,7 @@ writeFileSync(join(HERE, 'public', 'manifest.webmanifest'), JSON.stringify({
     { src: 'icons/maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
   ],
 }, null, 2) + '\n');
-console.log(`public/index.html: ${(Buffer.byteLength(page) / 1024).toFixed(0)} KB, ${(js.match(/^\/\/ ---- /gm) || []).length} source files, version ${VERSION}; the Windows one ${(Buffer.byteLength(deskPage) / 1024).toFixed(0)} KB`);
+console.log(`public/index.html: ${(Buffer.byteLength(page) / 1024).toFixed(0)} KB, ${(all.match(/^\/\/ ---- /gm) || []).length} source files, version ${VERSION}; the Windows one ${(Buffer.byteLength(deskPage) / 1024).toFixed(0)} KB`);
 }
 // Run as a command (node build.mjs), build the game; imported by a tool, do nothing until asked.
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) buildGame();

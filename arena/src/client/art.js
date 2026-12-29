@@ -51,19 +51,10 @@ function rgba(col) {
   return v;
 }
 export function spritePixels(rows, pal = PAL, outline = OUTLINE) {   // ('.': nothing there; '_': nothing, and no outline either)
-  const h = rows.length, w = Math.max(...rows.map(r => r.length)), W = w + 2, H = h + 2, px = new Uint32Array(W * H);
-  const filled = (i, j) => j >= 0 && j < h && i >= 0 && i < rows[j].length && rows[j][i] !== '.' && rows[j][i] !== '_';
-  if (outline) {
-    const o = rgba(outline);
-    for (let j = -1; j <= h; j++) for (let i = -1; i <= w; i++) {
-      if (filled(i, j) || (rows[j] && rows[j][i] === '_')) continue;
-      if (filled(i - 1, j) || filled(i + 1, j) || filled(i, j - 1) || filled(i, j + 1)) px[(j + 1) * W + i + 1] = o;
-    }
-  }
-  for (let j = 0; j < h; j++) for (let i = 0; i < rows[j].length; i++) {
-    const ch = rows[j][i]; if (ch === '.' || ch === '_') continue;
-    px[(j + 1) * W + i + 1] = rgba(pal[ch] || '#f0f');
-  }
+  const h = rows.length; let w = 0; for (const r of rows) if (r.length > w) w = r.length;
+  const W = w + 2, H = h + 2, px = new Uint32Array(W * H), is = new Uint8Array(W * H), cols = {};
+  for (let j = 0; j < h; j++) { const r = rows[j]; for (let i = 0; i < r.length; i++) { const ch = r[i]; if (ch === '.') continue; const q = (j + 1) * W + i + 1; if (ch === '_') { is[q] = 2; continue; } is[q] = 1; px[q] = cols[ch] ?? (cols[ch] = rgba(pal[ch] || '#f0f')); } }
+  if (outline) { const o = rgba(outline); for (let q = W; q < is.length - W; q++) if (is[q] === 1) { if (!is[q - 1]) px[q - 1] = o; if (!is[q + 1]) px[q + 1] = o; if (!is[q - W]) px[q - W] = o; if (!is[q + W]) px[q + W] = o; } }
   return { w: W, h: H, px };
 }
 // A canvas from pixels; flip: mirrored left to right; white: every pixel that shows, white (a fighter's hit flash).

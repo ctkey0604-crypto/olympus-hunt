@@ -14,13 +14,13 @@ import { execFileSync, spawn } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { bundle } from '../build.mjs';
+import { bundle } from '../build.mjs'; import { plainPage } from './plain.mjs';
 const HERE = dirname(fileURLToPath(import.meta.url)), args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : args.splice(i, 2)[1]; }, flag = k => { const i = args.indexOf('--' + k); if (i >= 0) args.splice(i, 1); return i >= 0; };
 const FPS = +opt('fps', 60), only = opt('only', ''), EDIT = opt('edit', 'hype'), TALL = flag('tall'), W = +opt('w', TALL ? 1080 : 1920), H = +opt('h', TALL ? 1920 : 1080), JOBS = +opt('jobs', 3), SHEET = flag('sheet'), DIR = opt('dir', ''), MBIT = +opt('mbit', 3), SOON = EDIT === 'soon', OUT = resolve(args[0] || 'trailer.mp4');
 const { chromium } = createRequire(import.meta.url)('playwright'), tmp = mkdtempSync(join(tmpdir(), 'trailer-')), keep = DIR ? resolve(DIR) : tmp; mkdirSync(keep, { recursive: true });
 
 // The page, with four small doors cut in it: who does what, where the camera is, what sounds play, and the modules.
-let page = readFileSync(join(HERE, '..', 'public', 'index.html'), 'utf8');
+let page = plainPage();
 const cut = (a, b) => { if (page.split(a).length !== 2) throw new Error('The page changed: ' + a); page = page.replace(a, () => b); };
 cut('const inputs = botInputs(m, {});', 'const inputs = window.GOING ? window.GOING(m) : botInputs(m, {});');
 cut('widen(); moveCam(dt);', 'if (window.CAMERA) { const c = window.CAMERA(); G.cam.x = c.x - V.w / 2; G.cam.y = c.y - V.h / 2; } else { widen(); moveCam(dt); }');

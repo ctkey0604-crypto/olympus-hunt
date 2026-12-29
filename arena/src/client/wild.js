@@ -40,8 +40,12 @@ export const WILD = {
 };
 const kept = new Map();
 // A sound as the browser plays it. A few of each are kept, so it isn't the same bird every time, and nothing is worked out twice.
+// (Made ahead on the sounds' own thread where there is one, foley_worker.js: a bird worked out in the middle of a match held a school laptop up for four or five pictures.)
+export function wildSamples(name) { const W = WILD[name], sr = 32000, y = new Float32Array(Math.floor(W.secs * sr)); W.fill(y, sr); return { y, sr }; }
+const mine = (ac, name) => { const had = kept.get(name) || []; if (had.ac !== ac) { had.length = 0; had.ac = ac; had.ahead = false; kept.set(name, had); } return had; };
+export function keepWild(ac, name, { y, sr }) { const b = ac.createBuffer(1, y.length, sr), had = mine(ac, name); b.copyToChannel(y, 0); had.push(b); had.ahead = true; }
 export function wildBuffer(ac, name) {
-  const W = WILD[name], sr = 32000, had = kept.get(name) || []; if (had.ac !== ac) { had.length = 0; had.ac = ac; kept.set(name, had); }
+  const W = WILD[name], sr = 32000, had = mine(ac, name); if (had.ahead) return had[(R() * had.length) | 0];
   if (had.length >= (W.loop ? 1 : 3) && (W.loop || R() < 0.85)) return had[(R() * had.length) | 0];
   const b = ac.createBuffer(1, Math.floor(W.secs * sr), sr); W.fill(b.getChannelData(0), sr); if (had.length >= 3) had[(R() * 3) | 0] = b; else had.push(b); return b;
 }

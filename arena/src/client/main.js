@@ -541,7 +541,7 @@ function around() {
   }
   setDanger(m.phase === 'over' ? 0 : d);
   const flew = Birds.flew && G.time - Birds.flew.t < 0.3 ? { v: near(Birds.flew.x, Birds.flew.y, 260), pan: side(Birds.flew.x) } : null; Birds.flew = null;
-  ambience({ fire, firePan, water, waterPan, wind: Land.soft ? 1.5 : 1, birds: d < 0.1 && m.phase !== 'over', land: Land.id, hour: V.hour, flew });
+  ambience({ fire, firePan, water, waterPan, wind: Land.soft ? 1.5 : 1, birds: d < 0.1 && m.phase !== 'over', flock: Birds.on, land: Land.id, hour: V.hour, flew });
 }
 
 // ---------------- what happened → what you see and hear ----------------

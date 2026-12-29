@@ -7,12 +7,13 @@ const { chromium, devices } = createRequire(import.meta.url)('playwright');
 const URL = (process.argv[2] || 'http://127.0.0.1:8787') + '/hearthenfell/', PICS = process.argv[3];
 let problems = 0; const ok = (good, s) => { if (!good) problems++; console.log(good ? 'ok  ' : 'PROBLEM', s); };
 const b = await chromium.launch({ args: ['--disable-features=LocalNetworkAccessChecks'] });
+const PLAIN = (await import('../tools/plain.mjs')).plainPage();
 const { code } = await (await fetch(URL + 'api/room', { method: 'POST' })).json();
 async function open(name, opts) {
   const p = await (await b.newContext(opts)).newPage();  p.setDefaultTimeout(6000); p.errors = []; p.on('pageerror', e => p.errors.push(e.message));
   await p.addInitScript(() => localStorage.setItem('arena.guide', 'done'));
-  await p.route(u => u.pathname === '/hearthenfell/', async r => {   // (the server's own page, with two of its parts within reach)
-    const response = await r.fetch(), html = await response.text(), cut = html.lastIndexOf('})();');
+  await p.route(u => u.pathname === '/hearthenfell/', async r => {   // (the page as it's written, with two of its parts within reach)
+    const response = await r.fetch(), html = PLAIN, cut = html.lastIndexOf('})();');
     r.fulfill({ response, body: html.slice(0, cut).replace(/function play\(name[^{]*\{/, f => f + '(window.SND = window.SND || []).push(name);') + 'window.MOD={online:__client_online_js,lobby:__client_lobby_js};\n' + html.slice(cut) });
   });
   await p.goto(URL); await p.waitForTimeout(900);
