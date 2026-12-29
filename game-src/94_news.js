@@ -5,7 +5,6 @@ const NEWS = [
   { v: '1.2.1', date: 'December 2026', title: 'Trading Cards take a break',
     changed: [
       'Trading Cards are off for now while they get more work. Your cards, coins and gems are kept, and any power-up you’ve already bought still arrives in town.',
-      'The banner on the title screen is for Brick & Coin again, our free business tycoon game at brickncoin.com.',
     ] },
   { v: '1.2', date: 'December 2026', title: 'Trading Cards',
     new: [

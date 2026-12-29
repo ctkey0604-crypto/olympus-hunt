@@ -400,21 +400,13 @@ textarea:focus{outline:2px solid var(--gold)}
 .vote-banner.norse,.vote-banner.norse:hover{background:#14324d;box-shadow:0 0 0 2px #000,0 0 0 4px #8fc4f5,0 0 0 6px #000}
 .vote-banner.norse::before,.vote-banner.norse::after{background:repeating-linear-gradient(90deg,#8fc4f5 0 8px,#0b1c2c 8px 16px)}
 .vote-banner.norse span{background-image:linear-gradient(100deg,#cdeeff 42%,#ffffff 50%,#cdeeff 58%)}
-/* the Brick & Coin ad: Brick & Coin's gold coin on a brick wall, opening brickncoin.com in a new tab */
-.vote-banner.ad-brick{--bricks:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='16' shape-rendering='crispEdges'%3E%3Cg fill='black' fill-opacity='.22'%3E%3Crect y='6' width='28' height='2'/%3E%3Crect y='14' width='28' height='2'/%3E%3Crect x='26' width='2' height='6'/%3E%3Crect x='12' y='8' width='2' height='6'/%3E%3C/g%3E%3C/svg%3E");display:flex;align-items:center;justify-content:center;gap:12px;box-sizing:border-box;text-decoration:none;text-align:left;background:var(--bricks) 0 4px,#7a2a19}
-.vote-banner.ad-brick:hover,.vote-banner.ad-brick:focus-visible{background:var(--bricks) 0 4px,#953420}
-.ad-coin{flex:none;width:36px;height:36px}
-.ad-brick .ad-text{display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:0}
-.ad-brick small{font-family:var(--font-ui);font-size:.8rem;line-height:1.15;letter-spacing:.02em;color:#f0e4cc}
-@media (hover:hover) and (prefers-reduced-motion:no-preference){.vote-banner.ad-brick:hover .ad-coin{animation:adCoin .4s steps(2) infinite alternate}}
 @keyframes adCoin{to{transform:translateY(-3px)}}
-@media (max-height:600px){.ad-coin{width:28px;height:28px}.ad-brick small{font-size:.72rem}.ad-brick .ad-text{gap:3px}}
-/* Trading Cards (94_cards.js): the title button's dot, the banner that stands in for Brick & Coin's on this site, the
+/* Trading Cards (94_cards.js): the title button's dot, the banner, the
    frame the Trading Cards page opens in, coin toasts, and the coins a hunt earned on the results screen */
 #btnCards{position:relative}
 .tc-dot{position:absolute;right:-5px;top:-5px;width:10px;height:10px;background:#d9493b;box-shadow:0 0 0 2px #000}
 .vote-banner.ad-cards{display:flex;align-items:center;justify-content:center;gap:12px;box-sizing:border-box;text-decoration:none;text-align:left}
-.vote-banner.ad-cards[hidden],.vote-banner.ad-brick[hidden]{display:none}
+.vote-banner.ad-cards[hidden]{display:none}
 .ad-pack{flex:none;width:24px;height:36px}
 .ad-cards .ad-text{display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:0}
 .ad-cards small{font-family:var(--font-ui);font-size:.8rem;line-height:1.15;letter-spacing:.02em;color:#f0e4cc}
@@ -423,22 +415,6 @@ textarea:focus{outline:2px solid var(--gold)}
 #cardsLayer{position:fixed;inset:0;z-index:9000;background:#0d0908;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
 #cardsLayer[hidden]{display:none}
 #cardsLayer iframe{display:block;width:100%;height:100%;border:0}
-/* Hearthenfell (94_hearth.js): a small banner under the big one for the new game at /hearthenfell/ (its own Worker, so
-   nothing of it runs here). Only on this site; the × hides it for good in this browser */
-.hf-ad{position:relative;display:flex;align-items:stretch;width:100%;max-width:500px;box-sizing:border-box;background:#1d1513;box-shadow:0 0 0 2px #000,0 0 0 3px #5a4632,0 0 0 5px #000}
-.hf-ad[hidden]{display:none}
-.hf-ad::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:linear-gradient(90deg,#d9493b 0 33.34%,#ebc152 33.34% 66.67%,#4f8fd9 66.67%);pointer-events:none}
-.hf-link{flex:1;display:flex;align-items:center;gap:10px;min-width:0;padding:10px 6px 7px 12px;color:var(--bone);text-decoration:none;text-align:left}
-.hf-link:hover,.hf-close:hover{background:#2a1e1a}
-.hf-link:focus-visible,.hf-close:focus-visible{background:#2a1e1a;outline:0;box-shadow:inset 0 0 0 2px var(--gold)}
-.hf-icon{flex:none;width:30px;height:28px}
-.hf-text{display:flex;flex-direction:column;gap:4px;min-width:0}
-.hf-name{display:flex;align-items:center;gap:8px;font-family:var(--font-display);font-size:1.3rem;line-height:1;letter-spacing:.04em;color:var(--bone)}
-.hf-tag{font-family:var(--font-ui);font-style:normal;font-size:.62rem;line-height:1.1;letter-spacing:.08em;text-transform:uppercase;color:#140d0b;background:var(--gold);padding:2px 5px 1px}
-.hf-text small{font-family:var(--font-ui);font-size:.74rem;line-height:1.15;letter-spacing:.02em;color:var(--bone-dim)}
-.hf-close{flex:none;width:40px;margin:0;padding:0;border:0;background:transparent;color:var(--bone-mute);font-family:var(--font-ui);font-size:1.3rem;line-height:1;cursor:pointer}
-.hf-close:hover,.hf-close:focus-visible{color:var(--bone)}
-@media (hover:hover) and (prefers-reduced-motion:no-preference){.hf-link:hover .hf-icon{animation:adCoin .4s steps(2) infinite alternate}}
 /* Trading Cards are always upright on a phone: held sideways, the page is drawn turned a quarter, so it reads right side up
    with the phone held upright, whatever the phone's rotation settings (12 Dec 2026, Connor). Inside, the page sees an upright screen. */
 @media (orientation:landscape) and (max-height:540px) and (pointer:coarse){
@@ -593,8 +569,6 @@ textarea:focus{outline:2px solid var(--gold)}
   #titleArt{width:min(380px,80%)}
   .title-wrap{gap:8px}
   .vote-banner{font-size:1.4rem;padding:9px 12px;max-width:420px}
-  .hf-ad{max-width:420px}.hf-link{gap:8px;padding:8px 4px 5px 10px}.hf-icon{width:23px;height:21px}
-  .hf-name{font-size:1.05rem}.hf-text{gap:3px}.hf-text small{font-size:.68rem}.hf-close{width:34px;font-size:1.1rem}
   .btn.big{padding:11px 30px}
 }
 /* first-steps tutorial: the goal line, prompts that wait for you, and a glow on the button to press */

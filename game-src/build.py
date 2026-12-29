@@ -41,6 +41,6 @@ builds = {
 }
 os.makedirs(OUT, exist_ok=True)
 for name, text in builds.items():
-    with open(os.path.join(OUT, name), 'w', encoding='utf-8') as f:
+    with open(os.path.join(OUT, name), 'w', encoding='utf-8', newline='\n') as f:   # (the same file from Windows, too)
         f.write(text)
     print(f'{name}: {len(text.encode("utf-8")):,} bytes')

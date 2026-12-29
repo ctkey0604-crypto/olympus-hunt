@@ -1,13 +1,13 @@
 /* ============================== TRADING CARDS ============================== */
 // The Trading Cards menu is its own page (public/cards.html, served as /cards; built from olympus-cards/), opened over the game in a frame
 // on the same site, so it shares the player's sign-in and the game keeps its place underneath. Only on olympushunt.com
-// (Store.api: the card bank is this site's server); on other builds the Brick & Coin banner stays.
+// (Store.api: the card bank is this site's server).
 // Coins come from the server with each save it takes (res.awards in Store.push): a toast with a chime, held during a hunt
 // and shown on the results screen instead, so it never covers a fight.
 const TC = { open: false, frame: null, peek: null, held: [], res: [], toasts: [], toastOn: false, toastT: 0 };
 const TC_COIN = '<svg viewBox="0 0 9 9" shape-rendering="crispEdges" aria-hidden="true"><path fill="#140d0b" d="M3 0h3v1H3zM1 1h2v1H1zM6 1h2v1H6zM0 3h1v3H0zM8 3h1v3H8zM1 2h1v1H1zM7 2h1v1H7zM1 6h1v1H1zM7 6h1v1H7zM1 7h2v1H1zM6 7h2v1H6zM3 8h3v1H3z"/><path fill="#ebc152" d="M3 1h3v1H3zM2 2h5v5H2zM1 3h1v3H1zM7 3h1v3H7zM3 7h3v1H3z"/><path fill="#fff2b8" d="M3 2h1v1H3zM2 3h1v2H2z"/><path fill="#8f6c1c" d="M4 3h1v3H4zM6 5h1v1H6zM5 6h1v1H5z"/></svg>';
 // Dec 2026: Trading Cards are switched off for now (Connor: "remove the cards from both games for now"). While this is false
-// there's no button, no Trading Cards banner (Brick & Coin's is back) and no coin toasts. Set it to true to bring them back.
+// there's no button, no banner and no coin toasts. Set it to true to bring them back.
 // Nobody's cards, coins or gems are touched: they stay in the card bank. Power-ups already paid for still arrive (cardsGrants).
 const CARDS_OPEN = false;
 const cardsOn = () => CARDS_OPEN && !!Store.api;
@@ -16,7 +16,7 @@ const cardsOn = () => CARDS_OPEN && !!Store.api;
 async function cardsTitle() {
   await Store.ready;
   const on = cardsOn();
-  $('btnCards').hidden = !on; $('adCards').hidden = !on; $('adBrick').hidden = on;
+  $('btnCards').hidden = !on; $('adCards').hidden = !on;
   if (!on) return;
   if (!q && TC.held.length) { const a = TC.held; TC.held = []; coinToasts(a); }
   TC.peek = null;

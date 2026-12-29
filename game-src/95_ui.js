@@ -53,7 +53,6 @@ async function updateTitleSub() {
   $('inviteNote').hidden = !G.invite;
   if (G.invite) $('inviteNote').textContent = Store.api && !Store.user ? `You’ve been invited to a hunt! Press Play to sign in and join room ${G.invite}.` : `You’ve been invited to a hunt! Press Play to join room ${G.invite}.`;
   cardsTitle();                                                    // Trading Cards: the button, its dot and the banner (94_cards.js)
-  hearthBanner();                                                  // Hearthenfell's early-access banner (94_hearth.js)
 }
 // An invite link: olympushunt.com/?join=ABCDE. It stays in the address until you're in the room, so a reload doesn't lose it.
 function inviteFrom(search) { const c = String(new URLSearchParams(search).get('join') || '').trim().toUpperCase(); return /^[A-Z]{5}$/.test(c) ? c : null; }
@@ -103,7 +102,7 @@ let acctMode = null, acctMsg = '', acctBusy = false;
 function accountHTML() {
   if (!Store.api) return ITCH ? itchCard('Log in to hunt with friends online and keep your saves on any device. Your saves here come along.') : '';
   const msg = acctMsg ? `<p class="acct-msg">${esc(acctMsg)}</p>` : '';
-  // One InspiraPixel account for every InspiraPixel game: Brick & Coin logs in with these same accounts.
+  // One InspiraPixel account for every InspiraPixel game.
   if (Store.user) return `<div class="acct-row"><span>Logged into your InspiraPixel account as <b>${esc(Store.user)}</b> · <a href="/account.html" target="_blank" rel="noopener">Account &amp; email</a></span><button class="btn ghost small" type="button" data-acct="out">Log out</button></div>${msg}`;
   if (!acctMode) return `<div class="acct-row"><span>Your InspiraPixel account keeps your saves on any device, in every InspiraPixel game.</span><button class="btn small" type="button" data-acct="in">Log in</button><button class="btn ghost small" type="button" data-acct="new">Create account</button></div>${msg}`;
   const create = acctMode === 'new';
