@@ -142,6 +142,7 @@ void main(){
   // rain gathers in the low places: puddles, more and wider the longer it's been raining
   if (kind == 0 && uWetK > 0.0) { float low = noise(w * vec2(0.026, 0.050) + 60.0) * 0.72 + noise(w * vec2(0.09, 0.16) + 11.0) * 0.28; pool = smoothstep(0.90 - 0.19 * uWetK, 0.925 - 0.19 * uWetK, low + (dith - 0.5) * 0.015); }
   if (wet) { float r1 = noise(vec2(w.x * 0.16 + uT * 0.5, w.y * 0.42 - uT * 0.35)), r2 = noise(vec2(w.x * 0.3 - uT * 0.7, w.y * 0.8 + uT * 0.4)); N = vec3((r1 - 0.5) * 0.9, (r2 - 0.5) * 0.9, 0.0); h = 0.0; }
+  bool body = kind == 4; if (body) dith = 0.5;      // (whoever walks goes THROUGH the dots that soften the light on the ground: on faces and coats they'd crawl. People get smooth light instead)
   N.z = sqrt(max(0.04, 1.0 - dot(N.xy, N.xy))); N = normalize(N);
   vec3 P = vec3(w.x + 0.5 + sub.x, w.y + 0.5 + h + sub.y, h); if (wet) P.z = 0.0; float skip = h > 0.0 || kind > 0 ? 9.0 : 2.5;
   // the sky, and clouds drifting over
@@ -154,19 +155,19 @@ void main(){
   // ALL THE RAYS, in one place (every other place that shoots them takes the chip's compiler most of a second more, at every start). First the sun, i = -1, then every fire.
   // Neither is a point: a few rays go to different spots of it, so the farther a shadow falls the softer its edge. Which spots differs a little from dot to dot of the GROUND (dith): the few rays blend into one soft edge, and it
   // lies still as you walk. What stands gets its shadows the same way: they climb up walls and over people with the outline of whatever throws them. And by firelight whoever stands there throws the shadow of what they are, sword and all.
-  vec3 fire = vec3(0), shine = vec3(0); float sun = 1.0; vec2 wf = w + 0.5 + sub, sunTo = normalize(uSunDir.xy); float sunUp = max(min(uSunDir.z / length(uSunDir.xy), 1.2), 0.36); int many = flat0 ? uRays : kind != 5 && uOver == 0 ? uStand : 0;
+  vec3 fire = vec3(0), shine = vec3(0); float sun = 1.0; vec2 wf = w + 0.5 + sub, sunTo = normalize(uSunDir.xy); float sunUp = max(min(uSunDir.z / length(uSunDir.xy), 1.2), 0.36); int many = flat0 ? uRays : kind != 5 && uOver == 0 && uStand > 0 ? (body ? uStand + 4 : uStand) : 0; float wide = body ? uSpread * 2.6 : uSpread;
   for (int i = -1; i < uN; i++) {
     bool day_ = i < 0; int j = max(i, 0); vec3 l = uPos[j].xyz; float R = uPos[j].w; vec3 d = l - P; vec2 flat_ = vec2(d.x, d.y * 1.32); float len = length(vec3(flat_, d.z * 0.8)); if (!day_ && len > R) { if (!wet || abs(d.x) > 14.0 || d.y > 0.0 || -d.y > R) continue; }
     float fall = max(0.0, 1.0 - len / R); fall = fall * fall * (1.0 + 1.6 * exp(-len * 0.07));
-    fall = floor(fall * 15.0 + (dith - 0.5) * 0.9 + 0.5) / 15.0; if (!day_ && fall <= 0.0 && !wet) continue;
+    if (!body) fall = floor(fall * 15.0 + (dith - 0.5) * 0.9 + 0.5) / 15.0; if (!day_ && fall <= 0.0 && !wet) continue;
     vec3 dir = normalize(vec3(d.xy, d.z)); float diff = kind == 0 ? 0.42 + 0.58 * max(0.0, dot(N, normalize(vec3(dir.xy, 0.75)))) : 0.12 + 0.95 * max(0.0, dot(N, dir));
     if (uOver == 1) diff = 0.85;
     float open = 1.0; vec2 to = l.xy - wf; float off = length(to); bool lit = !day_ && uLit[j].a > 0.5, traced = lit && uFireRays > 0 && flat0 && len > 12.0; int n = day_ ? many : traced && off >= 23.0 ? (fall * max(uLit[j].r, max(uLit[j].g, uLit[j].b)) > 0.10 ? uFireRays : 1) : 0;
     if (n > 0) {
       float s = 0.0, nf = float(n); vec2 side = day_ ? vec2(-sunTo.y, sunTo.x) : vec2(-to.y, to.x) / off;
       for (int r = 0; r < n; r++) {
-        float k = n > 1 ? ((float(r) + dith) / nf - 0.5) * 2.0 : 0.0, k2 = n > 3 ? ((float((r * 2) % n) + 1.0 - dith) / nf - 0.5) * 2.0 : 0.0; vec2 q2 = day_ ? sunTo + side * k * uSpread : to + side * k * uFlame; float far = length(q2), most = day_ ? 999.0 : far - 21.0;      // (21: the last bit is the fire's own ring of stones)
-        s += cast(day_ && !flat0 ? P.xy : wf, vec3(q2 / far, day_ ? sunUp + k2 * uSpread * 0.9 : (l.z + k * 1.5) / far), day_ && !flat0 ? h : 0.0, !day_ || flat0 ? 1.5 : kind == 2 ? 15.0 : 10.0, most, day_ ? uCastSteps : int(max(0.0, most) / uStride) + 1, day_);
+        float k = n > 1 ? ((float(r) + dith) / nf - 0.5) * 2.0 : 0.0, k2 = n > 3 ? ((float((r * 2) % n) + 1.0 - dith) / nf - 0.5) * 2.0 : 0.0; vec2 q2 = day_ ? sunTo + side * k * wide : to + side * k * uFlame; float far = length(q2), most = day_ ? 999.0 : far - 21.0;      // (21: the last bit is the fire's own ring of stones)
+        s += cast(day_ && !flat0 ? P.xy : wf, vec3(q2 / far, day_ ? sunUp + k2 * wide * 0.9 : (l.z + k * 1.5) / far), day_ && !flat0 ? h : 0.0, !day_ || flat0 ? 1.5 : kind == 2 ? 15.0 : 10.0, most, day_ ? uCastSteps : int(max(0.0, most) / uStride) + 1, day_);
       }
       open = s / nf;
     } else if (day_) open = uSunSteps > 0 ? sunny(P, flat0 ? 2.0 : 10.0, uRays > 0 ? 0.5 : dith) : 1.0;
@@ -258,22 +259,22 @@ void main(){
   ivec2 me = ivec2(gl_FragCoord.xy), q = uPart == 1 ? me + uOff : ivec2(gl_FragCoord.xy / uFine), oq = uPart == 1 ? q * int(uFine) : me; vec4 m = texelFetch(uWorld, me, 0);      // (q: which dot of the art, oq: which dot of the light)
   if (m.a < 0.004) { o = vec4(0); return; } vec3 c = m.rgb / m.a; float dith = bayer(oq + ivec2(mod(uAt * uFine, 8.0))); vec2 fq = uPart == 1 ? vec2(q) + 0.5 : gl_FragCoord.xy / uFine;
   // (rain, fog and mist go easy on anybody standing in them: nobody is ever harder to see for the weather)
-  float see = uPart == 1 ? 0.35 : int(texelFetch(uGeo, q, 0).b * 255.0 / 32.0 + 0.5) == 4 ? 0.35 : 1.0; bool inside = q.x >= 0 && q.y >= 0 && q.x < int(uSize.x) && q.y < int(uSize.y); vec3 gl = vec3(0);
+  bool body = uPart == 1 || int(texelFetch(uGeo, q, 0).b * 255.0 / 32.0 + 0.5) == 4; if (body) dith = 0.5; float see = uPart == 1 ? 0.35 : int(texelFetch(uGeo, q, 0).b * 255.0 / 32.0 + 0.5) == 4 ? 0.35 : 1.0; bool inside = q.x >= 0 && q.y >= 0 && q.x < int(uSize.x) && q.y < int(uSize.y); vec3 gl = vec3(0);
   if (inside) { vec2 gz = vec2(textureSize(uGlow, 0)) * 2.0; gl = texture(uGlow, fq / gz).rgb * (uPart == 1 ? 0.5 : 1.0);
     // puffs of smoke: billows with a lit side and a dark one, frayed by the air, instead of flat patches. Under the flames, never over them
     for (int i = 0; i < uPuffs; i++) { vec4 p = uPuff[i]; vec2 at = fq + uAt - p.xy, d = at / p.z; float qq = dot(d, d); if (qq > 1.9) continue; float n = fbm(at * (1.9 / (p.z + 3.0)) + p.w * 7.3 + vec2(uT * 0.10, -uT * 0.28));
-      float s = smoothstep(0.05, 0.85, 0.82 - qq * 0.80 + (n - 0.5) * 3.0); s = floor(s * 7.0 + dith) / 7.0; float l = 0.95 + 0.7 * clamp(-d.y * 0.6 - d.x * 0.35 + (n - 0.5) * 1.6, -0.6, 0.8); c = mix(c, (0.10 + uPuffC[i].rgb * 1.7) * uSmokeCol * 1.5 * l + gl * 0.9, s * uPuffC[i].a * see); }
+      float s = smoothstep(0.05, 0.85, 0.82 - qq * 0.80 + (n - 0.5) * 3.0); if (!body) s = floor(s * 7.0 + dith) / 7.0; float l = 0.95 + 0.7 * clamp(-d.y * 0.6 - d.x * 0.35 + (n - 0.5) * 1.6, -0.6, 0.8); c = mix(c, (0.10 + uPuffC[i].rgb * 1.7) * uSmokeCol * 1.5 * l + gl * 0.9, s * uPuffC[i].a * see); }
     vec4 ov = texelFetch(uOverT, oq, 0); c = c * (1.0 - ov.a) + ov.rgb; vec4 bits = texelFetch(uBits, oq, 0); c = c * (1.0 - bits.a) + bits.rgb; c += gl * uGlowK;
-    if (uBeamK > 0.0) { float b = texture(uBeam, fq / (vec2(textureSize(uBeam, 0)) * 2.0)).r; b = floor(b * 9.0 + dith) / 9.0 * uBeamK; c = c * (1.0 + b * vec3(1.05, 0.80, 0.30)) + uBeamCol * b * 0.012; }
+    if (uBeamK > 0.0) { float b = texture(uBeam, fq / (vec2(textureSize(uBeam, 0)) * 2.0)).r; b = (body ? b : floor(b * 9.0 + dith) / 9.0) * uBeamK; c = c * (1.0 + b * vec3(1.05, 0.80, 0.30)) + uBeamCol * b * 0.012; }
     if (uAirK > 0.0) { vec3 air = texture(uAir, fq / (vec2(textureSize(uAir, 0)) * 2.0)).rgb; // (several fires add up: it levels off, and it goes easy on what stands in it. In the rain, five fires in one fort made a grey haze over the walls)
       vec3 lit = air * uAirK; int k = uPart == 1 ? 4 : int(texelFetch(uGeo, q, 0).b * 255.0 / 32.0 + 0.5); c += lit / (1.0 + 7.0 * max(lit.r, max(lit.g, lit.b))) * (k == 0 || k == 3 ? 1.0 : 0.45) * see / (1.0 + 1.6 * dot(c, vec3(0.3, 0.59, 0.11))); }
     // smoke going up from every hearth, warm at the foot of it, torn by the wind; thin, and thinner over anybody
     for (int i = 0; i < uSmokes; i++) { vec4 s = uSmoke[i]; vec2 w = vec2(q) + uAt; float up = s.y - w.y; if (up < 9.0 || up > 104.0) continue; float k = up / 104.0, cx = s.x + up * k * 0.42 + sin(uT * 0.6 + up * 0.05 + s.w) * k * 6.0, wide = 3.5 + up * 0.17, off = abs(w.x - cx) / wide; if (off > 1.2) continue;
-      float n = fbm(vec2((w.x - cx) * 0.105 + s.w, (w.y + uT * 19.0) * 0.068)), d = smoothstep(0.34, 0.66, n * (1.22 - off * off * 0.85)) * smoothstep(9.0, 24.0, up) * (1.0 - k) * s.z; d = floor(d * 5.0 + dith) / 5.0; c = mix(c, uSmokeCol + vec3(0.62, 0.25, 0.07) * exp(-up * 0.050) + gl * 0.7, d * 0.50 * see); }
+      float n = fbm(vec2((w.x - cx) * 0.105 + s.w, (w.y + uT * 19.0) * 0.068)), d = smoothstep(0.34, 0.66, n * (1.22 - off * off * 0.85)) * smoothstep(9.0, 24.0, up) * (1.0 - k) * s.z; if (!body) d = floor(d * 5.0 + dith) / 5.0; c = mix(c, uSmokeCol + vec3(0.62, 0.25, 0.07) * exp(-up * 0.050) + gl * 0.7, d * 0.50 * see); }
     // rain: thin slanting streaks, two depths of them, brighter where there's firelight behind
     if (uRain > 0.0) { vec2 w = vec2(q) + uAt; for (int l = 0; l < 2; l++) { float L = float(l), wide = 7.0 + L * 4.0, x = floor(w.x + w.y * 0.22 + L * 31.0), id = floor(x / wide), n = hash(vec2(id, 7.0 + L)); if (n > 0.35 + 0.6 * uRain) continue; float col = floor(n * 977.0 - floor(n * 977.0 / wide) * wide); if (mod(x, wide) != col) continue; float per = 74.0 + n * 60.0, y = mod(w.y - uT * (330.0 + 90.0 * L) - n * 517.0, per); if (y < 7.0 + 4.0 * L) c += (uRainCol + gl * 0.7) * (0.16 + 0.05 * L) * (0.4 + y / 11.0) * see; } } }
-  if (uFog > 0.0) { vec2 w = vec2(q) + uAt; float f = fbm(w * vec2(0.0052, 0.013) + vec2(uT * 0.075, 0.0)) * 0.62 + fbm(w * vec2(0.011, 0.024) - vec2(uT * 0.05, uT * 0.01)) * 0.38; f = floor(smoothstep(0.36, 0.72, f) * 8.0 + dith) / 8.0 * uFog * see; c = mix(c, uRainCol * 0.42 + gl * 0.9, f * 0.36); }
-  if (uMist > 0.0) { vec2 w = vec2(q) + uAt; float f = fbm(w * vec2(0.0075, 0.016) + vec2(uT * 0.05, uT * 0.012)); f = floor(smoothstep(0.44, 0.86, f) * 7.0 + dith) / 7.0 * uMist * see; c = c * (1.0 - f * 0.55) + (uMistCol + gl * 0.6) * f; }
+  if (uFog > 0.0) { vec2 w = vec2(q) + uAt; float f = fbm(w * vec2(0.0052, 0.013) + vec2(uT * 0.075, 0.0)) * 0.62 + fbm(w * vec2(0.011, 0.024) - vec2(uT * 0.05, uT * 0.01)) * 0.38; f = smoothstep(0.36, 0.72, f); f = (body ? f : floor(f * 8.0 + dith) / 8.0) * uFog * see; c = mix(c, uRainCol * 0.42 + gl * 0.9, f * 0.36); }
+  if (uMist > 0.0) { vec2 w = vec2(q) + uAt; float f = fbm(w * vec2(0.0075, 0.016) + vec2(uT * 0.05, uT * 0.012)); f = smoothstep(0.44, 0.86, f); f = (body ? f : floor(f * 7.0 + dith) / 7.0) * uMist * see; c = c * (1.0 - f * 0.55) + (uMistCol + gl * 0.6) * f; }
   // a soft shoulder (so firelight never burns out to white), then lift, gain, contrast, colour
   c = c * (1.0 + c * 0.16) / (1.0 + c * 0.42) * 1.22; vec3 s = srgb(c); s = s * uGain + uLift * (1.0 - s); s = mix(vec3(0.5), s, uContrast); float L = dot(s, vec3(0.3, 0.59, 0.11)); s = mix(vec3(L), s, uSatur * (1.0 - uGrey * 0.8)); s *= 1.0 - 0.2 * uGrey;
   vec2 e = ((vec2(q) + 0.5 - uSeen.xy) / (uSeen.zw - uSeen.xy) - 0.5) * vec2(1.0, 0.92); s *= 1.0 - uEdge * smoothstep(0.34, 0.80, length(e) + (dith - 0.5) * 0.02);

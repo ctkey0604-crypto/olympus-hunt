@@ -21,13 +21,14 @@ export function rgb(h) { let c = RGB.get(h); if (!c) { const n = parseInt(h.slic
 const HEARTH = TEAMS.map(t => { const c = rgb(t.flame[1]), w = [1, 0.5, 0.2]; return c.map((v, i) => v * 0.8 + w[i] * 0.35); });
 const WARM = [1, 0.46, 0.14], HOT = [1, 0.6, 0.26], ICE = [0.35, 0.75, 1], MEND = [0.45, 1, 0.4], ARC = [0.62, 0.45, 1], HOLY = [1, 0.8, 0.36];
 // how a flame wavers: a few slow waves that never line up, and now and then a dip
-export const waver = (t, s) => 0.9 + 0.055 * Math.sin(t * 7.3 + s) + 0.04 * Math.sin(t * 12.7 + s * 2.1) + 0.03 * Math.sin(t * 23.1 + s * 3.7);
+// (s: a number of its own for each fire. Online your own shot is a guess at first and its id is a word, 'g12': the light came out as "not a number", and the chip paints all a light like that reaches black: "the big black circle ... as soon as you press R", Connor, 29 Dec)
+export const waver = (t, id) => { const s = Number.isFinite(id) ? id : 1; return 0.9 + 0.055 * Math.sin(t * 7.3 + s) + 0.04 * Math.sin(t * 12.7 + s * 2.1) + 0.03 * Math.sin(t * 23.1 + s * 3.7); };
 
 const L = { n: 0, pos: new Float32Array(MOST * 4), col: new Float32Array(MOST * 4) }, all = [];
 export function findLights(m, fx, o, x0, y0, w, h, extra) {
   all.length = 0; const night = o.old ? 0 : clamp(((o.hour || 0) - 0.55) / 1.2, 0, 1), t = o.time, TS = m.map.tile, cx = x0 + w / 2, cy = y0 + h / 2;
   // x, y on the ground; up: how high it burns; r: how far it reaches; k: how strong; shade: does it throw shadows?
-  const add = (x, y, up, r, col, k, shade = 1) => { if (k <= 0.01 || x + r < x0 || x - r > x0 + w || y + r < y0 || y - r > y0 + h) return; all.push({ x, y, up, r, col, k, shade, s: k * r - Math.hypot(x - cx, (y - cy) * 1.4) * 0.35 }); };
+  const add = (x, y, up, r, col, k, shade = 1) => { if (!(k > 0.01) || !Number.isFinite(x + y + up + r + k + col[0] + col[1] + col[2]) || x + r < x0 || x - r > x0 + w || y + r < y0 || y - r > y0 + h) return; all.push({ x, y, up, r, col, k, shade, s: k * r - Math.hypot(x - cx, (y - cy) * 1.4) * 0.35 }); };
   for (const b of piecesOf(m)) {
     const sz = sizeOf(b.kind) * TS, x = b.tx * TS + sz / 2, y = b.ty * TS + sz;
     if (b.kind === 'hearth') { const k = 0.4 + 0.6 * (b.hp / b.maxHp), hit = t - b.hitT < 0.25 ? 0.5 : 0, v = waver(t, b.id); add(x + Math.sin(t * 9 + b.id) * 0.6, y - 6, 13 + 4 * k, (78 + 74 * k) * (1 + 0.22 * night), HEARTH[b.team], ((1.0 + 0.75 * k) * v - hit) * (1 + 0.7 * night)); }      // (the darker it gets, the more a fire is)

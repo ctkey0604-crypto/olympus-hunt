@@ -57,7 +57,7 @@ function shapeOf(src, kind) {
   const have = SHAPES[kind].get(src); if (have) return have;
   if (helper === null) startHelper();
   const t0 = performance.now(), w = src.width, h = src.height, c = mkCanvas(w, h), g = c.getContext('2d'); SHAPES[kind].set(src, c);
-  if (helper) {
+  if (helper && !(globalThis.HF_NATIVE && w * h <= 5200)) {      // (in the Windows program pictures are kept where they can be read at once: people and what they hold get their real shape there and then, a tenth of a thousandth of a second or so each. Lit as if flat for a moment, every new step and swing flickered)
     g.drawImage(src, 0, 0); g.globalCompositeOperation = 'source-in'; const f = g.createLinearGradient(0, 0, 0, h); f.addColorStop(0, hex(FACE, Math.min(255, h - 2), kind * 32)); f.addColorStop(1, hex(FACE, 0, kind * 32)); g.fillStyle = f; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over';
     const id = nextAsk++; asked.set(id, { c }); Made.waiting = asked.size; createImageBitmap(src).then(b => helper.postMessage({ id, b, kind }, [b])).catch(() => asked.delete(id));
   } else { g.putImageData(new ImageData(shapePixels(pixelsOf(src), w, h, kind, [...LIT]), w, h), 0, 0); Made.n++; }

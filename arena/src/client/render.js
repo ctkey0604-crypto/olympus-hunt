@@ -625,7 +625,7 @@ function drawOver(ctx, m, fx, o, see) {
     if (p.s === 'cinder') {                                // a cinder, thrown up out of the burst and coming down
       const k = clamp(p.life / SPELLS.bolt.cinder.time, 0, 1), up = Math.sin(k * Math.PI) * 20 + 3, C = fireCols(fireSkin(p.owner), t), X = Math.round(x), Y = Math.round(y - up);
       disc(ctx, x, y, 2, 1, 'rgba(0,0,0,.3)');
-      drawBolt(ctx, X, Y, Math.atan2(p.vy + Math.cos(k * Math.PI) * 20 * Math.PI / SPELLS.bolt.cinder.time, p.vx), Math.floor(t * 24) + (p.id || 0), 3, 14, C);
+      drawBolt(ctx, X, Y, Math.atan2(p.vy + Math.cos(k * Math.PI) * 20 * Math.PI / SPELLS.bolt.cinder.time, p.vx), Math.floor(t * 24) + (Number.isFinite(p.id) ? p.id : 0), 3, 14, C);
       continue;
     }
     if (p.kind === 'fireball') {                           // a ball of fire, low over the ground, with a flickering tail

@@ -21,6 +21,12 @@ window.STAGES = (() => {
     firebomb: { box: [-60, -80, 200, 140], secs: 3, at: { 0.1: (m, me) => { me.items.fire = 1; S.press = 'fire'; } } },
     mortar: { box: [-60, -110, 260, 190], secs: 2.6, at: { 0.1: (m, me) => m.projectiles.push({ id: m.nextId++, kind: 'mortar', x: S.x - 160, y: S.y, px: S.x - 160, py: S.y, vx: 230 / 1.2, vy: 0, high: true, owner: me.id, team: me.team, life: 1.2, max: 1.2, tx: S.x + 70, ty: S.y, dodged: [] }) } },
     parts: { box: [-120, -90, 240, 150], secs: 1.4, at: { 0.1: () => { const P = M.parts, q = G.fx.parts, y = S.y + 10; let x = S.x - 100; for (const f of [() => P.chips(q, x, y, 6, 14, P.WOOD), () => P.sparks(q, x, y, 8, 14), () => P.dust(q, x, y, 10), () => P.smoke(q, x, y, 8, 8, 7), () => P.embers(q, x, y, 4, 14), () => P.leaves(q, x, y, 30, 12), () => P.motes(q, x, y, 14, ['#9fc8ef', '#ffffff']), () => P.burst(q, x, y, 12, ['#d9493b', '#ffd463'])]) { f(); x += 28; } } } },
+    // online your own shot is drawn from your computer's guess at first, and its id is a word ('g12'), not a number: its light came out as "not a number", a big black circle (Connor, 29 Dec)
+    ghost: { box: [-90, -90, 300, 180], secs: 0.9, at: { 0.1: (m, me) => { shoot('fireball', 6, 0)(m, me); m.projectiles[m.projectiles.length - 1].id = 'g12'; } } },
+    // you and somebody else walking through the shade of trees: what the light does on people as they move (film it with --full)
+    walk: { box: [-30, -40, 60, 62], secs: 1.6, walk: 1, trees: 1, foe: 22, at: {} },
+    // the shadow people throw, running and swinging, on open ground
+    run: { box: [-34, -44, 92, 70], secs: 1.7, walk: 1, foe: 30, at: { 0.02: (m, me) => { me.weapons[0] = { w: 'spear', r: 2 }; S.foe.weapons[0] = { w: 'axe', r: 1 }; }, 0.7: () => { S.press = 'atk'; } } },
     calm: { box: [-60, -60, 160, 110], secs: 1.5, at: {} },
     clash: { box: [-60, -60, 160, 110], secs: 0.8, foe: 24, at: { 0.1: (m, me) => { me.weapons[0] = { w: 'sword', r: 2 }; S.press = 'atk'; } } },
   };
@@ -30,11 +36,11 @@ window.STAGES = (() => {
       const m = M.match.createMatch({ seed, cfg: M.config.makeConfig({ land }), people: [{ name: 'You' }] }), n = m.map.n; m.phase = 'live'; m.countdown = 0; m.time = 200; m.tick = 1; m.liveT = 0; m.safeOver = true; m.chests.length = 0; m.cfg.match.killsToWin = m.cfg.match.timeLimit = 1e6;
       for (const f of m.fighters) { put(f, -900 - f.id * 40, -900 - f.id * 40); if (f.ctrl !== 'human') f.ctrl = 'none'; f.shieldT = 0; f.name = ''; } for (const b of Object.values(m.builds)) if (b.kind === 'wall') M.build.removePiece(m, b);
       const cx = Math.floor(m.map.cx / TS), cy = Math.floor(m.map.cy / TS) + 9; for (let y = -12; y <= 10; y++) for (let x = -20; x <= 24; x++) { const i = (cy + y) * n + cx + x; m.map.tiles[i] = T.GRASS; const far = Math.max(Math.abs(x - 3) / 9, Math.abs(y) / 5); if (far > 1 && (x * 7 + y * 13 + x * y) % 5 === 0) m.map.tiles[i] = T.TREE; }
-      window.SEED(5); window.GO(m); S = { m, L: L[name], x: cx * TS + 8, y: cy * TS + 8, t: -0.6, done: new Set(), press: '' }; const me = G.me; put(me, S.x, S.y); if (me.look) { const K = Object.keys(M.data.SKINS), l = (me.look.skins || K.map(() => 0)).slice(); l[K.indexOf('fire')] = l[K.indexOf('magic')] = skin; me.look = Object.assign({}, me.look, { skins: l }); }
+      if (L[name].trees) for (const [x, y] of [[-1, -1], [0, -2], [2, -1], [3, -2], [5, -1], [6, -2], [8, -1]]) m.map.tiles[(cy + y) * n + cx + x] = T.TREE; window.SEED(5); window.GO(m); S = { m, L: L[name], x: cx * TS + 8, y: cy * TS + 8, t: -0.6, done: new Set(), press: '' }; const me = G.me; put(me, S.x, S.y); if (me.look) { const K = Object.keys(M.data.SKINS), l = (me.look.skins || K.map(() => 0)).slice(); l[K.indexOf('fire')] = l[K.indexOf('magic')] = skin; me.look = Object.assign({}, me.look, { skins: l }); }
       if (foe || S.L.foe) { const f = m.fighters.find(q => q.team !== me.team); put(f, S.x + (foe || S.L.foe), S.y, null, 0, Math.PI); f.hp = f.maxHp = 400; S.foe = f; }
-      window.CAMERA = () => ({ x: S.x + (name === 'fireballfar' ? 90 : 20), y: S.y }); window.GOING = () => { const I = { [me.id]: { mx: 0, my: 0, aim: 0 } }; if (S.press) { I[me.id][S.press] = true; S.press = ''; } return I; };
+      window.CAMERA = () => S.L.walk ? { x: me.px + 0.0001, y: me.py } : ({ x: S.x + (name === 'fireballfar' ? 90 : 20), y: S.y }); window.GOING = () => { const I = { [me.id]: { mx: S.L.walk && S.t > 0 ? 1 : 0, my: 0, aim: 0 } }; if (S.L.walk && S.foe && S.t > 0) I[S.foe.id] = { mx: 1, my: 0, aim: 0 }; if (S.press) { I[me.id][S.press] = true; S.press = ''; } return I; };
       document.getElementById('hud').style.visibility = 'hidden'; if (window.HF_GFX) { HF_GFX.view.auto = false; } if (window.HF_BIRDS) { HF_BIRDS.on = false; HF_BIRDS.list.length = 0; } return S.L;
     },
-    step(dt, step) { S.t += dt; for (const [at, f] of Object.entries(S.L.at)) if (S.t >= +at && !S.done.has(at)) { S.done.add(at); f(S.m, G.me); } step(dt * 1000); G.state = 'play'; G.paused = false; if (G.fx.nums) G.fx.nums.length = 0; G.shake = 0; const V = G.view; return { t: S.t, x: S.x - G.cam.x, y: S.y - G.cam.y, scale: V.scale, w: V.w, h: V.h }; },
+    step(dt, step) { S.t += dt; for (const [at, f] of Object.entries(S.L.at)) if (S.t >= +at && !S.done.has(at)) { S.done.add(at); f(S.m, G.me); } step(dt * 1000); G.state = 'play'; G.paused = false; if (G.fx.nums) G.fx.nums.length = 0; G.shake = 0; const V = G.view; const at = S.L.walk ? G.me : S; return { t: S.t, x: at.x - G.cam.x, y: at.y - G.cam.y, scale: V.scale, w: V.w, h: V.h }; },
   };
 })();
