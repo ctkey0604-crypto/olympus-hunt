@@ -25,7 +25,7 @@ import { initLobby, drawLobby, fortView, nextTip, lookChoices, playerName, drawL
 import { updateGuide, guideInputs, guideOn, guideOver, Guide } from './guide.js';
 import { SAYS, newLine, lineSign } from './line.js';
 import { uiSounds, UiSaid } from './uisound.js';
-import { play, unlockAudio, setMuted, isMuted, ambience, SOUND_TEST } from './audio.js';
+import { play, unlockAudio, setMuted, isMuted, ambience, setPlace, SOUND_TEST } from './audio.js';
 import { burst as burstIn, chips, sparks, dust, smoke, embers, leaves, motes, star, stepParts, worldParts, setBudget, B as Budget, isWood, WOOD, STONE, EARTH, FIRE } from './parts.js';
 import { bodies } from '../shared/physics.js';
 import { setSong, setMusic, isMusicOn, setDanger } from './music.js';
@@ -518,15 +518,16 @@ function poorLine() {
 // Four times a second: what's around you, for the ears. The nearest fire, a pond, birds when it's calm, and how
 // dangerous it is for the music (only from what you can see: it never gives away someone hiding).
 function around() {
-  const m = G.m; if (G.state !== 'play' || !m) { ambience({ fire: 0.6, wind: Land.soft ? 0.9 : 0.5, birds: false, land: Land.id, hour: 1 }); setDanger(0); return; }   // (the lobby: the fire beside you, and the evening)
+  const m = G.m; setPlace(G.state === 'play' && m && $('results').hidden ? Land.id : 'camp'); if (G.state !== 'play' || !m) { ambience({ fire: 0.6, wind: Land.soft ? 0.9 : 0.5, birds: false, land: Land.id, hour: 1 }); setDanger(0); return; }   // (the lobby: the fire beside you, and the evening)
+  if (!$('results').hidden) { const won = m.winner === G.me.team; ambience({ fire: won ? 0.85 : 0.28, wind: won ? 0.45 : 1.5, gust: won ? 0.3 : 0.8, birds: false, land: won ? 'green' : 'snow', hour: 1.4 }); setDanger(0); return; }      // (the results: the fire beside you if you won; cold wind over embers if you didn't)
   const map = m.map, TS = map.tile;
   const cx = G.cam.x + V.w / 2, cy = G.cam.y + V.h / 2;
-  let fire = 0, firePan = 0, water = 0, waterPan = 0;
+  let trees = 0, fire = 0, firePan = 0, water = 0, waterPan = 0;
   const near = (x, y, far) => Math.max(0, 1 - Math.hypot(x - cx, y - cy) / far), side = x => (x - cx) / (V.w * 0.6);
   for (const b of piecesOf(m)) if (b.kind === 'hearth') { const x = (b.tx + 0.5) * TS, v = near(x, (b.ty + 0.5) * TS, 190); if (v > fire) { fire = v; firePan = side(x); } }
   for (const f of m.fires) { const v = Math.min(1, near(f.x, f.y, 240) * 1.3); if (v > fire) { fire = v; firePan = side(f.x); } }
   const tx = Math.floor(cx / TS), ty = Math.floor(cy / TS);
-  for (let y = ty - 8; y <= ty + 8; y += 2) for (let x = tx - 8; x <= tx + 8; x += 2) if (x >= 0 && y >= 0 && x < map.n && y < map.n && map.tiles[y * map.n + x] === T.WATER) { const v = near((x + 0.5) * TS, (y + 0.5) * TS, 130); if (v > water) { water = v; waterPan = side((x + 0.5) * TS); } }
+  for (let y = ty - 8; y <= ty + 8; y += 2) for (let x = tx - 8; x <= tx + 8; x += 2) if (x >= 0 && y >= 0 && x < map.n && y < map.n && (map.tiles[y * map.n + x] === T.TREE ? (trees++, 0) : map.tiles[y * map.n + x] === T.WATER)) { const v = near((x + 0.5) * TS, (y + 0.5) * TS, 130); if (v > water) { water = v; waterPan = side((x + 0.5) * TS); } }
   const me = G.me; let d = 0;
   if (me && me.alive && m.phase === 'live') {
     let close = 0, n = 0;
@@ -539,9 +540,9 @@ function around() {
     const top = Math.max(...m.teams.map(t => t.score)), left = m.cfg.match.timeLimit - (m.time - m.liveT);
     if (top > m.cfg.match.killsToWin * 0.85 || left < 60) d = Math.max(d, 0.35) + 0.1;            // the last stretch
   }
-  setDanger(m.phase === 'over' ? 0 : d);
+  setDanger(m.phase === 'over' ? 0 : d); const wx = V.gfx && V.gfx.on ? V.weather : null, thunder = wx && wx.at > 0 && wx.at !== G.heardBolt; if (thunder) G.heardBolt = wx.at;
   const flew = Birds.flew && G.time - Birds.flew.t < 0.3 ? { v: near(Birds.flew.x, Birds.flew.y, 260), pan: side(Birds.flew.x) } : null; Birds.flew = null;
-  ambience({ fire, firePan, water, waterPan, wind: Land.soft ? 1.5 : 1, birds: d < 0.1 && m.phase !== 'over', flock: Birds.on, land: Land.id, hour: V.hour, flew });
+  ambience({ fire, firePan, water, waterPan, wind: Land.soft ? 1.5 : 1, birds: d < 0.1 && m.phase !== 'over', flock: Birds.on, land: Land.id, hour: V.hour, flew, trees: Math.min(1, trees / 22), gust: 0.5 + 0.5 * Math.sin(G.time * 0.13) * Math.sin(G.time * 0.31 + 1), rain: wx ? wx.rain : 0, boom: !!thunder });      // (gust: the same as the grass in gfx.js)
 }
 
 // ---------------- what happened → what you see and hear ----------------
@@ -551,9 +552,11 @@ function where(x, y) {
   const cx = G.cam.x + V.w / 2, cy = G.cam.y + V.h / 2, d = Math.hypot(x - cx, y - cy);
   return [clamp(1 - d / (V.w * 0.95), 0, 1) ** 1.3, clamp((x - cx) / (V.w * 0.6), -1, 1)];
 }
+// Is there a wall between you and it? (a few looks along the way)
+function walled(v, x, y) { const M = G.m && G.m.map; if (!M || !M.sKind) return false; const n = Math.min(10, Math.ceil(Math.hypot(x - v.x, y - v.y) / 15)); for (let i = 1; i < n; i++) { const tx = Math.floor((v.x + (x - v.x) * i / n) / M.tile), ty = Math.floor((v.y + (y - v.y) * i / n) / M.tile); if (tx < 0 || ty < 0 || tx >= M.n || ty >= M.n) continue; const k = M.sKind[ty * M.n + tx]; if ((k >= 1 && k <= 3) || M.tiles[ty * M.n + tx] === T.WALL) return true; } return false; }
 // A sound out there, as you'd hear it from where you stand: right beside you sharp and loud; the farther off, the quieter, the duller and the more of the open air on it (play in audio.js).
 const sfx = (name, x, y, vol = 1, min = 0) => {
-  if (quiet()) return; const v = G.viewer && G.viewer.alive && !G.viewer.fixed ? G.viewer : { x: G.cam.x + V.w / 2, y: G.cam.y + V.h / 2 }, d = Math.hypot(x - v.x, y - v.y), far = clamp((d - 34) / (V.w * 0.92), 0, 1);
+  if (quiet()) return; const v = G.viewer && G.viewer.alive && !G.viewer.fixed ? G.viewer : { x: G.cam.x + V.w / 2, y: G.cam.y + V.h / 2 }, d = Math.hypot(x - v.x, y - v.y), wall = d > 40 && walled(v, x, y), far = clamp((d - 34) / (V.w * 0.92) + (wall ? 0.22 : 0), 0, 1);      // (from behind a wall it comes duller, as if from farther off)
   play(name, Math.max(min, (1 - far) ** 2.2) * vol, clamp((x - v.x) / (V.w * 0.55), -1, 1), far);
 };
 const wIcon = w => (w === 'mortar' ? `<img src="${iconURL('mortar')}" alt="mortar">` : WEAPONS[w] ? `<img class="wp" src="${weaponURL(w)}" alt="${w}">` : w === 'fire' || w === 'bolt' || w === 'ember' ? `<img src="${iconURL('fire')}" alt="fire">` : '');

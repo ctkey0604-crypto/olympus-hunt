@@ -229,6 +229,13 @@ export function teamTables(m, me, live = false) {
   }).join('');
 }
 let anim = 0;
+const up = n => 2 ** (n / 12);                             // (so many notes higher)
+// What the results sound like: [when, in seconds from their opening, which sound, how loud, how much higher]. They stop the moment you leave the page.
+let cueRun = 0;
+function playCues(cues) {
+  const run = ++cueRun, t0 = performance.now(); cues.sort((a, b) => a[0] - b[0]);
+  const go = () => { if (run !== cueRun || $('results').hidden) return; const t = (performance.now() - t0) / 1000; while (cues.length && cues[0][0] <= t) { const [at, name, vol, high] = cues.shift(); if (t - at < 0.4) play(name, vol, 0, 0, high || 1); } if (cues.length) setTimeout(go, Math.max(8, Math.min(250, cues[0][0] * 1000 - (performance.now() - t0)))); }; go();
+}
 export function showResults(m, me, prog, moment) {
   const won = m.winner === me.team, draw = m.winner === -2;
   $('rTitle').textContent = draw ? 'A draw' : won ? 'Victory!' : 'Defeat';
@@ -253,41 +260,48 @@ export function showResults(m, me, prog, moment) {
   if (!mvp.hidden) mvp.innerHTML = best === me ? 'You were the best player of the match' : `Best player: <b style="color:${TEAMS[best.team].light}">${esc(best.name)}</b>, ${best.kills} takedown${best.kills === 1 ? '' : 's'}`;
 
   // your match in numbers
-  const st = (v, l) => `<span><b>${v}</b>${l}</span>`;
+  const st = (v, l, i) => `<span style="--d:${(0.10 + i * 0.07).toFixed(2)}s"><b>${v}</b>${l}</span>`;
   const got = [[me.kills, 'takedown'], [me.deaths, 'fall'], [me.hearthsOut, 'Hearth put out', 'Hearths put out'], [me.wrecked, 'building wrecked', 'buildings wrecked'], [me.built, 'piece built', 'pieces built'], [me.coinsEarned, 'coin'], [Math.round(me.dmgDealt), 'damage', 'damage']];
-  $('rStats').innerHTML = got.filter(([v], i) => v || i < 2).map(([v, one, many]) => st(v, v === 1 ? one : many || one + 's')).join('');
+  $('rStats').innerHTML = got.filter(([v], i) => v || i < 2).map(([v, one, many], i) => st(v, v === 1 ? one : many || one + 's', i)).join('');
+  const cues = [[0, draw ? 'resOpen' : won ? 'resWin' : 'resLose', 0.8]]; got.filter(([v], i) => v || i < 2).forEach((g, i) => cues.push([0.12 + i * 0.07, 'statIn', 0.5, up(i)]));
 
   // what you earned: the lines one by one, then the bar fills (and levels up)
   const box = document.querySelector('.res-xp');
   box.hidden = !prog;
   $('results').hidden = false;
   cancelAnimationFrame(anim);
-  if (!prog) return;
+  if (!prog) { playCues(cues); return; }
   const step = 0.12, lines = prog.lines.map((l, i) => `<li class="${l.gold ? 'gold' : l.bad ? 'bad' : ''}" style="--d:${(0.25 + i * step).toFixed(2)}s"><span>${esc(l.label)}</span><b>${signed(l.xp)}</b></li>`);
   const tEnd = 0.25 + prog.lines.length * step;
   lines.push(`<li class="total${prog.total < 0 ? ' down' : ''}" style="--d:${tEnd.toFixed(2)}s"><span>${prog.total < 0 ? 'This match' : 'XP earned'}</span><b>${signed(prog.total)}</b></li>`);
   if (prog.after.level < prog.before.level) lines.push(`<li class="keep" style="--d:${(tEnd + 0.12).toFixed(2)}s"><span>You keep everything you've unlocked</span></li>`);
   $('rLines').innerHTML = lines.join('');
+  prog.lines.forEach((l, i) => cues.push([0.28 + i * step, l.gold ? 'lineGold' : l.bad ? 'lineBad' : 'lineIn', 0.7, l.bad ? 1 : up([0, 2, 4, 7, 9, 12, 14, 16][Math.min(7, i)])])); cues.push([tEnd + 0.03, prog.total < 0 ? 'sumDown' : 'sumUp', 0.8]);
   const myLook = Object.assign({}, DEFAULT_LOOK, Settings.look || {}), fillAt = tEnd + 0.2, dur = 1.1 + Math.min(1.4, Math.abs(prog.after.level - prog.before.level) * 0.5);
   // what's new, each under its own sign: a level's prize, or a crate
   $('rUnlocks').innerHTML = prog.unlocked.map((u, i) => `<div class="unlock lv" style="--d:${(fillAt + dur + i * 0.15).toFixed(2)}s"><i class="lvb">${u.level}</i><canvas width="24" height="24"></canvas><span><small>Level reward</small>${esc(u.name)}</span></div>`).join('') + (prog.crates.length ? `<div class="unlock cr" style="--d:${(fillAt + dur + 0.2).toFixed(2)}s"><i class="cratepic" aria-hidden="true"></i><span><small>${esc([...new Set(prog.crates)].join(', '))}</small>${prog.crates.length > 1 ? prog.crates.length + ' crates' : 'A crate'}</span></div>` : '');
   [...$('rUnlocks').querySelectorAll('canvas')].forEach((cv, i) => { const u = prog.unlocked[i]; portrait(cv, lookFrom(Object.assign({}, myLook, { [u.k]: u.i }))); });
+  prog.unlocked.forEach((u, i) => cues.push([fillAt + dur + i * 0.15 + 0.03, 'prize', 0.75, up(i * 2)])); if (prog.crates.length) cues.push([fillAt + dur + 0.22, 'crateSet', 0.8]); playCues(cues);
   const badge = $('rLv'), label = $('rLvLabel'), fill = $('rFill'), text = $('rXpText');
+  // the bar's own sound: a pluck every so far along it, higher the fuller it is (lower and duller on the way down); fast at first, then slower as it settles
+  const along = xp => { const L = levelOf(xp); return L.level + L.into / L.need; }, all = Math.abs(along(prog.xp0 + prog.total) - along(prog.xp0)), every = Math.max(0.004, Math.min(0.035, all / 14)); let was = along(prog.xp0), heard = 0, rose = 0;
+  const tickle = (xp, now) => { const at = along(xp); if (Math.abs(at - was) < every || now - heard < 46) return; const down = at < was; was = at; heard = now; play(down ? 'xpDown' : 'xpUp', 0.55, 0, 0, up((at % 1) * 12 - (down ? 5 : 0))); };
   const show = xp => { const L = levelOf(xp); badge.textContent = L.level; fill.style.width = ((L.into / L.need) * 100).toFixed(1) + '%'; text.textContent = `${L.into} / ${L.need} XP`; return L.level; };
   fill.style.transition = 'none';
   let shown = show(prog.xp0);
   label.textContent = 'Level'; label.className = ''; badge.classList.remove('up');
   const t0 = performance.now();
   const tick = now => {
+    if ($('results').hidden) return;
     const t = (now - t0) / 1000 - fillAt;
     if (t >= 0) {
-      const k = Math.min(1, t / dur), e = 1 - (1 - k) ** 3, lv = show(Math.round(prog.xp0 + prog.total * e));
-      if (lv < shown) shown = lv;                         // (down a level: the number changes, and that's all)
+      const k = Math.min(1, t / dur), e = 1 - (1 - k) ** 3, xp = Math.round(prog.xp0 + prog.total * e), lv = show(xp); tickle(xp, now);
+      if (lv < shown) { shown = lv; play('levelDown', 0.8); }                         // (down a level: the number changes, and that's all)
       if (lv > shown) {
         shown = lv; label.textContent = 'Level up!'; label.className = 'up';
-        badge.classList.remove('up'); void badge.offsetWidth; badge.classList.add('up'); play('levelup');
+        badge.classList.remove('up'); void badge.offsetWidth; badge.classList.add('up'); play('levelup'); rose = now;
       }
-      if (k >= 1) return;
+      if (k >= 1) { if (prog.total < 0) play('xpRest', 0.6); else if (prog.total > 0 && now - rose > 700) play('xpFull', 0.7); return; }
     }
     anim = requestAnimationFrame(tick);
   };

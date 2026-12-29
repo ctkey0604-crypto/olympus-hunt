@@ -12,7 +12,20 @@ function whistle(y, sr, at, dur, vol, path, { warble = 0, rate = 28, breath = 0.
     y[a + i] += (Math.sin(ph) + over * Math.sin(2 * ph) + lp * breath) * e * vol;
   }
 }
+// Air: noise that goes round without a seam (its end is folded into its start). f(i): one number of it.
+function round(y, sr, f) { const n = y.length, x = Math.floor(sr * 0.6), t = new Float32Array(n + x); for (let i = 0; i < n + x; i++) t[i] = f(i); for (let i = 0; i < n; i++) y[i] = i < x ? t[i] * Math.sqrt(i / x) + t[n + i] * Math.sqrt(1 - i / x) : t[i]; }
+// A value that wanders between 0 and 1, about so many times a second.
+function drift(sr, rate) { let a = R(), b = R(), k = 0; const d = rate / sr; return () => { k += d; if (k >= 1) { k -= 1; a = b; b = R(); } return a + (b - a) * k * k * (3 - 2 * k); }; }
 export const WILD = {
+  // The air of each land. Lengths that don't divide into each other (9 s of wind, 11 of leaves, 13 of gale), so together they never come round the same way. How loud each is goes by the gusts you see in the grass (audio.js).
+  // leaves: a dry hiss in countless small flutters
+  leaves: { secs: 11, loop: true, fill(y, sr) { let a = 0, b = 0; const fl = drift(sr, 19), sway = drift(sr, 1.3), slow = drift(sr, 0.35); round(y, sr, () => { a += ((R() * 2 - 1) - a) * 0.62; b += (a - b) * 0.16; const v = fl(); return (a - b) * (0.18 + v * v * 1.1) * (0.25 + 0.75 * sway()) * (0.5 + 0.5 * slow()) * 0.55; }); } },
+  // the wind over snow: a hollow note that wanders up and down
+  gale: { secs: 13, loop: true, fill(y, sr) { let lo = 0, bp = 0, lo2 = 0, bp2 = 0; const f1 = drift(sr, 0.45), f2 = drift(sr, 0.3), v = drift(sr, 0.5); round(y, sr, () => { const w = R() * 2 - 1, F = TAU * (330 + 420 * f1()) / sr, G = TAU * (760 + 520 * f2()) / sr; lo += F * bp; bp += F * (w - lo - 0.10 * bp); lo2 += G * bp2; bp2 += G * (w - lo2 - 0.09 * bp2); return (bp * 0.075 + bp2 * 0.03) * (0.2 + 0.8 * v()); }); } },
+  // rain: a soft hiss under it, and drops on leaves and earth, each its own small tick (drops fall when they like, about 260 a second)
+  rain: { secs: 10, loop: true, fill(y, sr) { let a = 0, b = 0; const sw = drift(sr, 0.4), D = []; round(y, sr, () => { a += ((R() * 2 - 1) - a) * 0.5; b += (a - b) * 0.10; let s = (a - b) * (0.13 + 0.06 * sw()); if (R() < 260 / sr) D.push([between(900, 4200), between(0.03, 0.16) * (R() < 0.05 ? 2.2 : 1), 0, between(0.0016, 0.006)]); for (let j = D.length - 1; j >= 0; j--) { const d = D[j], t = d[2]++ / sr, e = Math.exp(-t / d[3]); if (e < 0.01) { D[j] = D[D.length - 1]; D.pop(); continue; } s += Math.sin(TAU * d[0] * t * (1 + t * 14)) * e * d[1]; } return s * 0.8; }); } },
+  // thunder a long way off: a dull crack, and the rolling that comes after it
+  thunder: { secs: 6.5, fill(y, sr) { let a = 0, b = 0, c = 0; const roll = drift(sr, 3.2), H = Array.from({ length: 5 }, (_, i) => [0.05 + i * between(0.25, 0.75), between(0.5, 1) * 0.8 ** i]); for (let i = 0; i < y.length; i++) { const t = i / sr, w = R() * 2 - 1; a += (w - a) * 0.03; b += (a - b) * 0.03; c += (w - c) * 0.10; let e = 0; for (const [at, v] of H) if (t > at) e += v * Math.min(1, (t - at) / 0.03) * Math.exp(-(t - at) * 1.5); y[i] = (b * 9 * (0.4 + 0.6 * roll()) + c * 0.35 * Math.exp(-t * 5)) * e * Math.min(1, (6.5 - t) / 1.5); } } },
   // a robin: short bright phrases, every one different, with a breath between
   robin: { secs: 4.6, fill(y, sr) { let t = 0.05; const base = between(2300, 2900); while (t < 3.6) { const n = 2 + (R() * 3 | 0); for (let i = 0; i < n; i++) { const d = between(0.08, 0.2), f = base * between(0.85, 1.55), g = f * between(0.78, 1.25); whistle(y, sr, t, d, between(0.16, 0.3), [[0, f], [between(0.3, 0.6), (f + g) / 2 * between(0.94, 1.1)], [1, g]], { warble: R() < 0.35 ? 0.03 : 0.004, rate: between(24, 44) }); t += d + between(0.015, 0.05); } t += between(0.28, 0.6); } } },
   // two long clear notes, the second lower

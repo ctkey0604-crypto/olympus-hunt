@@ -35,11 +35,17 @@ export function wire(ac) {
   A.noiseBuf = ac.createBuffer(1, sr, sr);
   const d = A.noiseBuf.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  // a little room: a short, dark echo everything can send to
-  const n = Math.floor(sr * 0.9), ir = ac.createBuffer(2, n, sr);
-  for (let c = 0; c < 2; c++) { const b = ir.getChannelData(c); let lp = 0; for (let i = 0; i < n; i++) { const k = i / n; lp += ((Math.random() * 2 - 1) - lp) * (0.5 - 0.42 * k); b[i] = i < sr * 0.012 ? 0 : lp * (1 - k) ** 2.6; } }
-  A.room = ac.createConvolver(); A.room.buffer = ir;
+  A.place = ''; A.room = ac.createConvolver(); setPlace('camp');
   const wet = ac.createGain(); wet.gain.value = 0.9; A.room.connect(wet); wet.connect(A.master);
+}
+// WHAT THE PLACE ANSWERS. Everything sends a little of itself here, more from far off. By the fire (the menus) a short, dark echo; in the forest a scatter from the trunks and then a long soft tail; snow swallows nearly
+// all of it; in the desert it comes back late, thin, off the rocks. One echo at a time: it costs the same everywhere. (After what BOOM Library recorded outdoors: long tails, few early echoes; and forest studies: trunk by trunk.)
+//   secs, how fast it dies away, how bright it begins and ends, [when an echo comes back, how loud] …
+const PLACES = { camp: [0.9, 2.6, 0.5, 0.08, []], green: [1.35, 2.9, 0.42, 0.05, Array.from({ length: 11 }, (_, i) => [0.022 + i * 0.0125 + (i * 7 % 5) * 0.003, 5 * 0.84 ** i])], snow: [0.7, 4.2, 0.22, 0.03, [[0.03, 2.4]]], desert: [1.4, 3.6, 0.5, 0.10, [[0.19, 7], [0.31, 4.6], [0.52, 3]]] };
+export function setPlace(id) {
+  const P = PLACES[id] || PLACES.camp, ac = A.ac; if (!ac || !A.room || A.place === id) return; A.place = id; const [secs, dies, bright, dark, back] = P, sr = ac.sampleRate, n = Math.floor(sr * secs), ir = ac.createBuffer(2, n, sr);
+  for (let c = 0; c < 2; c++) { const b = ir.getChannelData(c); let lp = 0; for (let i = 0; i < n; i++) { const k = i / n; lp += ((Math.random() * 2 - 1) - lp) * (bright + (dark - bright) * k); b[i] = i < sr * 0.012 ? 0 : lp * (1 - k) ** dies; } for (const [at, v] of back) { let q = 0; const s = Math.floor((at + (c ? 0.004 : 0) * (1 + at * 6)) * sr), m = Math.floor(sr * 0.012); for (let i = 0; i < m && s + i < n; i++) { q += ((Math.random() * 2 - 1) - q) * 0.4; b[s + i] += q * v * 0.35 * (1 - i / m); } } }
+  A.room.buffer = ir;
 }
 function ensure() {
   if (A.ac) return true;
@@ -273,6 +279,24 @@ reveal3: (d, t) => { chime(d, t, [61, 64, 69, 73, 76, 81], 0.06, 0.38); flute(d,
   feast:  (d, t) => { chime(d, t, [57, 61, 64, 69], 0.12, 0.35); },
   win:    (d, t) => { [[69, 0], [73, 0.16], [76, 0.32], [81, 0.48], [76, 0.72], [81, 0.88]].forEach(([n, at], i) => { flute(d, t + at, n, i === 5 ? 1.2 : 0.2, 0.18); pluck(d, t + at, n - 12, 0.4); }); [45, 52, 57, 61, 64].forEach((n, i) => pluck(d, t + 0.88 + i * 0.03, n, 0.4)); thud(d, t, 0.5, 80, 0.3); thud(d, t + 0.88, 0.7, 75, 0.4); },
   lose:   (d, t) => { [[72, 0], [71, 0.28], [69, 0.56], [64, 0.9]].forEach(([n, at], i) => flute(d, t + at, n, i === 3 ? 1.2 : 0.28, 0.15)); [45, 52, 57, 60].forEach((n, i) => pluck(d, t + 0.9 + i * 0.05, n, 0.35)); },
+  // the end of a match (menus.js plays them in time with what you see): each line of what you earned is set down like a chip of wood, the bar climbs in little plucks that rise with it, and one you lose
+  // falls, lower and duller. All soft: you hear them after every match. (Connor, 29 Dec: "it has a ticking sound for going up and a ticking sound for going down ... make it more alive")
+  resWin:   (d, t) => { flame(d, t, 0.34, 0.9); air(d, t, 0.14, 500, 2400, 0.5, 0.7); chime(d, t + 0.06, [57, 64, 69, 73, 76], 0.055, 0.19); },          // the fire flares up
+  resLose:  (d, t) => { noise(d, t, 0.9, 0.17, 'bandpass', 5200, 1500, 0.6, 0.05); thud(d, t, 0.4, 82, 0.3); pluck(d, t + 0.1, 45, 0.26, 'mute'); },          // water on embers
+  resOpen:  (d, t) => { thud(d, t, 0.36, 110, 0.16); air(d, t + 0.02, 0.14, 700, 1800, 0.22, 0.8); },
+  statIn:   (d, t) => { knock(d, t, 0.13, 760, 0.03); },
+  lineIn:   (d, t) => { knock(d, t, 0.22, 430, 0.05); pluck(d, t + 0.004, 69, 0.13, 'mute'); },
+  lineGold: (d, t) => { knock(d, t, 0.22, 520, 0.05); pluck(d, t + 0.004, 76, 0.2); pluck(d, t + 0.05, 81, 0.17); },
+  lineBad:  (d, t) => { knock(d, t, 0.28, 170, 0.08); pluck(d, t + 0.004, 52, 0.2, 'mute'); },
+  sumUp:    (d, t) => { thud(d, t, 0.34, 135, 0.13); knock(d, t, 0.3, 300, 0.07); chime(d, t + 0.015, [57, 64, 69], 0.025, 0.2); },
+  sumDown:  (d, t) => { thud(d, t, 0.38, 92, 0.18); pluck(d, t + 0.02, 57, 0.2); pluck(d, t + 0.13, 52, 0.22); },
+  xpUp:     (d, t) => { knock(d, t, 0.13, 1150, 0.02); pluck(d, t, 74, 0.15, 'mute'); },
+  xpDown:   (d, t) => { knock(d, t, 0.2, 260, 0.04); pluck(d, t, 55, 0.16, 'mute'); },
+  xpFull:   (d, t) => { chime(d, t, [76, 81], 0.07, 0.2); },
+  xpRest:   (d, t) => { thud(d, t, 0.3, 78, 0.2); pluck(d, t + 0.01, 45, 0.2, 'mute'); },
+  levelDown: (d, t) => { thud(d, t, 0.36, 96, 0.2); pluck(d, t + 0.02, 64, 0.22); pluck(d, t + 0.16, 60, 0.22); pluck(d, t + 0.32, 57, 0.24); },
+  prize:    (d, t) => { air(d, t, 0.12, 1800, 5200, 0.3, 0.8); chime(d, t + 0.02, [69, 76, 81, 85], 0.055, 0.22); },
+  crateSet: (d, t) => { thud(d, t, 0.55, 105, 0.17); knock(d, t, 0.4, 230, 0.09); knock(d, t + 0.075, 0.2, 300, 0.05); },
   // menus and chat
   click:  (d, t) => { knock(d, t, 0.3, 560, 0.05); },
   // (all of them wood and string, like the rest of the camp: a tap under the pointer; a choice; a page turned and a note up; back, a note down; cloth pulled on; and off you go)
@@ -299,14 +323,15 @@ function horn(d, t, n, dur, vol) {
 }
 for (const n in FOLEY) SFX[n] = (d, t) => { const s = A.ac.createBufferSource(); s.buffer = foley(n); s.connect(d); s.start(t); };
 export const SOUNDS = Object.keys(SFX);
-const TUNED = new Set(['menuOpen', 'menuBack', 'menuWear', 'menuGo', 'partyJoin', 'partyLeave', 'pickup', 'favor', 'reveal1', 'reveal2', 'reveal3', 'reveal4', 'reveal5', 'heal', 'spell', 'mending', 'wardUp', 'respawn', 'streak', 'levelup', 'start', 'fog', 'feast', 'win', 'lose', 'begin', 'hearthUp', 'crate', 'chest', 'count', 'chatSend', 'chatGet']);   // these keep their notes in tune
-const DRY = new Set(['click', 'menuOver', 'menuTick', 'menuOpen', 'menuBack', 'menuWear', 'deny', 'chatSend', 'chatGet', 'stepGrass', 'stepSnow', 'stepSand', 'stepDirt', 'stepStone', 'stepWater', 'draw', 'count']);
+const TUNED = new Set(['resWin', 'lineIn', 'lineGold', 'lineBad', 'sumUp', 'sumDown', 'xpUp', 'xpDown', 'xpFull', 'xpRest', 'levelDown', 'prize', 'menuOpen', 'menuBack', 'menuWear', 'menuGo', 'partyJoin', 'partyLeave', 'pickup', 'favor', 'reveal1', 'reveal2', 'reveal3', 'reveal4', 'reveal5', 'heal', 'spell', 'mending', 'wardUp', 'respawn', 'streak', 'levelup', 'start', 'fog', 'feast', 'win', 'lose', 'begin', 'hearthUp', 'crate', 'chest', 'count', 'chatSend', 'chatGet']);   // these keep their notes in tune
+const DRY = new Set(['statIn', 'lineIn', 'lineBad', 'xpUp', 'xpDown', 'click', 'menuOver', 'menuTick', 'menuOpen', 'menuBack', 'menuWear', 'deny', 'chatSend', 'chatGet', 'stepGrass', 'stepSnow', 'stepSand', 'stepDirt', 'stepStone', 'stepWater', 'draw', 'count']);
 const lastAt = new Map();                                 // name -> when, and how loud: ten walls hit at once don't add up to a roar
 let busy = [];                                            // when each sound still going ends (no more than 28 at once)
 
 // Plays a sound. dist/pan: how far and which side of the camera it happened (0 = right here).
+// high: how much higher or lower than usual (1 as it is, 2 an octave up): the bar on the results climbs with it.
 // far: 0 beside you, 1 as far as you can hear. Air takes the high tones first and leaves the echo: so does this.
-export function play(name, vol = 1, pan = 0, far = 0) {
+export function play(name, vol = 1, pan = 0, far = 0, high = 1) {
   if (muted || !soundOn() || !SFX[name] || vol * VOL.fx <= 0.01) return false;
   const ac = A.ac, now = ac.currentTime, L = lastAt.get(name);
   if (L && now - L.t < 0.035 && vol <= L.v * 1.3) return false;
@@ -318,8 +343,8 @@ export function play(name, vol = 1, pan = 0, far = 0) {
   if (far > 0.04) { const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 0.4; f.frequency.value = 650 + 15000 * (1 - far) ** 3; g.connect(f); head = f; }
   if (pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = Math.max(-0.85, Math.min(0.85, pan)); head.connect(p); head = p; }
   head.connect(A.fx);
-  if (!DRY.has(name)) { const s = ac.createGain(); s.gain.value = (0.12 + 1.1 * far) * VOL.fx; head.connect(s); s.connect(A.room); setTimeout(() => s.disconnect(), 4000); }
-  const v = TUNED.has(name) ? 1 : 0.93 + Math.random() * 0.14, takes = TAKES.get(name);
+  if (!DRY.has(name)) { const s = ac.createGain(); s.gain.value = (0.12 + 1.1 * far) * (1 + 0.3 * (A.night || 0)) * VOL.fx; head.connect(s); s.connect(A.room); setTimeout(() => s.disconnect(), 4000); }
+  const v = high * (TUNED.has(name) ? 1 : 0.93 + Math.random() * 0.14), takes = TAKES.get(name);
   if (takes) {                                           // recorded already: one part plays it back, a touch higher or lower
     const src = ac.createBufferSource(); src.buffer = takes[(Math.random() * takes.length) | 0]; src.playbackRate.value = v;
     src.connect(g); src.start(now + 0.005);
@@ -384,7 +409,7 @@ export const SOUND_TEST = { TAKES, LONG };                // (tests: how long ea
 export function recordAll() { if (!helper && !Object.keys(FOLEY).every(full)) aside(); for (const n of [...Object.keys(FOLEY), ...Object.keys(SFX)]) record(n); }   // (foley.js's first: those take a moment to work out)
 
 // One sound at a set time, for a recording (tools/record_music.mjs).
-export function recordSound(name, t) { vary = 1; const g = A.ac.createGain(), s = A.ac.createGain(); s.gain.value = DRY.has(name) ? 0 : 0.14; g.connect(A.fx); g.connect(s); s.connect(A.room); SFX[name](g, t); }
+export function recordSound(name, t, vol = 1, high = 1) { vary = high; const g = A.ac.createGain(), s = A.ac.createGain(); s.gain.value = DRY.has(name) ? 0 : 0.14; g.gain.value = vol; g.connect(A.fx); g.connect(s); s.connect(A.room); SFX[name](g, t); vary = 1; }
 
 // ---- the world around you: fires, a little wind, birds ----
 // Called a few times a second. fire: how near the closest lit fire is (0 to 1), and on which side; water: the same for
@@ -398,9 +423,9 @@ function loop(make, secs) {
   s.buffer = buf; s.loop = true; s.loopEnd = (n - x) / sr; g.gain.value = 0; s.connect(g); if (p) { g.connect(p); p.connect(A.amb); } else g.connect(A.amb);
   s.start(); return { g, p, ac };
 }
-export function ambience({ fire = 0, firePan = 0, water = 0, waterPan = 0, wind = 1, birds = true, flock = false, land = 'green', hour = 0, flew = null }) {
+export function ambience({ fire = 0, firePan = 0, water = 0, waterPan = 0, wind = 1, birds = true, flock = false, land = 'green', hour = 0, flew = null, gust = 0.5, trees = 0, rain = 0, boom = false }) {
   if (!soundOn() || A.recording) return;
-  const ac = A.ac, now = ac.currentTime, R = Math.random;
+  const ac = A.ac, now = ac.currentTime, R = Math.random; A.night = Math.max(0, Math.min(1, hour - 0.7));
   if (!W.fire || W.fire.ac !== ac) {
     // A campfire: a soft roar that breathes, a faint hiss, and crackle: clicks of noise a millisecond or so long, in
     // little bursts, most soft, now and then a loud snap. (The clicks have no pitch: little pitched pops, as it had
@@ -425,7 +450,12 @@ export function ambience({ fire = 0, firePan = 0, water = 0, waterPan = 0, wind 
     W.water = loop((y, sr) => { let a = 0, b = 0; for (let i = 0; i < y.length; i++) { const w = R() * 2 - 1; a += (w - a) * 0.25; b += (a - b) * 0.04; y[i] = (a - b) * 0.35 * (0.6 + 0.4 * Math.sin(i / sr * 2.1) * Math.sin(i / sr * 3.7)); } for (let k = 0; k < 30; k++) { const at = Math.floor(R() * (y.length - 2000)), f = 0.1 + R() * 0.12; for (let i = 0; i < 1500; i++) y[at + i] += Math.sin(i * (f + i * 0.00004)) * 0.1 * Math.exp(-i / 350); } }, 6);
   }
   const set = (l, v, pan) => { l.g.gain.setTargetAtTime(v, now, 0.25); if (l.p && pan !== undefined) l.p.pan.setTargetAtTime(Math.max(-0.7, Math.min(0.7, pan)), now, 0.2); };
-  set(W.fire, fire * fire * 0.5, firePan); set(W.wind, wind * 0.1); set(W.water, water * water * 0.22, waterPan);
+  set(W.fire, fire * fire * 0.5, firePan); set(W.wind, wind * (0.055 + 0.09 * gust)); set(W.water, water * water * 0.22, waterPan);
+  // the air of the land: leaves where there are trees, a hollow wind over the snow, dry sand on the move; all of it swelling with the same gusts that bend the grass
+  const bed = (name, v, pan, rate = 1, id = name) => { let l = W[id]; if (!l || l.ac !== ac) { if (v < 0.004) return; l = W[id] = wildLoop(ac, name, pan, rate); } l.g.gain.setTargetAtTime(v, now, 0.7); };
+  bed('leaves', land === 'green' ? (0.02 + 0.30 * trees) * (0.25 + 0.95 * gust) * wind : land === 'desert' ? 0.055 * gust * gust * wind : 0, 0.25, land === 'desert' ? 0.62 : 1); bed('gale', land === 'snow' ? (0.10 + 0.34 * gust * gust) * Math.min(1.3, wind) : 0, -0.2);
+  bed('rain', rain * 0.34, -0.6); bed('rain', rain * 0.30, 0.6, 0.91, 'rain2');      // (the same rain twice, one a little slower: it's all round you, and never comes round the same)
+  if (boom) once(ac, 'thunder', now + 0.7 + R() * 1.4, 0.3, R() * 1.2 - 0.6, 0.8);      // (the flash first, then the sound)
   wild(ac, now, { birds, flock, land, hour, water, waterPan, flew });
 }
 // The wild, always somewhere out there and never in front: birds by day, fewer toward dusk; crickets, an owl and frogs by night; wolves far off over the snow.
@@ -445,7 +475,7 @@ function wild(ac, now, { birds, flock, land, hour, water, waterPan, flew }) {
   if (now > (W.owl || 0)) { if (flock && W.owl && night > 0.35 && land !== 'desert') once(ac, R() < 0.6 ? 'owl' : 'tawny', now, 0.06 + R() * 0.07, R() * 1.6 - 0.8, 0.5 + R() * 0.4); W.owl = now + 22 + R() * 30; }
   if (now > (W.frog || 0)) { if (W.frog && night > 0.2 && water > 0.15 && land === 'green') once(ac, 'frogs', now, water * 0.14, waterPan, 1 - water * 0.7); W.frog = now + 6 + R() * 8; }
 }
-function wildLoop(ac, name, pan) { const s = ac.createBufferSource(), g = ac.createGain(), p = ac.createStereoPanner ? ac.createStereoPanner() : null; s.buffer = wildBuffer(ac, name); s.loop = true; g.gain.value = 0; s.connect(g); if (p) { p.pan.value = pan; g.connect(p); p.connect(A.amb); } else g.connect(A.amb); s.start(); return { g, p, ac }; }
+function wildLoop(ac, name, pan, rate = 1) { const s = ac.createBufferSource(), g = ac.createGain(), p = ac.createStereoPanner ? ac.createStereoPanner() : null; s.buffer = wildBuffer(ac, name); s.loop = true; s.playbackRate.value = rate; g.gain.value = 0; s.connect(g); if (p) { p.pan.value = pan; g.connect(p); p.connect(A.amb); } else g.connect(A.amb); s.start(); return { g, p, ac }; }
 // one call of something out there: from a side, and with some of the open air on it (the farther, the more)
 function once(ac, name, now, vol, pan, far = 0.6) {
   const s = ac.createBufferSource(), g = ac.createGain(), p = ac.createStereoPanner ? ac.createStereoPanner() : null, r = ac.createGain(); s.buffer = wildBuffer(ac, name); s.playbackRate.value = 0.96 + Math.random() * 0.08; g.gain.value = vol; const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 0.4; f.frequency.value = 900 + 8000 * (1 - far) ** 2; s.connect(f); f.connect(g); (W.calls || (W.calls = [])).push(g); if (W.calls.length > 6) W.calls.shift();
