@@ -144,6 +144,14 @@ Connor: "when their arms extend outward to slam, they look like they extend, whi
 - **Made ahead** (`makeMechs` in render.js): a first slam needs eleven new pictures in a row (it was two), 3.5 ms each on a slow phone and 7 with a skin. They're now drawn in runs instead of pixel by pixel (half the time, the same dots: 720 pictures compared), and made while the Golem is still rising, in the time each frame has left over. First slams at a sixth of the speed, frames over 12 ms in six of them: 0.16.2 10, without this 50, with it 4. Another match lets the last one's go (`newMechs`): 140 pictures a Golem, 3.3 MB, and as much again with a skin; pictures were never let go of before, and other skins every match would have filled a phone.
 - `node tools/golem_sheet.mjs [skin]`: all sixty large, and it fails if an arm is ever drawn longer than it is.
 
+## The store page video (28 December 2026; tools only, nothing in the game changed)
+
+Connor: "I need a video ad for it in itch.io. I don't have a YouTube channel", "look up advertisement qualities online", "Reduce film quality as well if you need to in order to get across the hook". itch.io's trailer box takes only YouTube and Vimeo; its page editor takes an .mp4 of up to 3 MB with the picture button. A draft: it goes on the page only when Connor says yes. The films aren't in the repo.
+
+- `node tools/trailer/windows.mjs <folder>` films soon.js's scenes in the real Windows program at Ultra, a picture at a time on a held clock, on a hidden desktop (half a minute for all, some 230 MB). `node tools/trailer/page_film.mjs <folder> out.mp4 --logo <the wordmark>` cuts them, puts the words on and squeezes to `--mb` (2.95); `--sheet out.png` gives stills, `--w 1280 --mb 9.4 --sound` the one to share. No ffmpeg: Chrome squeezes it, unseen.
+- 22.5 s, no sound on the page's one (a film without a sound track may start by itself). The hook: the goal, the danger and the blow in the first 0.6 s, no logo first. One idea a shot, words that read at the size of a thumbnail, faster cuts toward the last stand, then the name and one thing to do.
+- The camera is closer than in a match and there are no names or bars. The label "Windows version" stays on: the web version doesn't look like this.
+
 ## The "Coming soon" ad (27 December 2026; tools only, nothing in the game changed)
 
 `node tools/trailer.mjs tall.mp4 --edit soon --tall` (1080x1920, the main one) and the same without `--tall` (1920x1080). 36.6 s. The films aren't in the repo. The old edits (`hype`, `story`) still work.
