@@ -18,7 +18,7 @@ This repo is public. Never write anything private in it (emails, passwords, keys
    building, gathering, bots, maps, animation, sound, wording, the reasons to play again. The mechanics are open to change too.
 
 It's in free early access on itch.io, and Connor is aiming for Steam quality. A paid Steam version of the Windows game is a
-hope for later, not decided. Most of the players are on school Chromebooks, so the web version stays free (decided; Windows costs $0.99 on itch.io) and has to play
+hope for later, not decided. Most of the players are on school Chromebooks, so the web version stays free (decided; Windows costs $1.00 on itch.io) and has to play
 well on a small screen, a trackpad and a slow processor.
 
 Be honest and picky. Don't call something good to be nice.

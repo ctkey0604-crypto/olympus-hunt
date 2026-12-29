@@ -19,7 +19,7 @@ Connor, on their phone: "weird artifacting for the shadows of the characters in 
 
 ## 0.18.0 (went live 28 December 2026, Worker 958762d2-0c0f-46f0-b75b-118a57e5baaa; the way back is 0.17.3, Worker 1ecad37c-b0b1-467f-a3a2-ee5421bf39eb: `npx wrangler rollback <id>`)
 
-Connor: "update the itch site with the .99 cent desktop version, and push an optimized web version with all new art". The site has it. The itch.io page doesn't yet: it needs Connor's sign-in, the price and the new download (everything for it is in `itch-0.18/` in Connor's folder).
+Connor: "update the itch site with the .99 cent desktop version, and push an optimized web version with all new art". The site has it, and the itch.io page since the same evening: the Windows program for $1.00 (itch.io refuses anything between $0 and $1.00, single files too), the browser game free, new pictures and text, and a devlog. **Uploading a file with the same name on itch.io replaces the old one at once, before anything is saved**: set the price first, then upload, or the new one is free for a while.
 
 - **The web version is lighter.** Measured on a computer slowed six times against 0.17.3: a busy moment 9.5 ms a picture (10.8 before), a quiet walk 4.6 (5.2), ready after 1.07 s (1.31), 311 KB to fetch (360). **Slower in one case**: a raid of all 18 and two Golems on one spot runs at about 42 pictures a second (49 before).
 - How: sounds are worked out on a thread of their own (`foley_worker.js`, in the page as text); fighters' pictures are made only when they're shown, arms in a swing are drawn as strips (`Straight`, body.js), and when a frame has used up its time for new pictures (`Making`) others keep their last one for up to six frames (`shown`, `bodyOf`, render.js).
