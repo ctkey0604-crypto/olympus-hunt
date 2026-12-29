@@ -10,7 +10,7 @@ import { clamp, lerp } from '../shared/util.js';
 import { hiddenFrom } from '../shared/combat.js';
 import { ShapeCtx, KIND, Made } from './geo.js';
 import { findLights, drawFootprints, MARGIN, MOST } from './lights.js';
-import { FULL, SWAY, LIGHT, PUT, BLUR, BEAM, GRADE, SHOW, BITS_V, BITS_F } from './shaders.js';
+import { FULL, SWAY, PEAK, LIGHT, PUT, BLUR, BEAM, GRADE, SHOW, BITS_V, BITS_F } from './shaders.js';
 import { Bits, feedBits, stepBits, clearBits } from './bits.js';
 import { lightOf } from './hours.js';
 import { Weather, stepWeather } from './weather.js';
@@ -56,12 +56,12 @@ Extra.make = V => {
   X.myUi = myUiC.getContext('2d'); const geo = new ShapeCtx(geoC), myGeo = new ShapeCtx(myGeoC);
   let S = null, F = null, lastSeed = null, queries = null;
   const start = () => {
-    const K = chip(c), { gl } = K, P = { sway: K.program(FULL, SWAY), light: K.program(FULL, LIGHT), put: K.program(FULL, PUT), blur: K.program(FULL, BLUR), beam: K.program(FULL, BEAM), grade: K.program(FULL, GRADE), show: K.program(FULL, SHOW), bits: K.program(BITS_V, BITS_F) };
+    const K = chip(c), { gl } = K, P = { sway: K.program(FULL, SWAY), peak: K.program(FULL, PEAK), light: K.program(FULL, LIGHT), put: K.program(FULL, PUT), blur: K.program(FULL, BLUR), beam: K.program(FULL, BEAM), grade: K.program(FULL, GRADE), show: K.program(FULL, SHOW), bits: K.program(BITS_V, BITS_F) };
     const quad = gl.createBuffer(), vao = gl.createVertexArray(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     const dots = gl.createBuffer(), dao = gl.createVertexArray(); gl.bindVertexArray(dao); gl.bindBuffer(gl.ARRAY_BUFFER, dots); gl.bufferData(gl.ARRAY_BUFFER, Bits.out.byteLength, gl.DYNAMIC_DRAW); for (const i of [0, 1]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 32, i * 16); }
-    const Tx = {}; for (const n of ['col', 'geo', 'mineCol', 'mineGeo', 'overIn', 'low', 'ui', 'myUi', 'swayCol', 'swayGeo', 'world', 'mine', 'mineGlow', 'over', 'bits', 'done', 'mineDone']) Tx[n] = K.tex(false); for (const n of ['feet', 'glow', 'g1', 'g2', 'beam']) Tx[n] = K.tex(true);
+    const Tx = {}; for (const n of ['col', 'geo', 'mineCol', 'mineGeo', 'overIn', 'low', 'ui', 'myUi', 'swayCol', 'swayGeo', 'peak', 'world', 'mine', 'mineGlow', 'over', 'bits', 'done', 'mineDone']) Tx[n] = K.tex(false); for (const n of ['feet', 'glow', 'g1', 'g2', 'beam']) Tx[n] = K.tex(true);
     for (const n in Tx) K.size(Tx[n], 2, 2, ['world', 'mine', 'mineGlow', 'over', 'bits', 'glow', 'g1', 'g2'].includes(n));
-    S = { ...K, P, vao, dao, dots, Tx, B: { sway: K.onto(Tx.swayCol, Tx.swayGeo), world: K.onto(Tx.world, Tx.glow), mine: K.onto(Tx.mine, Tx.mineGlow), over: K.onto(Tx.over, Tx.glow), bits: K.onto(Tx.bits, Tx.glow), shine: K.onto(Tx.glow), done: K.onto(Tx.done), mineDone: K.onto(Tx.mineDone), beam: K.onto(Tx.beam), g1: K.onto(Tx.g1), g2: K.onto(Tx.g2) }, none: K.tex(false) };
+    S = { ...K, P, vao, dao, dots, Tx, B: { sway: K.onto(Tx.swayCol, Tx.swayGeo), peak: K.onto(Tx.peak), world: K.onto(Tx.world, Tx.glow), mine: K.onto(Tx.mine, Tx.mineGlow), over: K.onto(Tx.over, Tx.glow), bits: K.onto(Tx.bits, Tx.glow), shine: K.onto(Tx.glow), done: K.onto(Tx.done), mineDone: K.onto(Tx.mineDone), beam: K.onto(Tx.beam), g1: K.onto(Tx.g1), g2: K.onto(Tx.g2) }, none: K.tex(false) };
     K.size(S.none, 1, 1, false);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
     const e = gl.getExtension('WEBGL_debug_renderer_info'); Gfx.chip = e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; X.gl = gl;
@@ -133,9 +133,10 @@ Extra.make = V => {
     let nl = 0; const prize = (X, Y, s) => { if (nl < 12 && X > x - 20 && X < x + w + 20 && Y > y - 20 && Y < y + h + 20) prizes.set([X - s, Y - s * 1.6, X + s, Y + 5], nl++ * 4); }; for (const q of m.chests) if (!q.opened) prize(q.x, q.y, 9); for (const d of m.drops) if (d.state === 'crate') prize(d.x, d.y, 11);
     let col = Tx.col, sh = Tx.geo;
     if (L.wind) { u = use(P.sway, B.sway, w, h, { uCol: Tx.col, uGeo: Tx.geo }); seen(u); gl.uniform2f(u.uAt, x, y); gl.uniform1f(u.uT, t); gl.uniform1f(u.uWind, 0.35 + 0.75 * wind); gl.uniform1i(u.uFires, nf); gl.uniform4fv(u.uFire, fires); gl.uniform1i(u.uPushes, np); gl.uniform4fv(u.uPush, pushes); gl.uniform1i(u.uShocks, ns); gl.uniform4fv(u.uShock, shocks); gl.uniform1f(u.uGrass, L.grass || 0); gl.uniform1i(u.uLand, land === 'snow' ? 1 : land === 'desert' ? 2 : 0); gl.drawArrays(gl.TRIANGLES, 0, 3); col = Tx.swayCol; sh = Tx.swayGeo; }
+    const skip = L.rays && !L.slow; if (skip) { const pw = Math.ceil(w / 8), ph = Math.ceil(h / 8); S.size(Tx.peak, pw, ph, false); u = use(P.peak, B.peak, pw, ph, { uGeo: sh, uMineGeo: own ? Tx.mineGeo : S.none }); gl.uniform2f(u.uAt, x, y); gl.uniform3f(u.uMineAt, own ? Math.round(F.mx - MX) : 0, own ? Math.round(F.my - MY) : 0, own ? 1 : 0); gl.drawArrays(gl.TRIANGLES, 0, 3); }
     // light: the world, your fighter, what flies over them
     const light = (into, lw, lh, a, b, ax, ay, over) => {
-      const u = use(P.light, into, lw, lh, { uCol: a, uGeo: b, uFeet: Tx.feet, uMineGeo: own ? Tx.mineGeo : S.none, uLow: Tx.low }); gl.uniform1f(u.uLowK, lowOn && into === B.world ? 1 : 0); if (into === B.mine) gl.uniform4f(u.uSeen, 0, 0, MW, MH); else seen(u);
+      const u = use(P.light, into, lw, lh, { uCol: a, uGeo: b, uFeet: Tx.feet, uMineGeo: own ? Tx.mineGeo : S.none, uLow: Tx.low, uPeak: Tx.peak }); gl.uniform1f(u.uSkip, skip ? 1 : 0); gl.uniform1f(u.uLowK, lowOn && into === B.world ? 1 : 0); if (into === B.mine) gl.uniform4f(u.uSeen, 0, 0, MW, MH); else seen(u);
       const cast = !over && into === B.world ? L.rays || 0 : 0; gl.uniform1i(u.uRays, cast); gl.uniform1i(u.uCastSteps, L.far || 0); gl.uniform1i(u.uPrizes, over ? 0 : nl); gl.uniform4fv(u.uPrize, prizes); gl.uniform1i(u.uLand, land === 'snow' ? 1 : land === 'desert' ? 2 : 0); gl.uniform1f(u.uStride, L.stride || 1); gl.uniform1f(u.uFleck, L.fleck || 0); gl.uniform1f(u.uRich, L.rich || 0); gl.uniform1f(u.uRim, over ? 0 : (L.rim || 0) * (0.45 + 0.55 * clamp(hour, 0, 1))); gl.uniform1f(u.uAo, over ? 0 : L.ao || 0); gl.uniform3f(u.uMineAt, own ? Math.round(F.mx - MX) : 0, own ? Math.round(F.my - MY) : 0, own ? 1 : 0);
       gl.uniform2f(u.uAt, ax, ay); gl.uniform2f(u.uFeetAt, ex - MARGIN, ey - MARGIN); gl.uniform1f(u.uT, t); gl.uniform1f(u.uSoft, 0.5); gl.uniform1i(u.uN, lights.n); gl.uniform4fv(u.uPos, lights.pos); gl.uniform4fv(u.uLit, lights.col); gl.uniform1i(u.uSteps, L.fire); gl.uniform1i(u.uSunSteps, over ? 0 : L.sun); gl.uniform1i(u.uOver, over ? 1 : 0);
       gl.uniform3fv(u.uSky, H.sky); gl.uniform3fv(u.uSun, H.sun); const n = Math.hypot(...H.dir); gl.uniform3f(u.uSunDir, H.dir[0] / n, H.dir[1] / n, H.dir[2] / n); gl.uniform3f(u.uShade, H.shade * 0.94, H.shade, H.shade * 1.1); gl.uniform1f(u.uCloud, H.cloud); gl.uniform1f(u.uRain, wx.rain); gl.uniform1f(u.uWetK, L.wet ? wx.wet : 0); gl.uniform1f(u.uBolt, wx.bolt); gl.drawArrays(gl.TRIANGLES, 0, 3);

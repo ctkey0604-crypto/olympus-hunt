@@ -49,7 +49,21 @@ void main(){
   vec4 g = geo(from); ivec2 best = from; bool found = false;
   if (uWind > 0.0) { for (int i = 1; i <= 3 && !found; i++) for (int s = -1; s <= 1; s += 2) { ivec2 a = from - ivec2(i * s, 0); if (a.x < 0 || a.x >= z.x) continue; vec4 h = geo(a); if (push(a, h) == i * s && (h.g >= g.g || int(g.b * 255.0 / 32.0 + 0.5) == 0)) { best = a; found = true; break; } } }
   oCol = texelFetch(uCol, best, 0); oGeo = geo(best); vec3 here;
-  if (uGrass > 0.0 && float(q.x) >= uSeen.x - 2.0 && float(q.y) >= uSeen.y - 2.0 && float(q.x) <= uSeen.z + 2.0 && float(q.y) <= uSeen.w + 2.0 && all(equal(best, q)) && grows(q, z, here)) cover(q, z, here, oCol, oGeo);
+  // (grass grows a little past the edges too, most on the left where the sun stands: its shadows reach in, and used to pop up there as you walked)
+  if (uGrass > 0.0 && float(q.x) >= uSeen.x - 22.0 && float(q.y) >= uSeen.y - 10.0 && float(q.x) <= uSeen.z + 8.0 && float(q.y) <= uSeen.w + 12.0 && all(equal(best, q)) && grows(q, z, here)) cover(q, z, here, oCol, oGeo);
+}`;
+
+// PEAKS: how tall the tallest thing is that throws a shadow, in every block of 8 by 8 pixels. A ray that's already higher than that jumps over the whole block: the same picture to the dot, for a
+// fraction of the looking. (After "Maximum Mipmaps for Fast, Accurate, and Scalable Dynamic Height Field Rendering", Tevs, Ihrke and Seidel.)
+export const PEAK = HEAD + `
+uniform sampler2D uGeo, uMineGeo; uniform vec2 uAt; uniform vec3 uMineAt; out vec4 o;
+void main(){
+  ivec2 b = ivec2(gl_FragCoord.xy) * 8, z = textureSize(uGeo, 0), mz = textureSize(uMineGeo, 0); float top = 0.0;
+  for (int j = 0; j < 8; j++) for (int i = 0; i < 8; i++) {
+    ivec2 q = b + ivec2(i, j); if (q.x >= z.x || q.y >= z.y) continue; vec4 g = texelFetch(uGeo, q, 0); int k = int(g.b * 255.0 / 32.0 + 0.5); if (g.a > 0.5 && (k == 1 || k == 2 || k == 4 || k == 6)) top = max(top, g.g);
+    if (uMineAt.z > 0.5) { ivec2 m = ivec2(vec2(q) + uAt - uMineAt.xy); if (m.x >= 0 && m.y >= 0 && m.x < mz.x && m.y < mz.y) { vec4 n = texelFetch(uMineGeo, m, 0); if (n.a > 0.5) top = max(top, n.g); } }
+  }
+  o = vec4(top, 0.0, 0.0, 1.0);
 }`;
 
 // 2. LIGHT. For each pixel: where on the ground it stands, how high it is and which way it faces; then the sky, the sun with its long shadows, and every
@@ -70,10 +84,12 @@ float reach(vec3 from, vec3 to, float skip, int steps, float jit){
 // goes toward the sun a pixel at a time and looks whether something's there: a tree's own crown and trunk, blown by the wind, a fighter in the middle of a swing. What can't be seen from here
 // (behind something, or off the picture) is taken from its footprint instead. 1: in the sun.
 // (Before 28 Dec it felt its way through the footprints in a few long steps, with a dot pattern to hide the gaps: speckled bands, people with wedges for shadows, and a second shadow painted on the ground.)
-uniform sampler2D uMineGeo; uniform vec3 uMineAt; uniform int uRays, uCastSteps; uniform float uStride, uFleck, uRim, uAo; uniform int uPrizes; uniform vec4 uPrize[12];
+uniform sampler2D uMineGeo, uPeak; uniform float uSkip; uniform vec3 uMineAt; uniform int uRays, uCastSteps; uniform float uStride, uFleck, uRim, uAo; uniform int uPrizes; uniform vec4 uPrize[12];
 float cast(vec2 w, vec3 d){
+  vec2 o = w - uAt, v = vec2(d.x, d.y - d.z), inv = vec2(abs(v.x) > 0.0001 ? 1.0 / v.x : 100000.0, abs(v.y) > 0.0001 ? 1.0 / v.y : 100000.0), ahead = vec2(v.x > 0.0 ? 8.0 : 0.0, v.y > 0.0 ? 8.0 : 0.0);      // (on the picture a ray is a straight line too: v)
   for (int i = 0; i < uCastSteps; i++) {
     float t = 1.5 + float(i) * uStride; vec2 p = w + d.xy * t; float z = d.z * t; if (z > 62.0) break; vec2 at = floor(vec2(p.x, p.y - z)); ivec2 s = ivec2(at - uAt), n = textureSize(uGeo, 0); bool blind = s.x < 0 || s.y < 0 || s.x >= n.x || s.y >= n.y;
+    if (uSkip > 0.5 && !blind) { ivec2 b = s / 8; if (texelFetch(uPeak, b, 0).r * 255.0 < z - 3.5) { vec2 out_ = abs((vec2(b) * 8.0 + ahead - o) * inv); i += max(0, int(ceil((min(out_.x, out_.y) - t) / uStride - 0.001)) - 1); continue; } }      // (nothing here comes up to the ray: on to the next block)
     if (!blind) {
       vec4 g = texelFetch(uGeo, s, 0); int k = int(g.b * 255.0 / 32.0 + 0.5);
       if (g.a > 0.5 && (k == 1 || k == 2 || k == 4 || k == 6)) { float off = at.y + g.g * 255.0 - p.y + 0.5, thick = k == 2 ? (z > 13.0 ? 2.4 : 0.9) : k == 4 ? 1.0 : 1.7; if (abs(off) <= thick) { if (k != 2 || z <= 13.0) return 0.0; return uFleck > 0.0 && noise(vec2(w.x * 0.30 + sin(uT * 0.9 + w.y * 0.05) * 0.5, w.y * 0.42 + uT * 0.12)) > 0.80 - 0.10 * uFleck ? 0.62 : 0.0; } if (off > thick) blind = true; }
@@ -164,7 +180,7 @@ void main(){
   vec3 col = base * sum;
   if (steel > 0.0) col += steel * (gleams * 0.75 + uSun * day * 0.30 * pow(max(0.0, dot(N, normalize(normalize(uSunDir) + vec3(0.0, 0.0, 1.0)))), 14.0));
   if (uRich > 0.0) { col += fire * vec3(0.050, 0.038, 0.022) * (kind == 0 ? 1.0 : 0.6);      // (the air round a fire is warm, whatever color the ground is)
-    if (kind == 0 && uLand == 1) { float s = hash(w * 0.7311 + 3.3); if (s > 0.9955) col += (uSun * day * 1.5 + uSky * 0.35 + fire * 1.2) * pow(max(0.0, sin(uT * (0.7 + s * 90.0 - floor(s * 90.0)) + hash(w) * 40.0 + dot(uAt, vec2(0.11, 0.07)))), 10.0); } }      // snow glitters, here and there, as you go by
+    if (kind == 0 && uLand == 1) { float s = hash(w * 0.7311 + 3.3); if (s > 0.9955) col += (uSun * day * 1.5 + uSky * 0.35 + fire * 1.2) * pow(max(0.0, sin(uT * (0.7 + s * 90.0 - floor(s * 90.0)) + hash(w) * 40.0)), 10.0); } }      // snow glitters, here and there, in its own time (it went by where you stood, so walking made it flash)
   if (wet) {
     vec3 body = base; float out_ = 16.0, foam = 0.0;
     if (uRich > 0.0) {      // shallow and clear by the bank, deep farther out; the light in ripples on the bottom, and small waves that break along the edge
