@@ -2,6 +2,14 @@
 // Recent updates, newest first, shown from the title screen and from Options. To add an update, put a new entry at the
 // top: a version, a date, and short lines under new / changed / fixed (leave out any that are empty).
 const NEWS = [
+  { v: '1.2.2', date: 'December 2026', title: 'Easier to read',
+    changed: [
+      'Letters and numbers are easier to tell apart: a 2 no longer looks like an 8, and Zeus is spelled with a Z you can recognize.',
+      'The words over a hunt have a dark edge, so you can read them on marble and snow.',
+      'Menus are bigger on bigger screens.',
+      'The title screen is tidier.',
+      'On itch.io you now play the newest version, with multiplayer and accounts.',
+    ] },
   { v: '1.2.1', date: 'December 2026', title: 'Trading Cards take a break',
     changed: [
       'Trading Cards are off for now while they get more work. Your cards, coins and gems are kept, and any power-up you’ve already bought still arrives in town.',
