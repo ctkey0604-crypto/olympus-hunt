@@ -22,7 +22,7 @@ import { sizeHud, initHud, updateHud, updatePieceMenu, drawMini, setMiniMap, fee
 import { buildMenu, Settings, saveSettings, matchRules, myLevel, Dev, setDev, howtoHTML, showResults, recordMatch, leaveCost, giveCrates, foundCrate, saveRecords, showRecords, teamTables } from './menus.js';
 import { drawFolk } from './folk.js';
 import { initLobby, drawLobby, fortView, nextTip, lookChoices, playerName, drawLocker, showRoom, autoJoin, startOver, plainRules } from './lobby.js';
-import { updateGuide, guideInputs, guideOn, Guide } from './guide.js';
+import { updateGuide, guideInputs, guideOn, guideOver, Guide } from './guide.js';
 import { uiSounds, UiSaid } from './uisound.js';
 import { play, unlockAudio, setMuted, isMuted, ambience, SOUND_TEST } from './audio.js';
 import { burst as burstIn, chips, sparks, dust, smoke, embers, leaves, motes, star, stepParts, worldParts, setBudget, B as Budget, isWood, WOOD, STONE, EARTH, FIRE } from './parts.js';
@@ -178,7 +178,7 @@ function moment(rank, text) { if (!G.moment || rank >= G.moment.rank) G.moment =
 function finish(won) {
   if (G.recorded) return;
   G.recorded = true;
-  G.progress = recordMatch(G.m, G.me, won);
+  G.progress = recordMatch(G.m, G.me, won); guideOver(!G.online);
   setSong(null);                                     // quiet for the win or loss tune
   G.resultsAt = G.time + 3;
 }
@@ -849,7 +849,7 @@ function onEvent(e) {
       if (me && e.team === me.team && me.alive && !quiet()) { num(me.x, me.y + (e.res === 'wood' ? -6 : 3), `+${e.low && e.low.includes(me.id) ? e.n * BUILDINGS.income.more : e.n} ${e.res.toUpperCase()}`, e.res === 'wood' ? '#c09a63' : '#cfc9bc'); bump(e.res === 'wood' ? 'hWood' : 'hStone'); }
       break;
     }
-    case 'buildNo': if (isMe(e.id) && e.why) { play('deny', 0.5); toast(e.why, 'bad'); } break;
+    case 'buildNo': if (isMe(e.id) && e.why) { play('deny', 0.5); if (!(G.ghost && G.ghost.why === e.why)) toast(e.why, 'bad'); } break;   // (it already says so where you're pointing)
     case 'pieceHit': {
       if (e.cause === 'mortar' && me && e.team === me.team && !quiet() && G.time - (G.shelledT ?? -99) > 45) { G.shelledT = G.time; toast('A mortar is shelling your team! It flashes orange on the map', 'bad'); }
       const wood = isWood(e.kind) || e.kind === 'door', by = e.by ? F(e.by) : null;

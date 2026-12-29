@@ -57,7 +57,13 @@ const wv = w => (w ? WEAPON_VALUE[w.w] * RARITY[w.r].mult : WEAPON_VALUE.fists);
 const gearValue = f => Math.max(wv(f.weapons[0]), wv(f.weapons[1]));
 const byId = (m, id) => (id ? m.fighters.find(g => g.id === id) : null);
 const TSZ = m => m.map.tile;
-const leader = (m, f) => m.teams.filter(t => t.id !== f.team).sort((a, b) => b.score - a.score)[0];
+const leader = (m, f) => foesOf(m, f.team).sort((a, b) => b.score - a.score)[0];
+// A FIRST MATCH (m.lesson, set by the tutorial, only in a match of your own: { id, team, calm, gap, armory, help }). While it's calm, enemies walk past the new player, unless
+// they start it, and nobody comes for their fort; their own team leaves a gap in the wall (gap: tiles) and the Armory (armory) for them to build.
+const lesson = (m, team) => (m.lesson && m.lesson.team === team ? m.lesson : null);
+// The one enemy the tutorial sends them is theirs too: their team keeps out of it, unless they're losing (help).
+const spared = (m, g, f) => { const L = m.lesson; return !!L && (g.id === L.id ? L.calm && !(f.hurtBy === g.id && m.time - f.hurtT < 8) : g.ctrl === 'visitor' && f.team === L.team && !L.help); };
+const foesOf = (m, team) => { const L = m.teams.filter(t => t.id !== team); return m.lesson && m.lesson.calm && L.length > 1 ? L.filter(t => t.id !== m.lesson.team) : L; };
 
 function brain(m, f) {
   const people = m.fighters.filter(g => g.ctrl === 'human');
@@ -281,7 +287,7 @@ function decide(m, f, b) {
   // Who can I see? (Guards also notice anyone inside the fort area.)
   let best = null, bestScore = Infinity, near = 999;
   for (const g of m.fighters) {
-    if (!g.alive || g.team === f.team || hiddenFrom(m, g, f)) continue;
+    if (!g.alive || g.team === f.team || hiddenFrom(m, g, f) || spared(m, g, f)) continue;
     const inFort = Math.hypot(g.x - fort.x, g.y - fort.y) < homeR;
     if ((Math.abs(g.x - f.x) > view.x || Math.abs(g.y - f.y) > view.y) && !(inFort && b.role !== 'fighter')) continue;
     const d = Math.hypot(g.x - f.x, g.y - f.y);
@@ -361,7 +367,7 @@ function backUp(m, f, b, eff, best) {
   for (const h of m.fighters) {
     if (h.ctrl !== 'human' || h.team !== f.team || !h.alive || h.mech || !(m.time - h.hurtT < 3)) continue;
     const g = byId(m, h.hurtBy), dh = Math.hypot(h.x - f.x, h.y - f.y);
-    if (dh > 300 || !g || !g.alive || g.team === f.team || g.mech || Math.hypot(g.x - h.x, g.y - h.y) > 260) continue;
+    if (dh > 300 || !g || !g.alive || g.team === f.team || g.mech || spared(m, g, f) || Math.hypot(g.x - h.x, g.y - h.y) > 260) continue;
     if (m.fighters.filter(q => q !== f && q.alive && q.team === f.team && q.bot && q.bot.aid === g.id && q.bot.aidT > m.time).length >= 2 || !notice(m, b, 'aid' + g.id, 0.2, 0.6)) continue;
     b.aid = g.id; b.aidT = m.time + 2;
     if (hiddenFrom(m, g, f) || Math.hypot(g.x - f.x, g.y - f.y) > 190) { b.job = null; b.goal = { x: h.x, y: h.y }; b.gkind = 'join'; return 'go'; }
@@ -517,7 +523,7 @@ function hunt(m, f, b) {
   let gx, gy;
   if (r < 0.45) { const a = rnd(m) * Math.PI * 2, d = rnd(m) * map.agoraR * 1.2; gx = map.cx + Math.cos(a) * d; gy = map.cy + Math.sin(a) * d; }
   else {
-    const ef = map.forts[r < 0.8 ? lead.id : m.teams.filter(t => t.id !== f.team)[Math.floor(rnd(m) * (m.teams.length - 1))].id];
+    const foes = foesOf(m, f.team), ef = map.forts[r < 0.8 ? lead.id : foes[Math.floor(rnd(m) * foes.length)].id];
     const a = Math.atan2(map.cy - ef.y, map.cx - ef.x) + (rnd(m) - 0.5) * 1.4, d = (m.cfg.map.buildRadius + 2) * TS;
     gx = ef.x + Math.cos(a) * d; gy = ef.y + Math.sin(a) * d;
   }
@@ -577,7 +583,7 @@ function teamPlan(m, team) {
   m._plans = m._plans || {};
   let p = m._plans[team];
   if (!p || m.time > p.until) {
-    const others = m.teams.filter(t => t.id !== team).sort((a, b) => b.score - a.score);
+    const others = foesOf(m, team).sort((a, b) => b.score - a.score);
     const raid = m.phase === 'live' && m.time - m.liveT > m.cfg.match.safeTime - 25 && rnd(m) < 0.85;   // muster near the end of the safe start
     // Whose fort: mostly the team in the lead; often the one with the thinnest defences, so a fort nobody looks after
     // gets hit again and again (Connor, 21 Dec: a Hearth can be farmed if it isn't defended); now and then anyone's.
@@ -631,7 +637,7 @@ function enemyHearthNear(m, f, r) {
 }
 function nearEnemyFort(m, f, b) {
   const TS = TSZ(m), R = (m.cfg.map.buildRadius + 4) * TS;
-  for (const fo of m.map.forts) if (fo.team !== f.team && Math.hypot(fo.x - f.x, fo.y - f.y) < R && m.teams[fo.team].hearth && rnd(m) < 0.3 + b.aggro * 0.6) { b.raidTeam = fo.team; return true; }
+  for (const fo of m.map.forts) if (fo.team !== f.team && !(m.lesson && m.lesson.calm && fo.team === m.lesson.team) && Math.hypot(fo.x - f.x, fo.y - f.y) < R && m.teams[fo.team].hearth && rnd(m) < 0.3 + b.aggro * 0.6) { b.raidTeam = fo.team; return true; }
   return false;
 }
 function raid(m, f, b) {
@@ -738,14 +744,14 @@ function teamBuildPlan(m, team) {
   if (m._bplanT === m.tick) return p || { jobs: [], pref: 5, sealed: false };   // one team a tick: all of them at once is a hitch you can see on a phone
   m._bplanT = m.tick;
   p = m._bplan[team] = { until: m.time + 2, jobs: [] };
-  const seals = sealJobs(m, team, 4);
+  const L = lesson(m, team), seals = sealJobs(m, team, 4, L && L.gap);
   p.sealed = seals.sealed; p.pref = seals.pref;
   for (const j of seals.jobs) p.jobs.push({ ...j, order: 0 });
   if (seals.door) p.jobs.push({ kind: 'door', tx: seals.door.tx, ty: seals.door.ty, order: 0 });
   if (!hearthSafe(m) || m.time - m.liveT > m.cfg.match.safeTime - 75) {      // buildings once the walls are under way
     const have = k => countOf(m, team, k), wish = [];
     if (have('turret') < PIECES.turret.max && m.fighters.some(g => g.mech && g.alive && g.team !== team)) wish.push('turret');   // a Golem is out: up goes its answer
-    if (!have('armory')) wish.push('armory');
+    if (!have('armory') && !(L && L.armory)) wish.push('armory');
     if (!have('mill')) wish.push('mill');
     if (!have('tower')) wish.push('tower');
     if (!have('quarry')) wish.push('quarry');
@@ -779,7 +785,7 @@ function teamBuildPlan(m, team) {
   return p;
 }
 // Up to `max` gap-closing pieces, found one at a time (each one found counts as built while looking for the next).
-export function sealJobs(m, team, max) {   // (also used by auto-lock building: shared/autobuild.js)
+export function sealJobs(m, team, max, leave) {   // (also used by auto-lock building: shared/autobuild.js; leave: tiles somebody else will close)
   const map = m.map, n = map.n, fo = map.forts[team], ct = { x: map.cx / map.tile, y: map.cy / map.tile };
   const cheb = (x, y) => Math.max(Math.abs(x - fo.tx), Math.abs(y - fo.ty));
   const mine = (x, y) => { const b = pieceAt(m, x, y); return b && b.team === team; };
@@ -794,7 +800,7 @@ export function sealJobs(m, team, max) {   // (also used by auto-lock building: 
   }
   ds.sort((a, b) => a - b);
   const pref = ds.length >= 4 ? Math.max(3, Math.min(SEAL_R - 1, ds[ds.length >> 1])) : 5;   // 5 leaves room inside for buildings
-  const planned = new Set(), jobs = [], byDoor = new Set(Object.values(m.builds).filter(b => b.team === team && b.kind === 'door').flatMap(b => inFront(fo, b).map(([x, y]) => y * n + x)));
+  const planned = new Set(leave || []), jobs = [], byDoor = new Set(Object.values(m.builds).filter(b => b.team === team && b.kind === 'door').flatMap(b => inFront(fo, b).map(([x, y]) => y * n + x)));
   const core = [[fo.tx, fo.ty]];
   for (const b of Object.values(m.builds)) if (b.team === team && b.kind === 'armory' && cheb(b.tx, b.ty) <= SEAL_R - 2) core.push([b.tx, b.ty]);
   for (let k = 0; k < max; k++) {

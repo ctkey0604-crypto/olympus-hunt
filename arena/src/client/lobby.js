@@ -94,7 +94,7 @@ function drawModes() {
     $('playBtn').textContent = R.phase === 'match' ? 'Join the match' : lead ? 'Play' : `Waiting for ${host ? host.name : 'the leader'}`;
     $('playBtn').disabled = !lead && R.phase !== 'match';
   } else {
-    $('modeNote').textContent = guideOn() ? 'Your first match shows you how to play' : '';
+    $('modeNote').textContent = guideOn() ? 'Your first match shows you how' : '';
     $('playBtn').textContent = 'Play'; $('playBtn').disabled = false;
   }
 }
