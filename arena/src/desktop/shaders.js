@@ -253,7 +253,7 @@ void main(){
 // 4. TOGETHER: the world, what flies over it, embers, glow and mist, then the colours of the hour. Still on the small picture; once for the
 // world and once for your own fighter (uPart 1), who stands at a place of their own between two of its pixels.
 export const GRADE = HEAD + `
-uniform sampler2D uWorld, uOverT, uGlow, uBits, uBeam, uGeo, uAir; uniform int uPuffs; uniform vec4 uPuff[32], uPuffC[32]; uniform float uAirK, uRain, uBeamK, uFog; uniform vec3 uBeamCol, uRainCol, uSmokeCol; uniform vec4 uSmoke[8]; uniform int uSmokes; uniform vec2 uAt, uSize; uniform vec4 uSeen; uniform ivec2 uOff; uniform int uPart; uniform float uFine, uT, uMist, uGrey, uGlowK, uSatur, uContrast, uEdge; uniform vec3 uLift, uGain, uMistCol;
+uniform sampler2D uWorld, uOverT, uGlow, uBits, uBeam, uGeo, uAir; uniform int uPuffs; uniform vec4 uPuff[32], uPuffC[32]; uniform vec2 uRed; uniform float uAirK, uRain, uBeamK, uFog; uniform vec3 uBeamCol, uRainCol, uSmokeCol; uniform vec4 uSmoke[8]; uniform int uSmokes; uniform vec2 uAt, uSize; uniform vec4 uSeen; uniform ivec2 uOff; uniform int uPart; uniform float uFine, uT, uMist, uGrey, uGlowK, uSatur, uContrast, uEdge; uniform vec3 uLift, uGain, uMistCol;
 out vec4 o;
 void main(){
   ivec2 me = ivec2(gl_FragCoord.xy), q = uPart == 1 ? me + uOff : ivec2(gl_FragCoord.xy / uFine), oq = uPart == 1 ? q * int(uFine) : me; vec4 m = texelFetch(uWorld, me, 0);      // (q: which dot of the art, oq: which dot of the light)
@@ -278,6 +278,7 @@ void main(){
   // a soft shoulder (so firelight never burns out to white), then lift, gain, contrast, colour
   c = c * (1.0 + c * 0.16) / (1.0 + c * 0.42) * 1.22; vec3 s = srgb(c); s = s * uGain + uLift * (1.0 - s); s = mix(vec3(0.5), s, uContrast); float L = dot(s, vec3(0.3, 0.59, 0.11)); s = mix(vec3(L), s, uSatur * (1.0 - uGrey * 0.8)); s *= 1.0 - 0.2 * uGrey;
   vec2 e = ((vec2(q) + 0.5 - uSeen.xy) / (uSeen.zw - uSeen.xy) - 0.5) * vec2(1.0, 0.92); s *= 1.0 - uEdge * smoothstep(0.34, 0.80, length(e) + (dith - 0.5) * 0.02);
+  if (uRed.x + uRed.y > 0.0) { vec2 v = uSeen.zw - uSeen.xy; float r = length(vec2(q) + 0.5 - uSeen.xy - v * 0.5) / (length(v) * 0.5), k = clamp((r - 0.55) / 0.45, 0.0, 1.0); s = mix(s, vec3(0.851, 0.286, 0.231), k * uRed.x); s = mix(s, vec3(0.588, 0.078, 0.039), k * uRed.y); }      // (hurt, or nearly down: red closes in from the edges)
   s += (dith - 0.5) / 128.0; o = vec4(clamp(s, 0.0, 1.0) * m.a, m.a);
 }`;
 // and onto the real screen, a whole number of times bigger

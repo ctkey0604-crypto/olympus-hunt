@@ -558,6 +558,7 @@ export function drawWorld(V, m, cam, fx, o) {
   if (X) ui.setTransform(1, 0, 0, 1, vx - camX, vy - camY);
   for (const c of X ? [ui] : own ? [ctx, mc] : [ctx]) {
     if (fx.flash > 0) { c.fillStyle = `rgba(255,255,255,${Math.min(0.7, fx.flash)})`; c.fillRect(0, 0, V.w + 1, V.h + 1); }
+    if (X) { X.red = [fx.hurt > 0 ? Math.min(0.55, fx.hurt * 1.4) : 0, me && me.alive && me.hp < 30 && !me.mech ? 0.3 + 0.15 * Math.sin(t * 6) : 0]; continue; }      // (Windows: the chip does it, for nothing. Here it took a third of the whole picture's time, just when you're in trouble)
     if (fx.hurt > 0) vignette(c, V.w, V.h, `rgba(217,73,59,${Math.min(0.55, fx.hurt * 1.4)})`);
     if (me && me.alive && me.hp < 30 && !me.mech) vignette(c, V.w, V.h, `rgba(150,20,10,${0.3 + 0.15 * Math.sin(t * 6)})`);
   }

@@ -67,14 +67,18 @@ const sPresent = method(8, 'uu'), sBuffer = method(9, 'upp'), sSize = method(13,
 const K32 = lib('kernel32.dll', { WaitForSingleObject: ['uint32', 'uint64', 'uint32'] });
 export function openScreen(C, hwnd, w, h) {
   const f2 = out(), sc = out(), sc2 = out(), T2D = guid('6f15aaf2-d208-4e89-9ab4-489535d34f9c'); ok(ask(C.factory, guid('50c83a1c-e072-4c48-87b0-3630fa36a6d0'), f2), 'DXGI 1.2');
-  const FLAGS = 64;                                        // (it can be waited for: the picture is then never more than one behind your hand)
-  ok(method(15, 'pppppp')(f2[0], C.d, hwnd, u32(w, h, 28, 0, 1, 0, 0x20, 2, 0, 4, 0, FLAGS), 0n, 0n, sc), 'the window’s picture'); method(8, 'pu')(C.factory, hwnd, 3);
+  let FLAGS = 64, tear = false;                            // (64: it can be waited for)
+  { const f5 = out(); if (!(ask(C.factory, guid('7632e1f5-ee65-4dca-87fd-84cd75f8838d'), f5) & 0x80000000)) { const yes = new Uint32Array(new ArrayBuffer(8)); if (!(method(28, 'upu')(f5[0], 0, ptr(yes), 4) & 0x80000000) && yes[0]) { FLAGS |= 2048; tear = true; } release(f5[0]); } }      // (2048: with no limit on pictures a second, one may go up in the middle of the screen's own beat)
+  const make = (n, flags) => method(15, 'pppppp')(f2[0], C.d, hwnd, u32(w, h, 28, 0, 1, 0, 0x20, n, 0, 4, 0, flags), 0n, 0n, sc); if (make(3, FLAGS) & 0x80000000) { FLAGS = 64; tear = false; ok(make(2, FLAGS), 'the window’s picture'); } method(8, 'pu')(C.factory, hwnd, 3);
   const S = { p: sc[0], w, h, onto: 0n, tex: 0n, wait: 0n, shown: 0 };
   if (!(ask(sc[0], guid('a8be2ac4-199f-4946-b331-79599fb98de7'), sc2) & 0x80000000)) { s2Most(sc2[0], 1); S.wait = s2Wait(sc2[0]); }
+  // How many pictures may be in the works. One: what you see is never more than one behind your hand, but the processor and the chip take turns, each waiting for the other. Two: they work side by side, up to twice the pictures.
+  // (It was always one: on a good computer half of it stood idle, "my GPU is going to like 40% usage", Connor, 29 Dec. main.js says when.)
+  S.most = 1; S.atOnce = n => { if (n !== S.most && S.wait) { S.most = n; s2Most(sc2[0], n); } };
   const back = () => { const o = out(); ok(sBuffer(S.p, 0, T2D, o), 'the back picture'); S.tex = o[0]; ok(dTarget(C.d, S.tex, 0n, o), 'its target'); S.onto = o[0]; };
   back();
   S.size = (W, H) => { if (W === S.w && H === S.h || !W || !H) return; C.onto([], 1, 1); release(S.onto); release(S.tex); ok(sSize(S.p, 0, W, H, 0, FLAGS), 'the new size'); S.w = W; S.h = H; back(); };
   S.ready = ms => !S.wait || K32.WaitForSingleObject(S.wait, ms) === 0;
-  S.show = (beat = 1) => { S.shown++; return sPresent(S.p, beat, 0); };   // (0x087a0001: nobody can see it now)
+  S.show = (beat = 1) => { S.shown++; return sPresent(S.p, beat, beat === 0 && tear ? 512 : 0); };   // (0x087a0001: nobody can see it now)
   return S;
 }

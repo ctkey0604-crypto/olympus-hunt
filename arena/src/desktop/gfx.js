@@ -15,6 +15,7 @@ import { Bits, feedBits, stepBits, clearBits } from './bits.js';
 import { lightOf } from './hours.js';
 import { Weather, stepWeather } from './weather.js';
 import { Prints } from '../client/land.js';
+import { isPuddle, puddlesNear } from './puddles.js';
 import { Look } from '../client/blaze.js';
 import { rgb } from './lights.js';
 
@@ -29,6 +30,7 @@ export const STEPS = [
 ];
 // What each level asks of the chip: even steps (milliseconds at 4K on a good card of 2021, windows/test/chip_check.mjs). Choosing by itself, the game reckons with it what the next level up would take.
 const WORK = [0, 0.8, 2.5, 4.0, 5.7];
+let wetLand = false;                                     // (does it rain on this map at all?)
 export const Gfx = { level: 3, hour: null, old: false,   // (old: the light as it was before 0.19, for pictures side by side)
   ok: false, why: '', lost: 0, made: Made, bits: Bits, weather: Weather };
 
@@ -55,7 +57,7 @@ function chip(canvas) {
 Extra.make = V => {
   const c = document.createElement('canvas'); c.id = 'gameLit'; c.setAttribute('aria-hidden', 'true'); c.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;display:none';
   V.mine.after(c);
-  const X = { on: false, canvas: c };
+  const X = { on: false, canvas: c, puddle: (x, y, wet) => STEPS[Gfx.level].wet && F_land() && isPuddle(x, y, wet), puddles: (x, y, wet, reach, open) => (STEPS[Gfx.level].wet && F_land() ? puddlesNear(x, y, wet, reach, open) : []) }, F_land = () => wetLand;
   const uiC = blank(), overC = blank(), lowC = blank(), myUiC = blank(), feetC = blank(), geoC = blank(), myGeoC = blank();
   X.ui = uiC.getContext('2d'); X.over = overC.getContext('2d'); X.low = lowC.getContext('2d');      // (low: what lies on the ground and on its grass: burns, rime, the ring where a shell comes down)
   X.myUi = myUiC.getContext('2d'); const geo = new ShapeCtx(geoC), myGeo = new ShapeCtx(myGeoC);
@@ -113,7 +115,7 @@ Extra.make = V => {
   const use = (P, into, w, h, texs) => { const { gl } = S; gl.useProgram(P.p); gl.bindFramebuffer(gl.FRAMEBUFFER, into); gl.viewport(0, 0, w, h); Object.entries(texs).forEach(([n, t], i) => { if (!P.u[n]) return; gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t.t); gl.uniform1i(P.u[n], i); }); gl.activeTexture(gl.TEXTURE0); return P.u; };
   const prizes = new Float32Array(48), fires = new Float32Array(32), smokes = new Float32Array(32), pushes = new Float32Array(64), shocks = new Float32Array(16), puffs = new Float32Array(128), puffC = new Float32Array(128), feetAt = new Float32Array(64);
   X.end = () => {
-    if (!F || !S) return; if (S.gl.isContextLost()) return; const { gl, P, Tx, B } = S, { m, x, y, w, h, o, own, t } = F, L = Gfx.old ? { ...STEPS[Gfx.level], rich: 0 } : STEPS[Gfx.level], land = m.map.land || 'green'; o.old = Gfx.old;
+    if (!F || !S) return; if (S.gl.isContextLost()) return; const { gl, P, Tx, B } = S, { m, x, y, w, h, o, own, t } = F, L = Gfx.old ? { ...STEPS[Gfx.level], rich: 0 } : STEPS[Gfx.level], land = m.map.land || 'green'; o.old = Gfx.old; wetLand = land === 'green';
     const live = m.phase === 'countdown' ? 0 : Math.max(0, m.time - m.liveT), hour = Gfx.hour !== null ? Gfx.hour : clamp(live / 270, 0, 1) * 1 + clamp((live - 270) / 420, 0, 1), H = lightOf(land, hour), wind = 0.5 + 0.5 * Math.sin(t * 0.13) * Math.sin(t * 0.31 + 1);
     const dw = Math.round(innerWidth * V.dpr), dh = Math.round(innerHeight * V.dpr); if (c.width !== dw || c.height !== dh) { c.width = dw; c.height = dh; }
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, wx = stepWeather(m, live, F.dt, calm), grey = Math.max(wx.rain, wx.wet * 0.35), dim = 1 - 0.62 * grey;      // (under rain clouds the sun goes, and everything cools)
@@ -167,7 +169,7 @@ Extra.make = V => {
     // the colours of the hour: the world, then your fighter
     const grade = (into, gw2, gh2, src, ox, oy, part) => {
       const u = use(P.grade, into, gw2, gh2, { uWorld: src, uOverT: Tx.over, uGlow: Tx.g2, uBits: Tx.bits, uBeam: Tx.beam, uGeo: sh, uAir: Tx.air }); gl.uniform1f(u.uAirK, lights.n ? airK : 0); gl.uniform1i(u.uPuffs, npf); gl.uniform4fv(u.uPuff, puffs); gl.uniform4fv(u.uPuffC, puffC); gl.uniform1f(u.uFine, fine); gl.uniform1i(u.uSmokes, nk); gl.uniform4fv(u.uSmoke, smokes); { const l = 0.30 * (H.sky[0] + H.sky[1] + H.sky[2]) / 3; gl.uniform3f(u.uSmokeCol, l + H.sky[0] * 0.24 + H.sun[0] * 0.14, l + H.sky[1] * 0.24 + H.sun[1] * 0.14, l + H.sky[2] * 0.24 + H.sun[2] * 0.14); } gl.uniform1f(u.uRain, wx.rain); gl.uniform1f(u.uFog, wx.fog); gl.uniform1f(u.uBeamK, beam); gl.uniform3fv(u.uBeamCol, H.sun); gl.uniform3f(u.uRainCol, H.sky[0] * 1.2 + wx.bolt * 0.4, H.sky[1] * 1.25 + wx.bolt * 0.45, H.sky[2] * 1.2 + wx.bolt * 0.5); gl.uniform2f(u.uAt, x, y); gl.uniform2f(u.uSize, w, h); seen(u); gl.uniform2i(u.uOff, ox, oy); gl.uniform1i(u.uPart, part); gl.uniform1f(u.uT, t);
-      gl.uniform1f(u.uMist, H.mist); gl.uniform3fv(u.uMistCol, H.mistCol); gl.uniform1f(u.uGlowK, H.glow); gl.uniform3fv(u.uLift, H.lift); gl.uniform3fv(u.uGain, H.gain); gl.uniform1f(u.uContrast, H.contrast); gl.uniform1f(u.uSatur, H.satur); gl.uniform1f(u.uEdge, H.edge); gl.uniform1f(u.uGrey, V.canvas.classList.contains('down') ? 1 : 0); gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.uniform1f(u.uMist, H.mist); gl.uniform3fv(u.uMistCol, H.mistCol); gl.uniform1f(u.uGlowK, H.glow); gl.uniform3fv(u.uLift, H.lift); gl.uniform3fv(u.uGain, H.gain); gl.uniform1f(u.uContrast, H.contrast); gl.uniform1f(u.uSatur, H.satur); gl.uniform1f(u.uEdge, H.edge); gl.uniform2f(u.uRed, ...(X.red || [0, 0])); gl.uniform1f(u.uGrey, V.canvas.classList.contains('down') ? 1 : 0); gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
     grade(B.done, fw, fh, Tx.world, 0, 0, 0); if (own) grade(B.mineDone, MW, MH, Tx.mine, F.mx - MX - x, F.my - MY - y, 1);
     // and onto the screen

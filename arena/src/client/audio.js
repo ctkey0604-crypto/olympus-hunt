@@ -4,7 +4,7 @@
 // each play is a touch higher or lower than the last. Sounds far from the camera are quieter, duller, and come from
 // the left or right. Everything goes through one gentle limiter, so a big fight never crackles.
 
-import { wildBuffer, keepWild } from './wild.js';
+import { wildBuffer, keepWild, airReady, airAhead } from './wild.js';
 import { FOLEY, made, making } from './foley.js';
 
 export const A = { ac: null, master: null, fx: null, music: null, amb: null, room: null, noiseBuf: null };   // the graph (music.js uses it too)
@@ -284,6 +284,9 @@ reveal3: (d, t) => { chime(d, t, [61, 64, 69, 73, 76, 81], 0.06, 0.38); flute(d,
   resWin:   (d, t) => { flame(d, t, 0.34, 0.9); air(d, t, 0.14, 500, 2400, 0.5, 0.7); chime(d, t + 0.06, [57, 64, 69, 73, 76], 0.055, 0.19); },          // the fire flares up
   resLose:  (d, t) => { noise(d, t, 0.9, 0.17, 'bandpass', 5200, 1500, 0.6, 0.05); thud(d, t, 0.4, 82, 0.3); pluck(d, t + 0.1, 45, 0.26, 'mute'); },          // water on embers
   resOpen:  (d, t) => { thud(d, t, 0.36, 110, 0.16); air(d, t + 0.02, 0.14, 700, 1800, 0.22, 0.8); },
+  // one drop into a puddle: the small splash, then the bubble under it singing upward (main.js says from where, and how deep a puddle)
+  drip:     (d, t) => { noise(d, t, 0.012, 0.16, 'highpass', 2600); tone(d, t + 0.006, 0.075, 0.30, 'sine', 620, 1050, 0.003); tone(d, t + 0.010, 0.040, 0.08, 'sine', 1900, 2700, 0.002); },
+  drip2:    (d, t) => { noise(d, t, 0.018, 0.13, 'bandpass', 1800, 900, 0.8); tone(d, t + 0.008, 0.110, 0.30, 'sine', 380, 640, 0.004); },
   statIn:   (d, t) => { knock(d, t, 0.13, 760, 0.03); },
   lineIn:   (d, t) => { knock(d, t, 0.22, 430, 0.05); pluck(d, t + 0.004, 69, 0.13, 'mute'); },
   lineGold: (d, t) => { knock(d, t, 0.22, 520, 0.05); pluck(d, t + 0.004, 76, 0.2); pluck(d, t + 0.05, 81, 0.17); },
@@ -452,10 +455,11 @@ export function ambience({ fire = 0, firePan = 0, water = 0, waterPan = 0, wind 
   const set = (l, v, pan) => { l.g.gain.setTargetAtTime(v, now, 0.25); if (l.p && pan !== undefined) l.p.pan.setTargetAtTime(Math.max(-0.7, Math.min(0.7, pan)), now, 0.2); };
   set(W.fire, fire * fire * 0.5, firePan); set(W.wind, wind * (0.055 + 0.09 * gust)); set(W.water, water * water * 0.22, waterPan);
   // the air of the land: leaves where there are trees, a hollow wind over the snow, dry sand on the move; all of it swelling with the same gusts that bend the grass
-  const bed = (name, v, pan, rate = 1, id = name) => { let l = W[id]; if (!l || l.ac !== ac) { if (v < 0.004) return; l = W[id] = wildLoop(ac, name, pan, rate); } l.g.gain.setTargetAtTime(v, now, 0.7); };
+  const bed = (name, v, pan, rate = 1, id = name) => { let l = W[id]; if (!l || l.ac !== ac) { if (v < 0.004 || (!airReady(ac, name) && !airAhead(ac, name))) return; l = W[id] = wildLoop(ac, name, pan, rate); } l.g.gain.setTargetAtTime(v, now, 0.7); };
   bed('leaves', land === 'green' ? (0.02 + 0.30 * trees) * (0.25 + 0.95 * gust) * wind : land === 'desert' ? 0.055 * gust * gust * wind : 0, 0.25, land === 'desert' ? 0.62 : 1); bed('gale', land === 'snow' ? (0.10 + 0.34 * gust * gust) * Math.min(1.3, wind) : 0, -0.2);
-  bed('rain', rain * 0.34, -0.6); bed('rain', rain * 0.30, 0.6, 0.91, 'rain2');      // (the same rain twice, one a little slower: it's all round you, and never comes round the same)
-  if (boom) once(ac, 'thunder', now + 0.7 + R() * 1.4, 0.3, R() * 1.2 - 0.6, 0.8);      // (the flash first, then the sound)
+  bed('rain', rain * 0.62, -0.7); bed('rain', rain * 0.56, 0.7, 0.93, 'rain2');      // (the same rain twice, one a little slower: it's all round you, and never comes round the same)
+  if (land === 'green' && globalThis.HF_NATIVE) for (const n of ['rain', 'thunder']) if (!airReady(ac, n)) airAhead(ac, n);      // (before there's a cloud)
+  if (boom && airReady(ac, 'thunder')) once(ac, 'thunder', now + 0.7 + R() * 1.4, 0.3, R() * 1.2 - 0.6, 0.8);      // (the flash first, then the sound)
   wild(ac, now, { birds, flock, land, hour, water, waterPan, flew });
 }
 // The wild, always somewhere out there and never in front: birds by day, fewer toward dusk; crickets, an owl and frogs by night; wolves far off over the snow.

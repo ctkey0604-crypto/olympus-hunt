@@ -8,7 +8,8 @@ const FAST = 1000 / 110;                                 // a screen quicker tha
 const LOOK = 2000, MISSED = 0.1;                         // missing more than a tenth of its frames over this long (ms): halve
 const RETRY = 20000, RETRY_MAX = 640000, GOOD = 60000;   // full speed again after this, twice as long after each failure; this long without one: forgiven
 
-export const newPace = () => ({ last: 0, gaps: [], at: 0, period: 1000 / 60, top: 1000 / 60, half: false, drawn: 0, t: 0, want: 0, lost: 0, wait: RETRY, until: 0, since: 0 });
+export const newPace = () => ({ last: 0, gaps: [], at: 0, period: 1000 / 60, top: 1000 / 60, half: false, drawn: 0, t: 0, want: 0, lost: 0, wait: RETRY, until: 0, since: 0, all: !!globalThis.HF_NATIVE });      // (all: draw every one, whatever comes. The Windows program: a computer isn't a phone that gets hot, and has a limit of its own in Settings.
+// Without it one hitch, rain setting in, put a good computer at half its pictures for 20 seconds to ten minutes: "my PC went down to like 50 frames per second ... my GPU is going to like 40% usage", Connor, 29 Dec)
 
 // A frame callback at ts. True: draw this one.
 export function pace(P, ts) {
@@ -20,6 +21,7 @@ export function pace(P, ts) {
   // longer). It's looked at again all the time: battery saver takes a 120 Hz screen down to 60.
   P.gaps[P.at++ % 160] = gap;
   if (P.at % 20 === 0) { const s = P.gaps.slice().sort((a, b) => a - b); P.period = s[Math.floor(s.length * 0.15)]; P.top = Math.min(P.top, P.period); }
+  if (P.all) { P.drawn = ts; return true; }
   if (P.period > FAST) P.half = false;
   else if (P.half) { if (ts >= P.until) { P.half = false; P.since = ts; P.t = P.want = P.lost = 0; } }
   else {

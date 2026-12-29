@@ -69,12 +69,18 @@ export function findLights(m, fx, o, x0, y0, w, h, extra) {
 // Footprints, for shadows: a picture of the ground seen from straight above, half size, with a margin so what's just off the screen
 // still throws a shadow into it. Red: how tall what stands there is (times 4). Green: how far up a tree's crown begins. Blue: how tall the crown.
 export const MARGIN = 72;
+const OVALS = new Map();
 export function drawFootprints(c, m, o, x0, y0, w, h, own) {
   const W = Math.ceil((w + MARGIN * 2) / 2), H = Math.ceil((h + MARGIN * 2) / 2); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
   const g = c.getContext('2d'), map = m.map, TS = map.tile, n = map.n; g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
   g.globalCompositeOperation = 'lighten'; g.setTransform(0.5, 0, 0, 0.5, (MARGIN - x0) / 2, (MARGIN - y0) / 2);
   const tall = v => Math.min(255, v * 4), box = (x, y, bw, bh, up) => { g.fillStyle = `rgb(${tall(up)},0,0)`; g.fillRect(x, y, bw, bh); };
-  const round = (x, y, rx, ry, col) => { g.fillStyle = col; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 6.2832); g.fill(); };
+  // (each oval drawn once for its size, colour and place within a dot, to a quarter, then kept: some hundred of them fresh every picture took a tenth of all its time)
+  const round = (x, y, rx, ry, col) => {
+    const px = (x + MARGIN - x0) / 2, py = (y + MARGIN - y0) / 2, ix = Math.floor(px), iy = Math.floor(py), qx = Math.floor((px - ix) * 4), qy = Math.floor((py - iy) * 4), key = rx * 1e5 + ry * 1e3 + qx * 4 + qy; let k = OVALS.get(col); if (!k) OVALS.set(col, k = new Map()); let s = k.get(key);
+    if (!s) { const w = Math.ceil(rx / 2) + 2, h = Math.ceil(ry / 2) + 2; s = document.createElement('canvas'); s.width = w * 2; s.height = h * 2; s.ox = w; s.oy = h; const c2 = s.getContext('2d'); c2.fillStyle = col; c2.beginPath(); c2.ellipse(w + qx / 4 + 0.125, h + qy / 4 + 0.125, rx / 2, ry / 2, 0, 0, 6.2832); c2.fill(); k.set(key, s); }
+    g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(s, ix - s.ox, iy - s.oy); g.setTransform(0.5, 0, 0, 0.5, (MARGIN - x0) / 2, (MARGIN - y0) / 2);
+  };
   const tx0 = Math.max(0, Math.floor((x0 - MARGIN) / TS)), tx1 = Math.min(n - 1, Math.floor((x0 + w + MARGIN) / TS)), ty0 = Math.max(0, Math.floor((y0 - MARGIN) / TS)), ty1 = Math.min(n - 1, Math.floor((y0 + h + MARGIN) / TS));
   for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
     const i = ty * n + tx, v = map.tiles[i], x = tx * TS, y = ty * TS;

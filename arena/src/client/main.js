@@ -443,7 +443,7 @@ function updateFx(dt) {
   const fx = G.fx;
   fx.slashes = fx.slashes.filter(s => (s.age += dt) < s.max); if (fx.clash.length) fx.clash = fx.clash.filter(q => (q.life -= dt) > 0); if (fx.shocks.length) fx.shocks = fx.shocks.filter(q => (q.life -= dt) > 0);
   stepParts(fx.parts, dt);
-  if (G.m) { const view = { x: G.cam.x, y: G.cam.y, w: V.w, h: V.h }; worldParts(fx.parts, G.m, view, dt); if (G.state === 'play' && !G.paused) stepBirds(G.m, view, dt, G.viewer, fx.booms, V.hour, G.time); footsteps(); if ((Land.soft || (V.gfx && V.gfx.on && V.weather && V.weather.wet > 0.05)) && !G.paused) prints(); whistles(); if (G.time - (G.airT || 0) > 0.25) { G.airT = G.time; around(); } }
+  if (G.m) { const view = { x: G.cam.x, y: G.cam.y, w: V.w, h: V.h }; worldParts(fx.parts, G.m, view, dt); if (G.state === 'play' && !G.paused) stepBirds(G.m, view, dt, G.viewer, fx.booms, V.hour, G.time); footsteps(); drips(dt); if ((Land.soft || (V.gfx && V.gfx.on && V.weather && V.weather.wet > 0.05)) && !G.paused) prints(); whistles(); if (G.time - (G.airT || 0) > 0.25) { G.airT = G.time; around(); } }
   fx.rings = fx.rings.filter(r => (r.life -= dt) > 0); if (fx.booms.length) fx.booms = fx.booms.filter(b => (b.life -= dt) > 0); if (fx.spells.length) fx.spells = fx.spells.filter(b => (b.life -= dt) > 0);
   fx.nums = fx.nums.filter(n => (n.t += dt) < n.max);
   if (fx.hops.length) fx.hops = fx.hops.filter(h => G.time - h.t < HOP);
@@ -485,6 +485,13 @@ const STEP = { [T.DIRT]: 'stepDirt', [T.SAND]: 'stepDirt', [T.RUBBLE]: 'stepSton
 const whistled = { m: null, id: 0 };
 function whistles() { if (whistled.m !== G.m) { whistled.m = G.m; whistled.id = 0; } for (const p of G.m.projectiles) if (p.kind === 'mortar' && p.id > whistled.id && (p.left !== undefined ? p.left : p.life) < 0.46) { whistled.id = p.id; sfx('mortarFall', p.tx, p.ty, 0.8); } }
 function prints() { const m = G.m, TS = m.map.tile; for (const f of m.fighters) { if (!f.alive) continue; const x = G.online ? f.px : f.x, y = G.online ? f.py : f.y, t = m.map.tiles[Math.floor(y / TS) * m.map.n + Math.floor(x / TS)]; if (t !== T.SAND && t !== T.MARBLE && t !== T.RUBBLE && (f === G.me || !hiddenFrom(m, f, G.viewer))) stepPrint(f.id, x, y, G.time, !!f.mech); } }   // (in snow; never those of somebody hiding from you)
+// Drops into the puddles, each from its own: to the left or right, clear when it's at your feet, soft and dull farther off; a big puddle sounds deeper. More of them the harder it rains.
+function drips(dt) {
+  const X = V.gfx, m = G.m, wx = V.weather; if (!X || !X.on || !X.puddles || !wx || wx.rain < 0.05 || quiet() || G.paused || !m) return; const me = G.viewer || { x: G.cam.x + V.w / 2, y: G.cam.y + V.h / 2 };
+  if (!G.pools || G.time - G.poolT > 0.7 || G.poolT > G.time) { G.poolT = G.time; const M = m.map, open = (x, y) => { const tx = Math.floor(x / M.tile), ty = Math.floor(y / M.tile); if (tx < 0 || ty < 0 || tx >= M.n || ty >= M.n) return false; const i = ty * M.n + tx, t = M.tiles[i]; return !M.sKind[i] && t !== T.TREE && t !== T.ROCK && t !== T.WATER && t !== T.WALL && t !== T.BUSH; }; G.pools = X.puddles(me.x, me.y, wx.wet, 150, open); }
+  let n = 0; for (const p of G.pools) { const far = Math.hypot(p[0] - me.x, (p[1] - me.y) * 1.25) / 150; if (far > 1) continue; const often = wx.rain * Math.min(2.4, 0.5 + p[2] * 0.22) * (1.25 - far); if (Math.random() > often * dt || ++n > 2) continue; const deep = p[2] > 5, own = Math.sin(p[0] * 0.13 + p[1] * 0.71) * 0.22;      // (own: each puddle's own pitch)
+    play(deep ? 'drip2' : 'drip', (1 - far) ** 1.7 * 0.55 * (0.55 + 0.45 * Math.random()), clamp((p[0] - me.x) / 110, -1, 1), far * 0.8, (1 + own) * (0.9 + 0.2 * Math.random())); }
+}
 function footsteps() {
   if (quiet() || G.paused) return;
   const m = G.m, feet = G.feet || (G.feet = new Map()), gap = Budget.k < 0.6 ? Infinity : 0.09;   // (others' steps: about 11 a second between them; none on a struggling device)
@@ -506,7 +513,7 @@ function footsteps() {
     s.d = 0;
     if (!mine) { if (G.time - (G.stepT ?? -9) < gap || where(x, y)[0] < 0.35 || hiddenFrom(m, f, G.viewer)) continue; G.stepT = G.time; }
     const t = m.map.tiles[Math.floor(y / m.map.tile) * m.map.n + Math.floor(x / m.map.tile)];
-    sfx(Land.desert && t === T.SAND ? 'stepGrass' : Land.desert && (t === T.GRASS || t === T.MEADOW || t === T.FOREST) ? 'stepSand' : Land.snow && t !== T.MARBLE && t !== T.RUBBLE ? (t === T.SAND ? 'stepStone' : t === T.DIRT ? 'stepDirt' : 'stepSnow') : STEP[t] || 'stepGrass', x, y, (mine ? 0.3 : 0.22) * (f.sprinting ? 1.4 : 1));
+    sfx(V.gfx && V.gfx.on && V.gfx.puddle && V.weather && V.gfx.puddle(x, y, V.weather.wet) ? 'stepWater' : Land.desert && t === T.SAND ? 'stepGrass' : Land.desert && (t === T.GRASS || t === T.MEADOW || t === T.FOREST) ? 'stepSand' : Land.snow && t !== T.MARBLE && t !== T.RUBBLE ? (t === T.SAND ? 'stepStone' : t === T.DIRT ? 'stepDirt' : 'stepSnow') : STEP[t] || 'stepGrass', x, y, (mine ? 0.3 : 0.22) * (f.sprinting ? 1.4 : 1));
   }
 }
 // Online, when the connection is what's slow: a sign under the map (line.js says when).
