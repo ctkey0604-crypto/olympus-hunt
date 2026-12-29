@@ -15,7 +15,7 @@ handoffs below are history.**
 
 ## 0.18.2 (built 28 December 2026, NOT live yet: ask Connor): it says which version you're playing
 
-Connor: "I need a way of signifying that that's a web version", and "I want the average Joe Schmo with a computer to feel really motivated to get the desktop version". In a browser the title and the lobby say Web version (`ssKind`, `ver`); on a Windows computer the lobby has one line under the challenges, "Get better graphics on Windows" (`getWin`), to the itch.io page. Not on Chromebooks, Macs or phones, which can't run it. The itch.io page opens with the same fort in both versions side by side (`itch-0.18/web-and-windows.png`; made with `store_shots.mjs --level 0` and without).
+Connor: "I need a way of signifying that that's a web version", and "I want the average Joe Schmo with a computer to feel really motivated to get the desktop version". In a browser the title and the lobby say Web version (`ssKind`, `ver`); on a Windows computer the lobby has one line under the challenges, "Get better graphics on Windows" (`getWin`), to the itch.io page. Not on Chromebooks, Macs or phones, which can't run it. Drafted for the top of the itch.io page, not saved there yet (ask Connor): the same fort in both versions side by side (`itch-0.18/web-and-windows.png`; made with `store_shots.mjs --level 0` and without).
 
 ## 0.18.1 (LIVE since 28 December 2026, Worker ffed77a8-97d3-41cd-b41b-f55f347a3955; the way back is 0.18.0, Worker 958762d2-0c0f-46f0-b75b-118a57e5baaa: `npx wrangler rollback <id>`): the letters on a phone
 
