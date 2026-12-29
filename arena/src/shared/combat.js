@@ -149,18 +149,25 @@ function updateSwing(m, f, dt, held) {
   if (a.t >= D.windup + D.active + D.recover) f.act = null;
 }
 
+// WHERE THEY WERE WHEN YOU SAW THEM. Online, people are on your screen a moment in the past: a blow counts where you saw them, so on a slow line what looked like a hit is one. How many
+// ticks back (f._back) is worked out from the tick your screen was showing (match.js), at most a fifth of a second; a roll still saves whoever makes it in time. Bots, and matches
+// of your own, see everything as it is.
+export const BACK_MOST = 12;
+export function rememberPlaces(m) { if (!m.fighters.some(f => f._back)) return; const P = m._past || (m._past = []), at = new Map(); for (const g of bodies(m)) at.set(g.id, [g.x, g.y]); P[m.tick % (BACK_MOST + 1)] = { tick: m.tick, at }; }
+function sawAt(m, g, back) { if (!back || !m._past) return g; const q = m._past[(((m.tick - back) % (BACK_MOST + 1)) + BACK_MOST + 1) % (BACK_MOST + 1)], p = q && q.tick === m.tick - back && q.at.get(g.id); return p && Math.hypot(p[0] - g.x, p[1] - g.y) < 40 ? { x: p[0], y: p[1] } : g; }
+
 function meleeHits(m, f, a, D) {
   if (m.guess) return;                                    // (your own screen, ahead of the server: match.js guessTick)
   const struck = [];
   for (const g of bodies(m)) {
     if (!g.alive || g === f || g.team === f.team || a.hit.includes(g.id)) continue;
-    const d = Math.hypot(g.x - f.x, g.y - f.y);
-    const ang = angTo(f.x, f.y, g.x, g.y), inArc = Math.abs(angDiff(a.aim, ang)) <= D.arc / 2 + 0.3;
+    const s = sawAt(m, g, f._back || 0), d = Math.hypot(s.x - f.x, s.y - f.y);
+    const ang = angTo(f.x, f.y, s.x, s.y), inArc = Math.abs(angDiff(a.aim, ang)) <= D.arc / 2 + 0.3;
     // Rolled clear of a swing that would have caught you: that's a dodge too (once per swing).
     if (g.rollT > 0 && inArc && d > D.reach + g.r && d < D.reach + g.r + 22 && !(a.dodged || (a.dodged = [])).includes(g.id)) { a.dodged.push(g.id); emit(m, 'dodge', { id: g.id, clear: true }); }
     if (d > D.reach + g.r) continue;
     if (Math.abs(angDiff(a.aim, ang)) > D.arc / 2 && d > f.r + g.r + 3) continue;
-    if (!f.mech && !g.mech && !lineClear(m.map, f.x, f.y, g.x, g.y, f.team)) continue;     // no hitting through walls (your arrow slits are fine)
+    if (!f.mech && !g.mech && !lineClear(m.map, f.x, f.y, s.x, s.y, f.team)) continue;     // no hitting through walls (your arrow slits are fine)
     a.hit.push(g.id);
     const far = D.tip && d >= D.reach * D.tip + g.r, push = far ? -D.hook : D.knock;   // (the scythe's outer half hooks)
     const dmg = D.dmg * RARITY[a.r].mult * (m.cfg.damageMul || 1) * power(a) * (far ? D.far : 1);

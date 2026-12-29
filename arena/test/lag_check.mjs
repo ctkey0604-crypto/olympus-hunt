@@ -11,7 +11,7 @@ import { botInputs } from '../src/shared/bots.js';
 import { syncCopy, diff, keyframe, fromKeyframe, gridEdits, newLine, pushInput, takeInputs, lastInput } from '../src/shared/net.js';
 import { addPiece, removePiece, pieceAt } from '../src/shared/build.js';
 import { callMech, raiseMech } from '../src/shared/mech.js';
-import { newPlay, hear, press, show } from '../src/client/netplay.js';
+import { newPlay, arrive, press, show } from '../src/client/netplay.js';
 
 let problems = 0;
 const fail = s => { problems++; console.log('  PROBLEM:', s); };
@@ -25,11 +25,13 @@ const WAYS = {
   spell: { rtt: 130, jitter: 60, spell: 2600 },                   // walking about, a Fireball every 2.6 s
   mace: { rtt: 130, jitter: 60, mace: 2600 },                     // walking about, a mace charged for 0.1 to 1.8 s and let go, every 2.6 s
   climb: { rtt: 130, jitter: 60, mech: true, climb: 8000 },       // pushing against your own empty Golem from all sides, then climbing in
+  lossy: { rtt: 60, jitter: 10, loss: 0.03 },                     // crowded Wi-Fi: 3 in 100 get lost, and all behind them wait until they've been sent again
+  spare: { rtt: 60, jitter: 10, loss: 0.03, two: true },          // the same, with the second line (online.js, spareLine)
   away: { rtt: 60, jitter: 10, away: [15000, 23000] },            // another tab for 8 s, then back
 };
 function run(name, W, secs = 40, seed = 11) {
   let r = 1234 + seed; const R = () => (r = (r * 16807) % 2147483647) / 2147483647;
-  const pipe = () => { let last = 0; const q = []; return { put(t, o) { let at = Math.max(t, stuck(t)) + W.rtt / 2 + -Math.log(1 - R() * 0.98) * W.jitter / 2; last = Math.max(last, at); q.push({ at: last, o: JSON.stringify(o) }); }, get(t) { const out = []; while (q.length && q[0].at <= t) out.push(JSON.parse(q.shift().o)); return out; } }; };
+  const pipe = () => { let last = 0; const q = []; return { put(t, o) { let at = Math.max(t, stuck(t)) + W.rtt / 2 + -Math.log(1 - R() * 0.98) * W.jitter / 2; if (W.loss && R() < W.loss) at += 200 + W.rtt; last = Math.max(last, at); q.push({ at: last, o: JSON.stringify(o) }); }, get(t) { const out = []; while (q.length && q[0].at <= t) out.push(JSON.parse(q.shift().o)); return out; } }; };
   const stops = []; if (W.stall) for (let t = 9000; t < 1e6; t += W.every * (0.6 + R())) stops.push([t, t + W.stall * (0.6 + 0.8 * R())]);
   const stuck = t => { const s = stops.find(([a, b]) => t >= a && t < b); return s ? s[1] : 0; };
   // the server
@@ -39,7 +41,7 @@ function run(name, W, secs = 40, seed = 11) {
   if (W.mortar) { const T = m.map.tile, tx = Math.round(me.x / T) - 1, ty = Math.floor((me.y - 20) / T) - 1; for (let y = ty; y < ty + 2; y++) for (let x = tx; x < tx + 2; x++) { const o = pieceAt(m, x, y); if (o) removePiece(m, o); m.map.tiles[y * m.map.n + x] = 0; } addPiece(m, tx, ty, 'mortar', me.team, 1, me.id); }
   const golem = W.climb ? raiseMech(m, me, me.x + 26, me.y) : null; if (W.mech && !golem) callMech(m, me, me.x, me.y);
   const L = newLine(); let sent = syncCopy(m), seen = {}, ev = []; gridEdits(m, seen);
-  const down = pipe(), up = pipe(), t0 = m.tick;
+  const down = pipe(), up = pipe(), down2 = W.two ? pipe() : null, up2 = W.two ? pipe() : null, bundle = [], t0 = m.tick; let lastTick = m.tick;
   const copy = fromKeyframe(JSON.parse(JSON.stringify(keyframe(m)))), heard = [];
   const G = newPlay(copy, copy.fighters.find(f => f.id === me.id), e => heard.push(e));
   const out = { back: 0, worst: 0, steps: 0, stop: 0, seenMove: 0, jump: 0, jumpMax: 0, roll: [], swing: [], ran: 0, fix: [], shots: 0, shotGap: [], late: 0 };
@@ -48,7 +50,7 @@ function run(name, W, secs = 40, seed = 11) {
   let done = 0, frame = 0;
   for (let t = 0; t < secs * 1000; t += 1000 / 60, frame++) {
     // server: every 50 ms, three ticks
-    for (const msg of up.get(t)) pushInput(L, msg);
+    for (const msg of up.get(t)) pushInput(L, msg); if (up2) for (const msg of up2.get(t)) for (const i of msg.a) pushInput(L, i);
     while (done < Math.floor(t / 50) * 3) {
       const inp = botInputs(m, {});
       const given = me.alive ? takeInputs(L) : { spawn: 0, ...(lastInput(L) && {}) };
@@ -56,12 +58,12 @@ function run(name, W, secs = 40, seed = 11) {
       me.hp = me.maxHp; if (me.mech) me.mech.hp = me.mech.max; if (golem) golem.mech.hp = golem.mech.max;                                             // (never falls: this is about moving)
       if (W.spell && !me.act) me.spell = 'fireball'; if (W.mace) { me.weapons[0] = { w: 'mace', r: 0 }; me.slot = 0; }
       inp[me.id] = given; stepMatch(m, inp); if (W.mace) { const a = me.act; if (a && a.struck && a !== out.sAct) { out.sAct = a; (out.sCh = out.sCh || []).push(a.ch || 0); } } if (W.spell) for (const e of m.events) if (e.type === 'cast' && e.id === me.id) out.cast = (out.cast || 0) + 1; ev.push(...m.events.map(e => ({ ...e }))); done++;
-      if (done % 3 === 0) { const cur = syncCopy(m); down.put(t, { t: 'd', ops: diff(sent, cur), g: gridEdits(m, seen), ev, tick: m.tick, acks: L.seq === undefined ? {} : { [me.id]: L.seq } }); sent = cur; ev = []; }
+      if (done % 3 === 0) { const cur = syncCopy(m); const upd = { t: 'd', ops: diff(sent, cur), g: gridEdits(m, seen), ev, tick: m.tick, p: lastTick, acks: L.seq === undefined ? {} : { [me.id]: L.seq } }; lastTick = m.tick; down.put(t, upd); if (down2) down2.put(t, upd); sent = cur; ev = []; }
     }
     const off = W.away && t >= W.away[0] && t < W.away[1];          // (nothing is drawn or pressed; updates still arrive)
     // the player: a random walk with rolls, swings, and an arrow now and then
     const now = t / 1000 + 5;
-    for (const d of down.get(t)) { const x = G.S.x + G.ex, y = G.S.y + G.ey; hear(G, d, now); if (t > 3000 && !(W.away && t >= W.away[0] && t < W.away[1] + 500)) out.fix.push(Math.hypot(G.S.x - x, G.S.y - y)); }
+    for (const d of down2 ? [...down.get(t), ...down2.get(t)] : down.get(t)) { const x = G.S.x + G.ex, y = G.S.y + G.ey; arrive(G, d, now); if (t > 3000 && !(W.away && t >= W.away[0] && t < W.away[1] + 500)) out.fix.push(Math.hypot(G.S.x - x, G.S.y - y)); }
     if (off) { if (G.q.length > 41) fail('updates pile up while the page is in the background'); prev.clear(); planT = t; tap = asked = null; continue; }
     if (W.away && t >= W.away[1] && t < W.away[1] + 1000) prev.clear();
     if (t > planT) { const a = R() * 7; plan = { mx: Math.cos(a), my: Math.sin(a), aim: a, sprint: R() < 0.3 }; planT = t + 300 + R() * 900; const k = R(); tap = k < 0.25 ? 'roll' : k < 0.55 ? 'atk' : k < 0.62 && G.me.slot === 0 ? 'swap' : null; if (G.me.slot === 1 && k > 0.7) { shotT = t + 900; } else if (G.me.slot === 1 && k > 0.62) tap = 'swap'; }
@@ -93,7 +95,7 @@ function run(name, W, secs = 40, seed = 11) {
       const a = G.me.act; if (Q.wait && a && a.type === 'swing') { if ((a.ch || 0) < Q.last - 0.02) Q.back++; Q.last = a.ch || 0; if (a.struck) { Q.wait = false; Q.ch.push(a.ch || 0); Q.land.push(t - Math.max(Q.at + 300, Math.min(Q.till, Q.at + 1700))); Q.last = 0; } } else if (Q.wait && t - Q.at > 500) { Q.gone = (Q.gone || 0) + 1; Q.wait = false; Q.last = 0; }
     }
     const before = heard.length;
-    press(G, () => { const b = { atk: false, roll: false, swap: false, use: false, ...plan }; if (W.mortar && out.mort && out.mort.go) { out.mort.go = false; b.cast = true; b.to = out.mort.to; return b; } if (W.mace && out.mc && t < out.mc.till) { b.atk = true; return b; } if (t < shotT) { b.atk = true; b.sprint = false; } else if (tap) { b[tap] = true; if (tap !== 'atk' || !asked) asked = { tap, t, ok: G.me.rollT <= 0 && !G.me.act && G.me.cd <= 0 && G.me.rollCd <= -0.04 && G.me.stamina > 5 && !G.me.exhausted && G.me.slot === 0 }; tap = null; } return b; }, o => up.put(t, o));
+    press(G, () => { const b = { atk: false, roll: false, swap: false, use: false, ...plan }; if (W.mortar && out.mort && out.mort.go) { out.mort.go = false; b.cast = true; b.to = out.mort.to; return b; } if (W.mace && out.mc && t < out.mc.till) { b.atk = true; return b; } if (t < shotT) { b.atk = true; b.sprint = false; } else if (tap) { b[tap] = true; if (tap !== 'atk' || !asked) asked = { tap, t, ok: G.me.rollT <= 0 && !G.me.act && G.me.cd <= 0 && G.me.rollCd <= -0.04 && G.me.stamina > 5 && !G.me.exhausted && G.me.slot === 0 }; tap = null; } return b; }, o => { up.put(t, o); if (up2 && o.t === 'in') { bundle.push(o); if (bundle.length >= 3) up2.put(t, { a: bundle.splice(0) }); } });
     for (const e of heard.slice(before)) { if (e.id === me.id && asked && asked.ok && ((e.type === 'roll' && asked.tap === 'roll') || (e.type === 'swing' && asked.tap === 'atk'))) { out[e.type === 'roll' ? 'roll' : 'swing'].push(t - asked.t); asked = null; } if (e.type === 'shoot' && e.id === me.id) { out.shots++; if (!G.ghosts.length) fail('an arrow of yours should be on screen at once'); } }
     if (W.spell) for (const e of heard.slice(before)) if (e.type === 'cast' && e.id === me.id) out.sp.wait.push(t - out.sp.at);
     if (asked && t - asked.t > 700) asked = null;
@@ -121,7 +123,7 @@ function run(name, W, secs = 40, seed = 11) {
   if (W.mortar) { const M = out.mort; console.log(`       got on ${M.on} time(s) · walking gets you off after ${(M.stuck || 0).toFixed(0)} ms, ${Math.abs(G.me.x - M.x0).toFixed(0)} px away 3 s later`); if (!M.on || M.on > 4) fail('one press should get you on'); const wall = [[1, 0], [1, 1], [1, -1]].some(([ox, oy]) => pieceAt(G.m || m, Math.floor((G.me.x + ox * 8) / 16), Math.floor((G.me.y + oy * 8) / 16)));   // (its team may have built across the way since: then it only has to be clear of the mortar)
     if (M.stuck > 60 || Math.abs(G.me.x - M.x0) < (wall ? 20 : 60)) fail('walking should get you off at once'); }
   else if (W.spell) return { ...out, big, stops: out.stop / min / copy.fighters.length, p95: q(out.fix, 0.95) };
-  else if (W.mech ? !me.mech || out.swing.length < 3 || out.roll.length : out.roll.length < 3 || out.swing.length < 3 || !out.shots) fail('the test should roll, swing and shoot');
+  else if (W.loss ? false : W.mech ? !me.mech || out.swing.length < 3 || out.roll.length : out.roll.length < 3 || out.swing.length < 3 || !out.shots) fail('the test should roll, swing and shoot');
   if (W.climb) { console.log(`       in it ${(out.in || NaN).toFixed(0)} ms after pressing, at worst ${(out.through || 0).toFixed(1)} px into it before`); if (!(out.in < 450)) fail('you should be in it a moment after pressing'); if (out.through > 4) fail('nobody walks into it'); }
   if (W.mortar) {
     const M = out.mort; console.log(`       ${M.n} shells: up after ${q(M.up, 0.5).toFixed(0)} ms (worst ${q(M.up, 1).toFixed(0)}) · at most ${M.off.toFixed(1)} px from the spot · goes back by at most ${(M.back * 1000).toFixed(0)} ms · out of sight for ${M.gone.toFixed(0)} ms · ${M.land} landed, after ${(q(M.late, 0.5) / 1000).toFixed(2)} s, with ${((M.end || 0) * 1000).toFixed(0)} ms still to go`);
@@ -138,7 +140,7 @@ const pick = process.argv[2];
 for (const [n, W] of Object.entries(WAYS)) {
   if (pick && pick !== n) continue;
   const o = run(n, W, n === 'mortar' ? 50 : 40);
-  const lim = { good: [2, 0, 1], ok: [4, 0, 2], mech: [4, 0, 2], climb: [4, 0, 4], mortar: [9, 4, 8], spell: [9, 4, 8], mace: [9, 4, 8], bad: [8, 4, 8], awful: [25, 60, 30], away: [4, 0, 2] }[n];
+  const lim = { good: [2, 0, 1], ok: [4, 0, 2], mech: [4, 0, 2], climb: [4, 0, 4], mortar: [9, 4, 8], spell: [9, 4, 8], mace: [9, 4, 8], bad: [8, 4, 8], awful: [25, 60, 3], lossy: [9, 6, 3], spare: [3, 1, 1], away: [4, 0, 2] }[n];
   if (o.big > lim[0]) fail(`${n}: your fighter is corrected too often`);
   if (o.jump > lim[1]) fail(`${n}: other people jump`);
   if (o.stops > lim[2]) fail(`${n}: other people keep stopping`);

@@ -36,14 +36,14 @@ import { bodyFrames, newFaces, makeFaces, looksKept } from './body.js';
 import { STRIDE } from './gait.js';
 import { showStart, starting, startPlace } from './start.js';
 import { dip, dipping, reveal } from './fade.js';
-import { Net, Acct, send, inRoom, iLead, hubRoom, joinRoom, leaveRoom, answerFriend, findMatch, cancelFind, finding, serverAnswers } from './online.js';
+import { Net, Acct, send, inRoom, iLead, hubRoom, joinRoom, leaveRoom, answerFriend, findMatch, cancelFind, finding, serverAnswers, spareLine } from './online.js';
 import { ITCH, keepFull, pointers, goHome, toApp, news, cameBack } from './itch.js';
 import { initAccount, firstAccount, closeAccount } from './account.js';
 import { Keys, cap } from './keys.js';
 import { initSettings, openSettings, closeSettings, settingsOpen, fpsMode, drawSettings } from './settings.js';
 import { carryIn, carryOut } from './cloud.js';
 import { fromKeyframe } from '../shared/net.js';
-import { newPlay, hear, press, rest, show, viewLag } from './netplay.js';
+import { newPlay, arrive, uneven, press, rest, show, viewLag } from './netplay.js';
 import { newPace, pace, frameTime } from './pace.js';
 import { Perf, clock, took, frameStart, frameEnd, showPerf, initPerf } from './perf.js';
 import { initChat, chatEvent, openChat, closeChat, resetChat, Chat, initPartyChat, partyLine } from './chatbox.js';
@@ -1058,7 +1058,7 @@ function boot() {
   Net.on.key = msg => { if (G.rejoin) { G.rejoin = null; toast('Back in the match', 'gold'); } if (G.mmDone) G.mmDone(); G.online = true; $('menu').hidden = true; beginMatch(fromKeyframe(msg.k), msg.you); };
   Net.on.delta = d => {
     const m = G.m; if (!G.online || !m || G.state !== 'play') return;
-    if (G.play && G.play.m === m) hear(G.play, d, performance.now() / 1000);
+    if (G.play && G.play.m === m) { arrive(G.play, d, performance.now() / 1000); if (!Net.spare && uneven(G.play, performance.now() / 1000)) spareLine(); }
   };
   // A short message: in a match, a toast; in the lobby (where the match's toasts are hidden), a line at the bottom.
   const tell = (text, kind) => {

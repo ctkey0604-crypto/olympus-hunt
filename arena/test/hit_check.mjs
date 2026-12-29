@@ -1,0 +1,13 @@
+// Online, a blow counts where you saw somebody (combat.js, sawAt): the same swings at somebody running past, seen a moment late, with and without it. No browser: node test/hit_check.mjs
+import { createMatch, stepMatch } from '../src/shared/match.js'; import { makeConfig } from '../src/shared/config.js'; let bad = 0; const ok = (v, t) => { console.log(v ? 'ok  ' : 'FAIL', t); if (!v) bad++; };
+function duel({ late, tell, roll = false, bot = false, n = 40 }) {
+  let hits = 0, tried = 0; for (let k = 0; k < n; k++) {
+    const m = createMatch({ seed: 5, cfg: makeConfig({ teamSize: 2 }), people: [{ name: 'A' }] }), me = m.fighters.find(f => f.ctrl === 'human'), g = m.fighters.find(f => f.team !== me.team); m.phase = 'live'; m.countdown = 0; m.liveT = m.time; const [X, Y] = [m.map.cx, m.map.cy + 40];
+    for (const f of m.fighters) if (f !== me && f !== g) { f.x = f.px = 60; f.y = f.py = 60; } if (bot) me.ctrl = 'bot'; me.weapons = [{ w: 'sword', r: 0 }, null]; const dir = k % 2 ? 1 : -1, off = 14 + (k % 5) * 3, past = []; let done = false; me.x = me.px = X; me.y = me.py = Y; g.x = g.px = X - dir * 90; g.y = g.py = Y - off; g.hp = g.maxHp = 1e6; g.shieldT = me.shieldT = 0; g.stamina = 100;
+    for (let t = 0; t < 130; t++) {
+      past.push([g.x, g.y]); const seen = past[Math.max(0, past.length - 1 - late)], aim = Math.atan2(seen[1] - me.y, seen[0] - me.x), soon = (me.x - seen[0]) * dir; let atk = false; if (!done && soon < 14) { atk = true; done = true; tried++; }      // (pressed so that it lands as they're right in front, on the screen)
+      const I = { [me.id]: { mx: 0, my: 0, aim, atk, ...(tell ? { v: m.tick - late } : {}) }, [g.id]: { mx: dir, my: 0, aim: 0, sprint: true, roll: roll && done && t % 2 === 0 } }; const hp = g.hp; stepMatch(m, I); me.x = me.px = X; me.y = me.py = Y; if (g.hp < hp) { hits++; break; }
+    } } return [hits, tried]; }
+const say = ([h, t]) => `${h} of ${t}`; const near = duel({ late: 0, tell: true }), far = duel({ late: 11, tell: false }), now = duel({ late: 11, tell: true }), more = duel({ late: 30, tell: true }), away = duel({ late: 11, tell: true, roll: true });
+console.log(`     nothing late: ${say(near)} land · seen 180 ms late, as it was: ${say(far)} · as it is: ${say(now)} · half a second late: ${say(more)} · and they roll: ${say(away)}`);
+ok(now[0] >= near[0] * 0.85 && near[0] > 10, 'seen 180 ms late, as many land as with nothing late'); ok(far[0] < now[0] * 0.7, 'without it far fewer did'); ok(more[0] < now[0] * 0.7, 'only a fifth of a second is made good: a terrible line is no weapon'); ok(away[0] <= now[0] * 0.5, 'and a roll still saves you'); console.log(bad ? `${bad} FAILED` : 'Hits land where you saw them'); process.exit(bad ? 1 : 0);

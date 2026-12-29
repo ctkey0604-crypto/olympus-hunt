@@ -149,9 +149,10 @@ export function ticksOf(i, s, n = 2) {
 //   Later than that: the last buttons they held carry on, for a second, then they stand still.
 //   More waiting than they're owed: the oldest are skipped (build requests are kept), so old buttons don't pile up.
 const WAIT = 15, HOLD = 75, SPARE = 3;
-export const newLine = () => ({ q: [], held: null, seq: undefined, bank: 0, quiet: 0, late: [], low: 9, n: 0 });
+export const newLine = () => ({ q: [], held: null, seq: undefined, top: -1, bank: 0, quiet: 0, late: [], low: 9, n: 0 });
 export function pushInput(L, msg) {
   const s = Number.isFinite(msg.s) ? msg.s : undefined;
+  if (s !== undefined) { if (s <= L.top) return; L.top = s; }   // (they come over a second line too on an uneven connection: the first copy counts)
   for (const t of ticksOf(msg.i, s === undefined ? NaN : s, msg.n === 1 ? 1 : 2)) L.q.push(t);
   while (L.q.length > 240) skip(L);
 }

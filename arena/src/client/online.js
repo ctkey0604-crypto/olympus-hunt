@@ -62,7 +62,7 @@ export function joinRoom(code, hello) {
   code = String(code || '').toUpperCase().replace(/[^A-Z]/g, '');
   const u = wsURL('ws'); u.search = '?room=' + code;
   const ws = new WebSocket(u.href);
-  Net.ws = ws; Net.code = code; Net.lastCode = code; Net.room = null; Net.you = 0; Net.ping = 0;
+  Net.ws = ws; Net.code = code; Net.lastCode = code; Net.room = null; Net.you = 0; Net.ping = 0; Net.spares = 0; Net.pongs = 0;
   ws.onopen = () => send({ t: 'hello', lv: Net.lv || 1, sid: SID, pg: PAGE, ...hello });
   // every 2 s: how long a message takes there and back (the ping); it also keeps a quiet connection from being dropped
   // Nothing heard for 6 s in a room (a phone that lost its signal often never sees the connection close): call it lost.
@@ -116,8 +116,18 @@ export function leaveRoom() {
   const ws = Net.ws; Net.ws = null; Net.room = null; Net.code = ''; Net.you = 0;
   if (ws) hubRoom('');                               // (friends see you've left the room)
   if (ws) try { ws.close(); } catch (e) { /* fine */ }
+  if (Net.spare) { const s = Net.spare; Net.spare = null; try { s.close(); } catch (e) { /* fine */ } }
 }
-export function send(o) { const ws = Net.ws, text = JSON.stringify(o); laterOut(() => { if (ws && ws.readyState === 1) ws.send(text); }); }
+export function send(o) { const ws = Net.ws, text = JSON.stringify(o); laterOut(() => { if (ws && ws.readyState === 1) ws.send(text); }); if (o.t === 'in' && Net.spare && Net.spare.readyState === 1) { Net.kept.push(o); if (Net.kept.length >= 3) { const all = JSON.stringify({ t: 'ins', a: Net.kept }); Net.kept = []; laterOut(() => { try { Net.spare && Net.spare.send(all); } catch (e) { /* gone: the main line has them all */ } }); } } }
+// A SECOND LINE TO THE SAME MATCH, only once the first has proved uneven (netplay.js, uneven). On a line that loses something now and then, everything behind it waits until it's been
+// sent again, a quarter of a second or more: that's what freezes a match. Two lines seldom lose something at the same moment, so the same updates come over both and the first copy
+// counts; your buttons go over both too, three packets in one. Lost or refused, nothing changes: the first line has everything.
+export function spareLine() {
+  const main = Net.ws; if (!main || Net.spare || !Net.room || !Net.room.two || !SID || (Net.spares || 0) >= 3) return; Net.spares = (Net.spares || 0) + 1;
+  const u = wsURL('ws'); u.search = '?room=' + Net.code + '&spare=' + SID; let ws; try { ws = new WebSocket(u.href); } catch (e) { return; } Net.spare = ws; Net.kept = [];
+  ws.onmessage = e => later(() => { if (Net.ws !== main) { ws.close(); return; } let msg; try { msg = JSON.parse(e.data); } catch (err) { return; } if (msg.t === 'd' && Net.on.delta) Net.on.delta(msg); });
+  ws.onclose = () => { if (Net.spare === ws) Net.spare = null; }; main.addEventListener('close', () => { try { ws.close(); } catch (e) { /* gone */ } });
+}
 export const inRoom = () => !!(Net.ws && Net.room);
 export const iLead = () => !!(Net.room && Net.room.people.some(p => p.pid === Net.you && p.leader));
 

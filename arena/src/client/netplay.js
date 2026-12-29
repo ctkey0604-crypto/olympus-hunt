@@ -17,7 +17,9 @@ import { guessTick } from '../shared/match.js';
 import { moveCircle, firstBlock, legs } from '../shared/physics.js';
 
 const EVERY = 3;                       // ticks between two updates
-const LATE_MAX = 9, CARRY = 6;         // the most extra delay, and how long people carry on by themselves
+const LATE_MAX = 9, CARRY = 6;         // the most extra delay, and how long arrows carry on by themselves
+const GLIDE = 9;                       // people carry on this many ticks' worth at most, slower and slower: they used to walk on for CARRY and stop dead, over and over on an uneven line
+const glide = late => GLIDE * (1 - Math.exp(-late / GLIDE));
 const SNAP = 72;                       // further off than this (px): no easing, straight there
 const GUESS_MAX = 90;                  // no word from the server for this long: your fighter stops too
 // What your own screen decides about your fighter; everything else (health, coins, what you carry) is the server's.
@@ -31,7 +33,7 @@ const clone = o => JSON.parse(JSON.stringify(o));
 export function newPlay(m, me, say) {
   const R = { m, id: me.id, say, raw: me, me: null, head: null, S: null, w: null, before: {},
     seq: 0, ack: 0, hist: [], turn: null, fresh: {}, ex: 0, ey: 0, lx: me.x, ly: me.y,
-    q: [], late: [], base: null, delay: EVERY + 0.5, T: null, t1: m.tick, at: new Map(), shots: new Map(), ghosts: [], heard: [], stuck: 0 };
+    q: [], late: [], base: null, delay: EVERY + 0.5, T: null, t1: m.tick, at: new Map(), shots: new Map(), ghosts: [], heard: [], stuck: 0, top: undefined, early: new Map(), wide: 0 };
   R.head = clone(strip(me)); R.S = clone(R.head);
   R.me = Object.assign({}, me);
   R.w = { cfg: m.cfg, map: m.map, phase: m.phase, time: m.time, teams: m.teams, fighters: [R.S], golems: [], drops: [], projectiles: [], fires: [], builds: {}, events: [], nextId: 1, guess: true };
@@ -44,6 +46,15 @@ const seen = f => ({ ax: f.x, ay: f.y, bx: f.x, by: f.y, ex: 0, ey: 0 });
 function swap(R, from, to) { const i = R.m.fighters.indexOf(from); if (i >= 0) R.m.fighters[i] = to; }
 
 // ---- an update from the server arrives ----
+// Over one line, or over two (online.js, spareLine): whichever brings it first counts, the other's copy is skipped. Each says which one came before it (p), so nothing is
+// played out of turn: one that's early waits for the ones in between, which are on their way over the slower line.
+export function arrive(R, d, now) {
+  if (R.top === undefined) R.top = R.t1; if (d.tick <= R.top) return;
+  if (d.p !== undefined && d.p > R.top && R.early.size < 40) { R.early.set(d.p, d); return; }
+  hear(R, d, now); R.top = d.tick; let next; while ((next = R.early.get(R.top))) { R.early.delete(R.top); hear(R, next, now); R.top = next.tick; } if (R.early.size) for (const k of R.early.keys()) if (k < R.top) R.early.delete(k);
+}
+// Do the updates come so unevenly that a spare line would help? (Over 65 ms between the quick ones and the slow ones, for two seconds and more.)
+export function uneven(R, now) { const L = R.late; if (L.length < 60) return false; const a = L.map(l => l.a).sort((x, y) => x - y), wide = a[Math.floor((a.length - 1) * 0.95)] - a[0] > 4; if (!wide) R.wide = 0; else if (!R.wide) R.wide = now; return wide && now - R.wide > 2; }
 export function hear(R, d, now) {
   // How late is it, next to the quickest of the last few seconds? Nearly all of them should be in time to be shown.
   const a = now * 60 - d.tick;
@@ -97,7 +108,7 @@ function own(R) {
 // Every other tick they're read (read()) and sent for two ticks; both are played here straight away.
 export function press(R, read, send) {
   if (!R.turn || !R.turn.length) {
-    const i = read(); R.seq += 2;
+    const i = read(); R.seq += 2; i.v = Math.round(R.T === null ? R.t1 : R.T);   // (v: the moment everybody else is shown at: combat.js, sawAt)
     send({ t: 'in', i, s: R.seq, n: 2 });
     R.turn = ticksOf(i, R.seq, 2);
   }
@@ -154,7 +165,7 @@ function along(R, k, f, T, out) {
   const n = Math.max(1, R.t1 - R.t0);
   if (T <= R.t1) { const a = Math.max(0, (T - R.t0) / n); out.x = k.ax + (k.bx - k.ax) * a; out.y = k.ay + (k.by - k.ay) * a; return; }
   out.x = k.bx; out.y = k.by;
-  const more = Math.min(CARRY, T - R.t1), vx = (k.bx - k.ax) / n, vy = (k.by - k.ay) / n;
+  const more = glide(T - R.t1), vx = (k.bx - k.ax) / n, vy = (k.by - k.ay) / n;
   if (f.alive && (vx || vy)) moveCircle(R.m.map, out, vx * more, vy * more, f.r, legs(f));   // (carrying on, but not through walls)
 }
 

@@ -17,6 +17,12 @@ handoffs below are history.**
 
 - **The bad connection sign is fair** (`line.js`, `node test/line_check.mjs`). Connor saw it with good internet. It came after two bad seconds, one late answer was enough, a busy computer or a server starting again counted as the internet, and it said "Your internet". Now the usual answer counts, five bad seconds, nothing while the computer itself was held up, and it says "Slow connection", "Uneven connection" or "Waiting for the server".
 
+- **A bad connection is handled better** (Connor: "I want optimizations to the internet stuff so it handles a bad connection better"). The updates were never the trouble: squeezed they're about 400 bytes, always one packet. Three things:
+  - **A spare line** (`spareLine`, online.js; `arrive`, `uneven`, netplay.js; `spare`, worker.js), only once the first has proved uneven for two seconds. The same updates come over both, the first copy counts (`p`: the update before this one), buttons go over both (`ins`, three packets in one). Lose 3 in 100 packets and everybody else used to be shown 207 ms late: 73 ms in `lag_check spare`, 147 in the real page. A good line never opens it. It costs the server a third more messages from that player, only while it's open.
+  - **People glide on** when an update is late (`GLIDE`, netplay.js) instead of walking on for a tenth of a second and stopping dead: on the worst line 0.2 stops a minute each (5.8 before).
+  - **A blow counts where you saw them** (`sawAt`, combat.js), a fifth of a second back at most: each packet says which moment the screen was showing (`v`). `node test/hit_check.mjs`: seen 180 ms late, 32 of 32 land (16 before). A roll still saves you. Bots, your own matches and arrows are as they were.
+  - Pages from before go on working with the new server. `tools/slow_line.mjs` can lose packets now (`loss`).
+
 ## 0.19.0 (LIVE since 28 December 2026, Worker 0e290f7f-756b-44e9-be14-4fe2dc2c73d0, branch `claude/hearthenfell-refine`; the way back is 0.18.2, Worker 2d04410b-508c-4d18-ba2d-1e143f31110c: `npx wrangler rollback <id>`)
 
 Connor: "autonomously finding thing to futher refine and fix on both games"; "focuse mainly on harthenfell"; "Make sure in your optimizations that you don't hinder gameplay for the desktop version. And don't be afraid to explore other ways to improve the fidelity and graphics of the desktop version".
@@ -1555,13 +1561,14 @@ scoreboard fit every screen; the team reveal and callouts feel like a real game.
 | `node test/touch_check.mjs [pixel\|iphone]` | real touches: stick, lock, aim, throwing, early presses, building, the piece panel |
 | `node test/build_check.mjs` | building: a tap builds, a drag draws a wall line, a held finger or a right-click opens a piece's panel (and nothing else does) |
 | `node test/hud_check.mjs [device]` (about 1.5 minutes for all 10) | nothing on the match screen overlaps or runs off it, in 9 situations |
-| `node test/lag_check.mjs [good\|ok\|bad\|awful\|away\|mech\|mortar\|mace\|climb]` | the netplay on five kinds of connection, without a browser (and driving a Golem, and climbing into one): how fast a press shows, how often others freeze or jump, how far your fighter is pulled back |
+| `node test/lag_check.mjs [good\|ok\|bad\|awful\|lossy\|spare\|away\|mech\|mortar\|mace\|climb]` | the netplay on five kinds of connection, without a browser (and driving a Golem, and climbing into one): how fast a press shows, how often others freeze or jump, how far your fighter is pulled back |
 | `node test/siege_check.mjs [matches] [team size]` (about a minute) | how often Hearths fall in full matches, and that a fort without defences falls more |
 | `node test/walk_check.mjs` (about 15 s) | speed comes and goes smoothly; the body comes round to the aim; the legs step the way you walk, also in a swing; a phone's run is face first |
 | `node test/mech_check.mjs [matches\|rules\|turrets\|crowd\|dodge\|home]` (32 matches: about 1.5 minutes) | the Golem's rules; a Golem with 3 or 4 enemies round it (`crowd`: can it turn, do slams land, is its back still open); `dodge`: how often a slam hits the bot it is meant for; bot matches with and without it; `home`: do bots' Golems find their way out of a full base; the same charge at the same fort with 0, 1 and 2 Turrets |
 | `node test/mech_play_check.mjs` | the Golem in the real page, two phones and a laptop: pay, it stands there, walk up, get in, walk, slam, bolt, wrecked |
 | `node test/feel_check.mjs` (no browser) | landed supply crates are solid, open from beside, never plug a gap; sprinting drains slowly out of a fight, at the full rate in one |
 | `node test/party_chat_check.mjs <server>` | two friends in a party write to each other in the lobby |
+| `node test/hit_check.mjs` (no browser, 2 s) | online, a blow counts where you saw somebody, and a roll still saves them |
 | `node test/line_check.mjs` (no browser, a moment) | the sign for a poor connection: when it shows, and that one late answer or a busy computer isn't enough |
 | `node test/lesson_check.mjs` (no browser, 30 s) | a new player's first match: enemies leave them alone, their team leaves the gap and the Armory |
 | `node test/weapon_check.mjs` (no browser) | the mace's sprint stop and splash, the scythe's reach and pull, neither in a match with an older page |

@@ -11,7 +11,7 @@ import { PIECES, WEAPONS, ITEMS, LOOKS, TEAMS, BUILDINGS, CUSTOM, SPELLS, SKINS,
 import { rollItems, shipItems, spawnLoot } from './loot.js';
 import { emit } from './events.js';
 import { clamp } from './util.js';
-import { actFighter, updateProjectiles, updateFires, hurt, gainCoins, cancelAct, weaponOf, NO_INPUT, towerShot, turretShot, manMortar, manning } from './combat.js';
+import { actFighter, updateProjectiles, updateFires, hurt, gainCoins, cancelAct, weaponOf, NO_INPUT, towerShot, turretShot, manMortar, manning, rememberPlaces, BACK_MOST } from './combat.js';
 import { addPiece, pieceAt, damagePiece, pieceDamage, tryBuild, hearthSafe, buildingsOf, claimOf } from './build.js';
 import { joinSeat } from './seats.js';
 import { updateNature } from './nature.js';
@@ -115,9 +115,11 @@ export function stepMatch(m, inputs) {
       continue;
     }
     if (!list.length) { (still || (still = new Set())).add(f); continue; }
+    if (f.ctrl === 'human') { const v = list[list.length - 1].v; f._back = Number.isFinite(v) ? Math.max(0, Math.min(BACK_MOST, m.tick - Math.round(v))) : 0; }   // (online: how far in the past their screen shows everybody else)
     for (let k = 0; k < list.length && f.alive; k++) { if (k) moveFighter(m, f, dt); doButtons(m, f, list[k], dt); }
   }
   moveFighters(m, dt, still);
+  rememberPlaces(m);
   updateProjectiles(m, dt);
   updateFires(m, dt);
   if (cfg.rich && m.tick % 300 === 0) for (const f of m.fighters) if (f.alive) for (const k of ['wood', 'stone', 'coins']) f[k] = Math.max(f[k], 200);   // (Playtest)
