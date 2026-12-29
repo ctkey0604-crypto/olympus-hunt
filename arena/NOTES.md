@@ -13,6 +13,16 @@ handoffs below are history.**
 3. DONE (first cut sent to Connor, 25 December; `node tools/trailer.mjs trailer.mp4`, six minutes, shots in `tools/trailer/shots.js`; the film itself isn't in the repo): The cinematic trailer: real gameplay, the whole flow of a match, as an advertisement.
 4. A second look: long walks with nobody near, Outposts and Mortars wrecked within a minute, Duos' late Armory.
 
+## In the works after 0.19.2 (29 December 2026, NOT live; `public/` is still the live 0.19.2)
+
+Connor: "the camera has some pop in on the edges of the screen, and the shadows do flutter or flash a little bit as you move around"; "don't compromise the shadows. I just want them to be more steady"; "I want great detail. I just don't want them to be harsh and flickery"; "ultra mode needs to be harder on hardware. Not from an unoptimized standpoint, but from an optimized but looking beautiful standpoint. So open your mind"; "looking up tips and tricks online and educating yourself instead of going off from straight intuition".
+
+- **`node windows/test/shade_check.mjs`** walks only the camera, one dot of the game at a time, with time standing still: whatever changes is a fault. `--loose` only tells, `--set '{"beam":0}'` runs the level with something changed, `--map`, `--shot`, `--pair` make pictures, `--land`, `--hour`, `--level`. Always the same match and spot.
+- **The flutter was the sunbeams** (`BEAM`, shaders.js), not the shadows: they felt their way in nine long steps, begun a little differently at every dot of the SCREEN, so every step reshuffled every patch of light on grass and leaves. Now 26 small steps, on the ground.
+- **The pop-in at the edges**: a shadow is cast by what's drawn (`cast`, uGeo). Off the picture there was only the rough footprint, and nothing beyond 72 dots. Now a strip more than the screen is drawn (`X.room`, gfx.js; `drawWorld`, render.js), always from an even spot of the map, so the half-size pictures (glow, beams) lie still on the ground too. `uSeen` keeps the costly passes to what's seen.
+- At Ultra, dots that change a step: 465 before, 30 now by day, 28 at sunset, 64 in snow at night (not looked into yet). What's left by day: a strip of about 5 dots at the left edge, and your own shadow (you walk along in this test).
+- **Not done yet**: the time it takes with the strip hasn't been measured (before, at 4K on an RX 6700 XT: Ultra 2.9 ms of chip, game 2.2 ms), Medium and High haven't been looked at, and none of the other checks were run on it.
+
 ## 0.19.2 (LIVE since 28 December 2026, Worker d4fc7a09-f0d6-438e-a3f0-4434944244b8; the way back is 0.19.1, Worker 3c07b694-ae7f-4faa-95f2-05e76c50c702: `npx wrangler rollback <id>`)
 
 - **Nothing shows before InspiraPixel's name** (Connor: "there's a little screen that flashes before the startup screen"). A browser shows a page while it still reads it: that was the lobby without its pictures, for 0.3 s here and over a second on a computer slowed six times. Now `<html class="early">` keeps all of it dark (#0b0706, the start screen's own) till `boot` is through (style.css, main.js); should the game never start, it shows after 12 s. A slow first moment doesn't skip letters of the name any more (start.js). Windows never had it: its window opens in that colour. `node test/start_check.mjs`.

@@ -360,11 +360,13 @@ function drawCrumble(ctx, map, cr) {
 }
 
 export function drawWorld(V, m, cam, fx, o) {
-  const ctx = V.ctx, W = V.w + 1, H = V.h + 1, t = o.time, alpha = o.alpha, map = m.map, TS = map.tile, S = V.scale;
+  const ctx = V.ctx, t = o.time, alpha = o.alpha, map = m.map, TS = map.tile, S = V.scale;
   Making.left = Making.most; o.fx = fx; o.lit = !!(V.gfx && V.gfx.on); o.hour = V.hour; lookUpSkins(m);
   const X = V.gfx && V.gfx.on ? V.gfx : null, ui = X ? X.ui : ctx;   // (ui: names, bars, numbers, aiming: over the light, on a layer of their own)
-  const camX = Math.floor(cam.x), camY = Math.floor(cam.y);
-  V.put(V.canvas, -Math.round((cam.x - camX) * S), -Math.round((cam.y - camY) * S));
+  // (Windows draws a strip more than the screen shows, all round: what stands just off it casts its whole shadow into it, and nothing pops in at the edges. vx, vy: where the screen itself begins.)
+  const vx = Math.floor(cam.x), vy = Math.floor(cam.y), room = X ? X.room(vx, vy, V.w + 1, V.h + 1) : null, camX = room ? room.x : vx, camY = room ? room.y : vy, W = room ? room.w : V.w + 1, H = room ? room.h : V.h + 1;
+  if (V.canvas.width !== W || V.canvas.height !== H) { V.canvas.width = W; V.canvas.height = H; ctx.imageSmoothingEnabled = false; }
+  V.put(V.canvas, -Math.round((cam.x - vx) * S), -Math.round((cam.y - vy) * S));
   // Your own fighter's canvas (mc), while you're playing and up: at whole picture pixels on it, the canvas itself at its
   // exact place. Whatever is drawn after the fighter is drawn there again, only onto what's already there (source-atop),
   // so what covers the fighter covers it all the same.
@@ -550,10 +552,10 @@ export function drawWorld(V, m, cam, fx, o) {
   }
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  if (own) mc.setTransform(1, 0, 0, 1, camX + MX - mx, camY + MY - my);   // (the same place on the screen)
-  if (X) ui.setTransform(1, 0, 0, 1, 0, 0);
+  if (own) mc.setTransform(1, 0, 0, 1, vx + MX - mx, vy + MY - my);   // (the same place on the screen)
+  if (X) ui.setTransform(1, 0, 0, 1, vx - camX, vy - camY);
   for (const c of X ? [ui] : own ? [ctx, mc] : [ctx]) {
-    if (fx.flash > 0) { c.fillStyle = `rgba(255,255,255,${Math.min(0.7, fx.flash)})`; c.fillRect(0, 0, W, H); }
+    if (fx.flash > 0) { c.fillStyle = `rgba(255,255,255,${Math.min(0.7, fx.flash)})`; c.fillRect(0, 0, V.w + 1, V.h + 1); }
     if (fx.hurt > 0) vignette(c, V.w, V.h, `rgba(217,73,59,${Math.min(0.55, fx.hurt * 1.4)})`);
     if (me && me.alive && me.hp < 30 && !me.mech) vignette(c, V.w, V.h, `rgba(150,20,10,${0.3 + 0.15 * Math.sin(t * 6)})`);
   }

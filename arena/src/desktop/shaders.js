@@ -16,7 +16,7 @@ in vec2 p; out vec2 uv; void main(){ uv = p * 0.5 + 0.5; gl_Position = vec4(p, 0
 // 1. WIND AND HEAT: the picture and its shapes, with leaves swayed and the air over fires shimmering. (A pixel asks: which of my neighbours is
 // blown here just now?)
 export const SWAY = HEAD + `
-uniform sampler2D uCol, uGeo; uniform vec2 uAt; uniform float uT, uWind, uGrass; uniform int uFires, uLand, uPushes, uShocks; uniform vec4 uFire[8]; uniform vec4 uPush[16]; uniform vec4 uShock[4];
+uniform sampler2D uCol, uGeo; uniform vec2 uAt; uniform vec4 uSeen; uniform float uT, uWind, uGrass; uniform int uFires, uLand, uPushes, uShocks; uniform vec4 uFire[8]; uniform vec4 uPush[16]; uniform vec4 uShock[4];
 layout(location=0) out vec4 oCol; layout(location=1) out vec4 oGeo;
 vec4 geo(ivec2 q){ return texelFetch(uGeo, q, 0); }
 int push(ivec2 q, vec4 g){ if (int(g.b * 255.0 / 32.0 + 0.5) != 2) return 0; float h = g.g * 255.0; vec2 w = vec2(q) + uAt; float foot = w.y + h;
@@ -49,14 +49,14 @@ void main(){
   vec4 g = geo(from); ivec2 best = from; bool found = false;
   if (uWind > 0.0) { for (int i = 1; i <= 3 && !found; i++) for (int s = -1; s <= 1; s += 2) { ivec2 a = from - ivec2(i * s, 0); if (a.x < 0 || a.x >= z.x) continue; vec4 h = geo(a); if (push(a, h) == i * s && (h.g >= g.g || int(g.b * 255.0 / 32.0 + 0.5) == 0)) { best = a; found = true; break; } } }
   oCol = texelFetch(uCol, best, 0); oGeo = geo(best); vec3 here;
-  if (uGrass > 0.0 && all(equal(best, q)) && grows(q, z, here)) cover(q, z, here, oCol, oGeo);
+  if (uGrass > 0.0 && float(q.x) >= uSeen.x - 2.0 && float(q.y) >= uSeen.y - 2.0 && float(q.x) <= uSeen.z + 2.0 && float(q.y) <= uSeen.w + 2.0 && all(equal(best, q)) && grows(q, z, here)) cover(q, z, here, oCol, oGeo);
 }`;
 
 // 2. LIGHT. For each pixel: where on the ground it stands, how high it is and which way it faces; then the sky, the sun with its long shadows, and every
 // fire near it, each with shadows of its own.
 export const LIGHT = HEAD + `
 #define MOST 28
-uniform sampler2D uCol, uGeo, uFeet; uniform vec2 uAt, uFeetAt; uniform float uT, uSoft; uniform int uN, uSteps, uSunSteps, uOver, uLand;
+uniform sampler2D uCol, uGeo, uFeet; uniform vec4 uSeen; uniform vec2 uAt, uFeetAt; uniform float uT, uSoft; uniform int uN, uSteps, uSunSteps, uOver, uLand;
 uniform vec4 uPos[MOST], uLit[MOST]; uniform vec3 uSky, uSun, uSunDir, uShade; uniform float uCloud, uRain, uWetK, uBolt, uRich;
 layout(location=0) out vec4 oCol; layout(location=1) out vec4 oGlow;
 vec4 feet(vec2 w){ return texture(uFeet, (w - uFeetAt) * 0.5 / vec2(textureSize(uFeet, 0))) * 63.75; }
@@ -114,7 +114,8 @@ float shore(ivec2 q){
   return best;
 }
 void main(){
-  ivec2 q = ivec2(gl_FragCoord.xy); vec4 c = texelFetch(uCol, q, 0); if (c.a < 0.02) { oCol = vec4(0); oGlow = vec4(0); return; }
+  ivec2 q = ivec2(gl_FragCoord.xy); vec4 c = texelFetch(uCol, q, 0); if (c.a < 0.02 || float(q.x) < uSeen.x - 24.0 || float(q.y) < uSeen.y - 24.0 || float(q.x) > uSeen.z + 24.0 || float(q.y) > uSeen.w + 24.0) {   // (off the screen only its shape is needed; and a little light, for the glow)
+     oCol = vec4(0); oGlow = vec4(0); return; }
   vec3 raw = c.rgb / max(c.a, 0.001), base = lin(raw); vec4 g = texelFetch(uGeo, q, 0); vec2 w = vec2(q) + uAt; float dith = bayer(q + ivec2(mod(uAt, 8.0)));
   int kind = uOver == 1 ? 1 : int(g.b * 255.0 / 32.0 + 0.5); int nn = int(g.r * 255.0 + 0.5); vec3 N = vec3(float(nn >> 4) / 7.5 - 1.0, float(nn & 15) / 7.5 - 1.0, 0.0);
   float h = g.g * 255.0; float mx = max(raw.r, max(raw.g, raw.b)), mn = min(raw.r, min(raw.g, raw.b)), sat = mx > 0.0 ? (mx - mn) / mx : 0.0;
@@ -193,11 +194,12 @@ void main(){ vec3 s = texture(uTex, uv).rgb * 0.227; s += (texture(uTex, uv + uS
 
 // SUNBEAMS: where the low sun gets through between trunks and crowns, the air itself lights up. Only at the edges of shade, or it would be a haze over everything.
 export const BEAM = HEAD + `
-uniform sampler2D uFeet; uniform vec2 uAt, uFeetAt; uniform vec3 uSunDir; uniform float uT; out vec4 o;
+uniform sampler2D uFeet; uniform vec4 uSeen; uniform vec2 uAt, uFeetAt; uniform vec3 uSunDir; uniform float uT; out vec4 o;
 vec4 feet(vec2 w){ return texture(uFeet, (w - uFeetAt) * 0.5 / vec2(textureSize(uFeet, 0))) * 63.75; }
+// (Before 29 Dec it took nine long steps toward the sun, begun a little differently at every dot of the SCREEN to hide the gaps. So with every step you took, every patch of light on grass and leaves was shuffled. Now: steps small enough to leave no gaps.)
 void main(){
-  vec2 w = floor(gl_FragCoord.xy) * 2.0 + uAt; float dith = bayer(ivec2(gl_FragCoord.xy)), sum = 0.0; vec3 d = uSunDir;
-  for (int j = 0; j < 5; j++) { float z = 4.0 + float(j) * 9.0; vec3 a = vec3(w.x, w.y + z, z); float open = 1.0; for (int i = 0; i < 9; i++) { float t = 2.0 + 74.0 * (float(i) + dith) / 9.0; vec3 p = a + d * t; vec4 f = feet(p.xy); float b = step(4.0, f.b) * smoothstep(-2.0, 2.0, p.z - f.g) * smoothstep(-2.0, 3.0, f.b - p.z); open = min(open, 1.0 - b); } sum += open; }
+  vec2 px = floor(gl_FragCoord.xy) * 2.0, w = px + uAt + 1.0; if (px.x < uSeen.x - 4.0 || px.y < uSeen.y - 4.0 || px.x > uSeen.z + 4.0 || px.y > uSeen.w + 4.0) { o = vec4(0); return; } float sum = 0.0; vec3 d = uSunDir;
+  for (int j = 0; j < 5; j++) { float z = 4.0 + float(j) * 9.0; vec3 a = vec3(w.x, w.y + z, z); float open = 1.0; for (int i = 0; i < 26; i++) { float t = 2.0 + 74.0 * (float(i) + 0.5) / 26.0; vec3 p = a + d * t; vec4 f = feet(p.xy); float b = step(4.0, f.b) * smoothstep(-2.0, 2.0, p.z - f.g) * smoothstep(-2.0, 3.0, f.b - p.z); open = min(open, 1.0 - b); } sum += open; }
   sum /= 5.0; float along = dot(w, normalize(vec2(-d.y, d.x))); float bands = 0.45 + 0.55 * noise(vec2(along * 0.085, uT * 0.07)) * (0.7 + 0.6 * noise(vec2(along * 0.24 + 9.0, uT * 0.11)));
   float edge = smoothstep(0.15, 0.6, sum) * smoothstep(1.0, 0.72, sum); o = vec4(vec3(edge * smoothstep(0.52, 0.80, bands)), 1.0);
 }`;
@@ -205,7 +207,7 @@ void main(){
 // 4. TOGETHER: the world, what flies over it, embers, glow and mist, then the colours of the hour. Still on the small picture; once for the
 // world and once for your own fighter (uPart 1), who stands at a place of their own between two of its pixels.
 export const GRADE = HEAD + `
-uniform sampler2D uWorld, uOverT, uGlow, uBits, uBeam, uGeo; uniform float uRain, uBeamK, uFog; uniform vec3 uBeamCol, uRainCol, uSmokeCol; uniform vec4 uSmoke[8]; uniform int uSmokes; uniform vec2 uAt, uSize; uniform ivec2 uOff; uniform int uPart; uniform float uT, uMist, uGrey, uGlowK, uSatur, uContrast, uEdge; uniform vec3 uLift, uGain, uMistCol;
+uniform sampler2D uWorld, uOverT, uGlow, uBits, uBeam, uGeo; uniform float uRain, uBeamK, uFog; uniform vec3 uBeamCol, uRainCol, uSmokeCol; uniform vec4 uSmoke[8]; uniform int uSmokes; uniform vec2 uAt, uSize; uniform vec4 uSeen; uniform ivec2 uOff; uniform int uPart; uniform float uT, uMist, uGrey, uGlowK, uSatur, uContrast, uEdge; uniform vec3 uLift, uGain, uMistCol;
 out vec4 o;
 void main(){
   ivec2 me = ivec2(gl_FragCoord.xy), q = me + uOff; vec4 m = texelFetch(uWorld, me, 0); if (m.a < 0.004) { o = vec4(0); return; } vec3 c = m.rgb / m.a; float dith = bayer(q + ivec2(mod(uAt, 8.0)));
@@ -222,7 +224,7 @@ void main(){
   if (uMist > 0.0) { vec2 w = vec2(q) + uAt; float f = fbm(w * vec2(0.0075, 0.016) + vec2(uT * 0.05, uT * 0.012)); f = floor(smoothstep(0.44, 0.86, f) * 7.0 + dith) / 7.0 * uMist * see; c = c * (1.0 - f * 0.55) + (uMistCol + gl * 0.6) * f; }
   // a soft shoulder (so firelight never burns out to white), then lift, gain, contrast, colour
   c = c * (1.0 + c * 0.16) / (1.0 + c * 0.42) * 1.22; vec3 s = srgb(c); s = s * uGain + uLift * (1.0 - s); s = mix(vec3(0.5), s, uContrast); float L = dot(s, vec3(0.3, 0.59, 0.11)); s = mix(vec3(L), s, uSatur * (1.0 - uGrey * 0.8)); s *= 1.0 - 0.2 * uGrey;
-  vec2 e = ((vec2(q) + 0.5) / uSize - 0.5) * vec2(1.0, 0.92); s *= 1.0 - uEdge * smoothstep(0.34, 0.80, length(e) + (dith - 0.5) * 0.02);
+  vec2 e = ((vec2(q) + 0.5 - uSeen.xy) / (uSeen.zw - uSeen.xy) - 0.5) * vec2(1.0, 0.92); s *= 1.0 - uEdge * smoothstep(0.34, 0.80, length(e) + (dith - 0.5) * 0.02);
   s += (dith - 0.5) / 128.0; o = vec4(clamp(s, 0.0, 1.0) * m.a, m.a);
 }`;
 // and onto the real screen, a whole number of times bigger
