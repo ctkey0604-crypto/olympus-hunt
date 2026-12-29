@@ -13,7 +13,7 @@ handoffs below are history.**
 3. DONE (first cut sent to Connor, 25 December; `node tools/trailer.mjs trailer.mp4`, six minutes, shots in `tools/trailer/shots.js`; the film itself isn't in the repo): The cinematic trailer: real gameplay, the whole flow of a match, as an advertisement.
 4. A second look: long walks with nobody near, Outposts and Mortars wrecked within a minute, Duos' late Armory.
 
-## 0.19.0 (built 28 December 2026 on `claude/hearthenfell-refine`, NOT live: it waits for Connor's yes; live is 0.18.2)
+## 0.19.0 (LIVE since 28 December 2026, Worker 0e290f7f-756b-44e9-be14-4fe2dc2c73d0, branch `claude/hearthenfell-refine`; the way back is 0.18.2, Worker 2d04410b-508c-4d18-ba2d-1e143f31110c: `npx wrangler rollback <id>`)
 
 Connor: "autonomously finding thing to futher refine and fix on both games"; "focuse mainly on harthenfell"; "Make sure in your optimizations that you don't hinder gameplay for the desktop version. And don't be afraid to explore other ways to improve the fidelity and graphics of the desktop version".
 
@@ -22,9 +22,10 @@ Connor: "autonomously finding thing to futher refine and fix on both games"; "fo
 - **Small**: one flame in Settings (hovering looked like choosing), nothing over "Back in 5" when you fall just after a big moment, the title's words clear of the fire, the results in line, "Too far away" once and not three times.
 - **Raids on slow computers**: arm shapes are worked out once for everybody (`SHAPES`, body.js), a swinging weapon is kept as strips (`Rows`, render.js) and gets a picture only when an angle keeps coming back. 7,240 arms and weapons compared: the same to the pixel. The same staged raid, slowed six times: drawing 19.0 ms a picture before, 15.6 now (0.17.3: 9.0, with one-handed weapons). A picture at once for every angle was tried and is worse.
 - **Windows** (High and Ultra, `rich` in gfx.js): water clear by the bank and deep farther out, with small waves (`shore`, shaders.js); a Hearth lights more the darker it gets (`night`, lights.js); smoke over every Hearth; snow glitters; steel catches the light; the low sun comes through leaves. The chip takes at most 0.07 ms more. `HF_GFX.old = true` shows the light as it was. Same frame times in a raid as 0.18.2.
+- **After the deploy**: the program from itch.io (0.18.1 inside) took the live files and changed over by itself in 4 s. Its own letters (`windows/app/fonts.json`) are inside the .exe, so the new 2 shows there only after a new upload to itch.io. (`--test` never talks to the real site: pass its two files on from a local address.)
 - **Fixed on Windows**: the drawing broke for as long as somebody holding a bow healed or opened a chest by day (`glint` knew no bow).
 
-## 0.18.2 (LIVE since 28 December 2026, Worker 2d04410b-508c-4d18-ba2d-1e143f31110c; the way back is 0.18.1, Worker ffed77a8-97d3-41cd-b41b-f55f347a3955: `npx wrangler rollback <id>`): it says which version you're playing
+## 0.18.2 (went live 28 December 2026, Worker 2d04410b-508c-4d18-ba2d-1e143f31110c; the way back is 0.18.1, Worker ffed77a8-97d3-41cd-b41b-f55f347a3955: `npx wrangler rollback <id>`): it says which version you're playing
 
 Connor: "I need a way of signifying that that's a web version", and "I want the average Joe Schmo with a computer to feel really motivated to get the desktop version". In a browser the title and the lobby say Web version (`ssKind`, `ver`); on a Windows computer the lobby has one line under the challenges, "Get better graphics on Windows" (`getWin`), to the itch.io page. Not on Chromebooks, Macs or phones, which can't run it. At the top of the itch.io page since the same day: the same fort in both versions side by side (`itch-0.18/web-and-windows.png`; made with `store_shots.mjs --level 0` and without).
 
