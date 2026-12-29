@@ -1201,6 +1201,7 @@ function frame(now) {
 })();
 Settings.load();
 itchTakeSaves();                                                      // coming from the itch.io page: its saves come along (94_itch.js)
+itchHome();                                                           // on itch.io: on to the site, by itself
 Store.init();
 $('btnOnline').hidden = !ITCH;
 anHit('visit');                                                       // anonymous daily counts for the owner dashboard

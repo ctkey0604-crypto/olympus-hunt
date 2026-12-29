@@ -6,6 +6,7 @@
   site.html        -> public/index.html on Connor's site (full document + favicon)
   crazygames.html  -> CrazyGames upload (no favicon, SDK script after <title>)
   artifact.html    -> Claude artifact (fragment: style + markup + script)
+  itch.html        -> itch.io (zipped as index.html): goes on to olympushunt.com by itself, plays its own copy when that doesn't answer
 """
 import os, sys, glob
 
@@ -37,6 +38,7 @@ def doc(head_extra_before_title, after_title):
 builds = {
     'site.html': doc(FAV, ''),
     'crazygames.html': doc('', SDK),
+    'itch.html': doc('', ''),
     'artifact.html': TITLE + '<meta name="claude:viewport-fit-sides" content="cover">\n' + style + '\n' + body + '\n' + script,
 }
 os.makedirs(OUT, exist_ok=True)

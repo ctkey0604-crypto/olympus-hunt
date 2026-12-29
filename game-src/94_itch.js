@@ -1,9 +1,20 @@
 /* ============================== ITCH.IO ============================== */
-// The itch.io copy has no accounts of its own: every game on itch.io shares one storage area, so a login kept there could be
-// read by any other game. Play online opens olympushunt.com in the same frame instead, where logins are safe, and brings the
-// saves in this browser along. Everything else in the itch.io copy works without the server, as before.
-const ITCH = /(^|\.)itch\.(io|zone)$/.test(location.hostname), ITCH_SITE = 'https://olympushunt.com';
-let itchBusy = false, itchMoved = [];
+// What's on itch.io is a window onto olympushunt.com: when it opens it goes there by itself, in the same frame (itchHome), so everybody has the newest
+// game, multiplayer and safe logins (every game on itch.io shares one storage area: a login kept there could be read by any other game), and it never has
+// to be uploaded again for a new version. The saves in this browser come along. Only when the site doesn't answer does this file's own copy play, without
+// accounts; it keeps asking while its title is up, and its Play online button asks once more.
+// (To try it on this computer: ?itch=http://127.0.0.1:8791 on another local address, in a frame.)
+const ITCH_TRY = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).get('itch') || '';
+const ITCH = !!ITCH_TRY || /(^|\.)itch\.(io|zone)$/.test(location.hostname), ITCH_SITE = ITCH_TRY || 'https://olympushunt.com';
+let itchBusy = false, itchMoved = [], itchBegun = false;
+const itchAsk = ms => { const c = new AbortController(), t = setTimeout(() => c.abort(), ms); return fetch(ITCH_SITE + '/api/health', { mode: 'no-cors', cache: 'no-store', signal: c.signal }).finally(() => clearTimeout(t)); };
+function itchHome() {
+  if (!ITCH || window.top === window) return;
+  const root = document.documentElement, go = () => { if (!itchBegun) location.replace(ITCH_SITE + '/?from=itch&go=1#itch=' + itchBundle()); };
+  const again = () => { if (!itchBegun && G.mode === 'title') itchAsk(8000).then(go, () => setTimeout(again, 2000)); };
+  root.classList.add('going');
+  itchAsk(3000).then(go).catch(() => { root.classList.remove('going'); $('btnPlay').addEventListener('click', () => { itchBegun = true; }, { capture: true, once: true }); again(); });
+}
 // this browser's saves, as save codes: "1.OH1…,3.OH1…"
 function itchBundle() {
   const out = [];
@@ -13,10 +24,8 @@ function itchBundle() {
 async function itchGoOnline() {
   if (itchBusy) return; itchBusy = true;
   if (G.save && G.slot) persist(true);
-  try {   // is it up? (no-cors: only whether it answers)
-    const c = new AbortController(), t = setTimeout(() => c.abort(), 6000);
-    await fetch(ITCH_SITE + '/api/health', { mode: 'no-cors', cache: 'no-store', signal: c.signal }); clearTimeout(t);
-  } catch (e) { itchBusy = false; toast('Can’t reach olympushunt.com right now. Try again in a moment.', 6000); return; }
+  // is it up? (no-cors: only whether it answers)
+  try { await itchAsk(6000); } catch (e) { itchBusy = false; toast('Can’t reach olympushunt.com right now. Try again in a moment.', 6000); return; }
   const b = itchBundle();
   location.href = ITCH_SITE + '/?from=itch' + (b ? '#itch=' + b : '#itch=');
 }
@@ -28,7 +37,7 @@ function itchTakeSaves() {
   const raw = location.hash.slice(6);
   try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
   if (window.top === window) return;
-  G.fromItch = true;
+  G.fromItch = new URLSearchParams(location.search).get('go') ? 'home' : 'asked';
   for (const part of raw.split(',')) {
     const m = part.match(/^([123])\.(.+)$/); if (!m) continue;
     let s = null; try { s = decodeSave(decodeURIComponent(m[2])); } catch (e) {} if (!s) continue;
@@ -38,9 +47,9 @@ function itchTakeSaves() {
     if (Store.writeLocal(n, s, null)) itchMoved.push(n);
   }
 }
-// just arrived from itch.io: straight to the saves, where the log in box is
+// just arrived from itch.io by pressing Play online: straight to the saves, where the log in box is (come here by itself: the title, as always)
 async function itchArrive() {
-  await Store.ready; if (!G.fromItch || G.mode !== 'title') return;
+  await Store.ready; if (G.fromItch !== 'asked' || G.mode !== 'title') return;
   if (Store.user) { toast(`You’re online as ${Store.user}.`, 5000); return; }
   if (!Store.api) return;
   acctMsg = 'You’re online now. Log in, or create an account.' + (itchMoved.length ? ` Your itch.io ${itchMoved.length > 1 ? 'saves' : 'save'} came along, and a new account keeps ${itchMoved.length > 1 ? 'them' : 'it'}.` : '');
