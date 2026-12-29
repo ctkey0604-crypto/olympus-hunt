@@ -777,7 +777,7 @@ function onEvent(e) {
       }
       const [v] = where(e.x, e.y);                       // a Fireball: a flash, a pillar, a bloom of fire with more going off round it, burning bits flung out over the walls, black smoke
       if (v > 0.03) {
-        const turn = Math.random() * 6; fx.spells.push({ k: 'fireball', x: e.x, y: e.y, r: e.r, turn, skin: fs, life: 0.95, max: 0.95 }); fx.booms.push({ x: e.x, y: e.y - 6, r: e.r + 4, life: 0.42, max: 0.42, cols });
+        const turn = Math.random() * 6; fx.spells.push({ k: 'fireball', x: e.x, y: e.y, r: e.r, turn, skin: fs, life: 0.95, max: 0.95 }, { k: 'scorch', x: e.x, y: e.y, life: 7, max: 7 }); fx.booms.push({ x: e.x, y: e.y - 6, r: e.r + 4, life: 0.42, max: 0.42, cols });
         for (let i = 0; i < 4; i++) { const a = turn + i * 1.7, d = e.r * 0.8, max = 0.26; fx.booms.push({ x: e.x + Math.cos(a) * d, y: e.y - 6 + Math.sin(a) * d * 0.7, r: 15, life: max + 0.09 + i * 0.06, max, cols }); }
         sparks(fx.parts, e.x, e.y, 8, 16, 0, 7, 280, FC); smoke(fx.parts, e.x, e.y, 12, 7, 10, ['#6b5a50', '#4a3d38', '#958d83'], 34); embers(fx.parts, e.x, e.y, 6, 10, FC, 40, 54); chips(fx.parts, e.x, e.y, 4, 6, EARTH, 0, 7, 140);
       }

@@ -11,13 +11,15 @@ const MAX = 4096, N = 12;                                // N numbers each: x y 
 export const Bits = { n: 0, d: new Float32Array(MAX * N), out: new Float32Array(MAX * 8), cap: 2400 };
 const R = Math.random, K = { ember: 0, spark: 1, pollen: 2, fly: 3, snow: 4, sand: 5, leaf: 6, ash: 7, moth: 8 };
 const hex = h => { const n = parseInt(h.slice(1), 16); return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255].map(v => v ** 2.2); };
-const FLAME = TEAMS.map(t => t.flame.map(hex)), WARM = [hex('#ff5a1c'), hex('#ff9a3c'), hex('#ffe08a')], LEAF = [hex('#6d9a3e'), hex('#c8a03a'), hex('#b8682a')], DUNE = hex('#e8cc94'), WHITE = [0.86, 0.93, 1];
+const FLAME = TEAMS.map(t => t.flame.map(hex)), DYED = [], WARM = [hex('#ff5a1c'), hex('#ff9a3c'), hex('#ffe08a')], LEAF = [hex('#6d9a3e'), hex('#c8a03a'), hex('#b8682a')], DUNE = hex('#e8cc94'), WHITE = [0.86, 0.93, 1];
 function put(kind, x, y, z, vx, vy, vz, max, size = 1, team = -1) {
   if (Bits.n >= Bits.cap) return; const i = Bits.n++ * N, d = Bits.d;
   d[i] = x; d[i + 1] = y; d[i + 2] = z; d[i + 3] = vx; d[i + 4] = vy; d[i + 5] = vz; d[i + 6] = max; d[i + 7] = max; d[i + 8] = kind; d[i + 9] = size; d[i + 10] = R() * 100; d[i + 11] = team;
 }
 const seen = new WeakSet();
 export function clearBits() { Bits.n = 0; }
+// Sparks in the colours of what burst: a skin's fire, or magic (team -2 and down: which of DYED). They were always orange, whatever it was.
+const ARC = ['#9c6ef2', '#cba8ff', '#ffffff'], dyed = (cols) => { const key = cols.join(); let i = DYED.findIndex(d => d.key === key); if (i < 0) { i = DYED.length < 24 ? DYED.length : 0; const d = cols.map(hex); d.key = key; DYED[i] = d; } return -2 - i; };
 // What the world gives off this frame. much: how far the slider is up (0 to 1). hour: as in hours.js.
 export function feedBits(m, fx, x0, y0, w, h, dt, t, much, hour, wind) {
   const often = n => { const v = n * dt * much; return Math.floor(v) + (R() < v % 1 ? 1 : 0); }, near = (x, y, p = 30) => x > x0 - p && x < x0 + w + p && y > y0 - p && y < y0 + h + p, TS = m.map.tile, land = m.map.land, area = (w * h) / 130000;
@@ -29,7 +31,7 @@ export function feedBits(m, fx, x0, y0, w, h, dt, t, much, hour, wind) {
     else if (b.kind === 'turret') for (let i = often(3); i > 0; i--) put(K.ember, x + (R() - 0.5) * 6, y, 44, (R() - 0.5) * 8, 0, 12 + R() * 14, 0.8 + R() * 0.8, 1, b.team);
   }
   for (const f of m.fires) if (near(f.x, f.y)) for (let i = often(f.hot ? 14 : 46); i > 0; i--) { const a = R() * 6.28, d = f.r * Math.sqrt(R()); put(K.ember, f.x + Math.cos(a) * d, f.y + Math.sin(a) * d * 0.55, 4 + R() * 6, (R() - 0.5) * 16, (R() - 0.5) * 6, 26 + R() * 44, 0.8 + R() * 1.5, R() < 0.2 ? 2 : 1); }
-  for (const b of fx.booms) if (!seen.has(b)) { seen.add(b); if (!near(b.x, b.y, 60) || b.life > b.max) { if (b.life > b.max) seen.delete(b); continue; } for (let i = Math.round(b.r * 3.2 * much); i > 0; i--) { const a = R() * 6.28, v = 40 + R() * 150; put(R() < 0.6 ? K.spark : K.ember, b.x, b.y + 6, 6 + R() * 8, Math.cos(a) * v, Math.sin(a) * v * 0.6, 40 + R() * 130, 0.5 + R() * 1.1, R() < 0.35 ? 2 : 1); } }
+  for (const b of fx.booms) if (!seen.has(b)) { seen.add(b); if (!near(b.x, b.y, 60) || b.life > b.max) { if (b.life > b.max) seen.delete(b); continue; } const C = b.cols ? b.cols(t) : null, dye = C ? dyed([C[3], C[2], C[1]]) : b.arcane ? dyed(ARC) : -1; for (let i = Math.round(b.r * 3.2 * much); i > 0; i--) { const a = R() * 6.28, v = 40 + R() * 150; put(R() < 0.6 ? K.spark : K.ember, b.x, b.y + 6, 6 + R() * 8, Math.cos(a) * v, Math.sin(a) * v * 0.6, 40 + R() * 130, 0.5 + R() * 1.1, R() < 0.35 ? 2 : 1, dye); } }
   for (const q of fx.clash) if (!seen.has(q)) { seen.add(q); for (let i = Math.round(4 + 8 * much); i > 0; i--) { const a = q.a + (R() - 0.5) * 2.2, v = 40 + R() * 120; put(K.spark, q.x + Math.cos(q.a) * 6, q.y + Math.sin(q.a) * 5 + 5, 7 + R() * 5, Math.cos(a) * v, Math.sin(a) * v * 0.6, 20 + R() * 90, 0.25 + R() * 0.6, 1); } }      // sparks that fly off, fall and bounce
   // the air of each land
   if (land === 'snow') { for (let i = often(150 * area); i > 0; i--) put(K.snow, x0 + R() * (w + 120) - 20, y0 + R() * (h + 60), 90 + R() * 60, -14 - R() * 16 - wind * 10, 0, -22 - R() * 20, 6, R() < 0.3 ? 2 : 1); }
@@ -55,7 +57,7 @@ export function stepBits(dt, t, wind) {
     if (k !== K.moth) { d[i] += d[i + 3] * dt; d[i + 1] += d[i + 4] * dt; d[i + 2] += d[i + 5] * dt; }
     if (n !== j) for (let q = 0; q < N; q++) d[n * N + q] = d[i + q];
     const e = n * N, z = n * 8; let c = WHITE, al = 1, size = d[e + 9];
-    if (k === K.ember || k === K.spark) { const F = d[e + 11] >= 0 ? FLAME[d[e + 11]] : WARM; c = a > 0.7 ? F[2] : a > 0.32 ? F[1] : F[0]; al = 1 + Math.min(1, a * 3) * (Math.sin(t * 17 + s * 9) > -0.75 ? 1 : 0.35); if (a < 0.4) size = 1; }
+    if (k === K.ember || k === K.spark) { const w = d[e + 11], F = w >= 0 ? FLAME[w] : w < -1 ? DYED[-2 - w] : WARM; c = a > 0.7 ? F[2] : a > 0.32 ? F[1] : F[0]; al = 1 + Math.min(1, a * 3) * (Math.sin(t * 17 + s * 9) > -0.75 ? 1 : 0.35); if (a < 0.4) size = 1; }
     else if (k === K.ash) { c = [0.2, 0.18, 0.17]; al = 0.5 * Math.min(1, a * 3); }
     else if (k === K.pollen) { c = [1, 0.86, 0.46]; al = 1 + 0.42 * Math.sin(Math.min(1, a) * 3.14) * (0.6 + 0.4 * Math.sin(t * 2 + s)); }
     else if (k === K.fly) { c = [0.62, 1, 0.22]; const b = Math.sin(t * 2.1 + s * 3); al = 1 + clamp(b * 1.4 - 0.1, 0, 1) * Math.min(1, a * 5); }

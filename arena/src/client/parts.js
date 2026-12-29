@@ -12,6 +12,7 @@
 
 import { piecesOf } from './pieces.js';
 import { Land, SNOW } from './land.js';
+import { puffPic } from './blaze.js';
 import { T } from '../shared/map.js';
 import { PIECES, TEAMS } from '../shared/data.js';
 import { sizeOf } from '../shared/build.js';
@@ -50,7 +51,7 @@ export function sparks(P, x, y, z, n, dir = 0, wide = 7, speed = 130, cols = FIR
 }
 export function dust(P, x, y, n, speed = 26, cols = EARTH, size = 3) {
   if (Land.snow && cols === EARTH) cols = SNOW;
-  for (let i = room(P, n); i > 0; i--) { const a = R() * Math.PI * 2, s = speed * (0.4 + R() * 0.7), l = 0.4 + R() * 0.35; P.push({ k: 'dust', x: x + Math.cos(a) * 2, y: y + Math.sin(a), z: 1, vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.55, vz: 3 + R() * 5, g: 0, life: l, max: l, col: any(cols), s: size * (0.7 + R() * 0.6) }); }
+  for (let i = room(P, n); i > 0; i--) { const a = R() * Math.PI * 2, s = speed * (0.4 + R() * 0.7), l = 0.4 + R() * 0.35; P.push({ k: 'dust', x: x + Math.cos(a) * 2, y: y + Math.sin(a), z: 1, vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.55, vz: 3 + R() * 5, g: 0, life: l, max: l, col: any(cols), s: size * (0.7 + R() * 0.6), r: R() * 9 }); }
 }
 export function smoke(P, x, y, z, n, size = 4, cols = SMOKE, spread = 3) {
   for (let i = room(P, n); i > 0; i--) { const l = 0.9 + R() * 1; P.push({ k: 'smoke', x: x + (R() - 0.5) * spread, y: y + (R() - 0.5) * 2, z, vx: 4 + R() * 6, vy: 0, vz: 13 + R() * 11, g: 0, life: l, max: l, col: any(cols), s: size * (0.7 + R() * 0.6), r: R() * 9 }); }
@@ -83,16 +84,7 @@ export function stepParts(P, dt) {
   P.length = j;
 }
 
-// A round-ish puff, s pixels across, each size and colour drawn once.
-const puffArt = new Map();
-function puff(s, col) {
-  const key = s + col; let c = puffArt.get(key); if (c) return c;
-  c = document.createElement('canvas'); c.width = c.height = s; const g = c.getContext('2d'), q = Math.max(1, Math.round(s * 0.3));
-  g.fillStyle = col; g.fillRect(0, q, s, s - q * 2); g.fillRect(q, 0, s - q * 2, s);
-  puffArt.set(key, c); return c;
-}
-
-// Drawing. (smoke and dust are soft: a cross of three boxes reads as round at this size)
+// Drawing. 
 export function drawParts(ctx, P, seen) {
   for (const p of P) {
     const x = Math.round(p.x), y = Math.round(p.y - p.z);
@@ -100,8 +92,8 @@ export function drawParts(ctx, P, seen) {
     const a = p.life / p.max; ctx.fillStyle = p.col;
     if (p.k === 'smoke' || p.k === 'dust') {
       const s = Math.max(1, Math.round(p.k === 'smoke' ? p.s * (0.7 + (1 - a) * 1.4) : p.s * (0.5 + (1 - a))));
-      ctx.globalAlpha = (p.k === 'smoke' ? 0.5 : 0.6) * Math.min(1, a * 1.5);
-      if (s < 3) ctx.fillRect(x, y, s, s); else { const c = puff(s, p.col); ctx.drawImage(c, x - (s >> 1), y - (s >> 1)); }
+      ctx.globalAlpha = (p.k === 'smoke' ? 0.6 : 0.68) * Math.min(1, a * 2.2);
+      if (s < 3) ctx.fillRect(x, y, s, s); else { const c = puffPic(s, p.col, Math.min(3, Math.floor((1 - a) * 4.4)), (p.r || 0) & 1); ctx.drawImage(c, x - (c.width >> 1), y - (c.height >> 1)); }   // (it wears through as it goes)
     } else if (p.k === 'chip') {
       const f = Math.floor(p.r) & 3; ctx.globalAlpha = Math.min(1, a * 3);
       const bit = d => { if (f === 0) ctx.fillRect(x - 1, y + d, p.s, d ? 1 : 2); else if (f === 2) ctx.fillRect(x + d, y - 1, d ? 1 : 2, p.s); else { ctx.fillRect(x, y + d, 2, 2); ctx.fillRect(x + (f === 1 ? 1 : -1), y - 1 + d, 2, 2); } };

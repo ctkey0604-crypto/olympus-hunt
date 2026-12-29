@@ -36,9 +36,9 @@ void cover(ivec2 q, ivec2 z, vec3 here, inout vec4 col, inout vec4 g){
     bend = clamp(bend, -3.0, 3.0); float lean = floor(((sin(uT * 0.9 + b.x * 0.05 + b.y * 0.04) * 0.3 + gust * 0.9 - 0.2) * uWind + bend * 1.5) * up * 0.42 + 0.5); float x = w.x - b.x - lean; float tall = max(2.0, 3.0 + floor(r2 * 3.0) - floor(abs(bend)));
     bool flower = uLand == 0 && hash(id * 4.31 + 2.7) > 0.74 - 0.30 * max(0.0, uGrass - 1.0) && noise(b * 0.017 + 31.0) > 0.62 - 0.12 * max(0.0, uGrass - 1.0); bool on = false; float tip = up / tall;
     if (abs(x) < 0.5 && up <= tall) on = true; if (abs(x + 1.0 + floor(up * 0.4)) < 0.5 && up <= tall - 1.0 && up > 0.0) on = true; if (abs(x - 1.0 - floor(up * 0.4)) < 0.5 && up <= tall - 2.0 + floor(r3 * 30.0 - floor(r3 * 30.0) + 0.5) && up > 0.0) on = true;
-    if (flower) { vec3 pet = hash(id * 5.1) < 0.45 ? vec3(0.95, 0.93, 0.86) : hash(id * 5.1) < 0.75 ? vec3(0.72, 0.60, 0.92) : vec3(0.96, 0.78, 0.42); vec2 d = vec2(x, up - tall); if (abs(d.x) + abs(d.y) < 1.5) { col = vec4(abs(d.x) + abs(d.y) < 0.5 ? vec3(0.93, 0.68, 0.24) : pet, 1.0); g = vec4(136.0 / 255.0, up / 255.0, 32.0 / 255.0, 1.0); best = b.y; continue; } if (up > tall || abs(x) > 0.5) on = false; }
+    if (flower) { vec3 pet = hash(id * 5.1) < 0.45 ? vec3(0.95, 0.93, 0.86) : hash(id * 5.1) < 0.75 ? vec3(0.72, 0.60, 0.92) : vec3(0.96, 0.78, 0.42); vec2 d = vec2(x, up - tall); if (abs(d.x) + abs(d.y) < 1.5) { col = vec4(abs(d.x) + abs(d.y) < 0.5 ? vec3(0.93, 0.68, 0.24) : pet, 1.0); g = vec4(136.0 / 255.0, up / 255.0, 32.0 / 255.0, 0.8); best = b.y; continue; } if (up > tall || abs(x) > 0.5) on = false; }
     if (!on) continue; best = b.y; vec3 tone = uLand == 0 ? mix(root * vec3(0.62, 0.70, 0.62), root * vec3(1.26, 1.22, 0.98), clamp(tip, 0.0, 1.0)) : uLand == 1 ? mix(vec3(0.42, 0.40, 0.42), vec3(0.62, 0.55, 0.46), tip) : mix(vec3(0.55, 0.42, 0.24), vec3(0.80, 0.68, 0.38), tip);
-    tone *= 1.0 + 0.16 * smoothstep(0.55, 0.9, gust) * tip; col = vec4(tone, 1.0); g = vec4(float((8 << 4) | (8 + int(tip * 3.0))) / 255.0, up / 255.0, 32.0 / 255.0, 1.0);
+    tone *= 1.0 + 0.16 * smoothstep(0.55, 0.9, gust) * tip; col = vec4(tone, 1.0); g = vec4(float((8 << 4) | (8 + int(tip * 3.0))) / 255.0, up / 255.0, 32.0 / 255.0, 0.8);      // (0.8 and not 1: it's grass, so what lies on the ground lies on it too)
   }
 }
 void main(){
@@ -56,7 +56,7 @@ void main(){
 // fire near it, each with shadows of its own.
 export const LIGHT = HEAD + `
 #define MOST 28
-uniform sampler2D uCol, uGeo, uFeet; uniform vec4 uSeen; uniform vec2 uAt, uFeetAt; uniform float uT, uSoft; uniform int uN, uSteps, uSunSteps, uOver, uLand;
+uniform sampler2D uCol, uGeo, uFeet, uLow; uniform float uLowK; uniform vec4 uSeen; uniform vec2 uAt, uFeetAt; uniform float uT, uSoft; uniform int uN, uSteps, uSunSteps, uOver, uLand;
 uniform vec4 uPos[MOST], uLit[MOST]; uniform vec3 uSky, uSun, uSunDir, uShade; uniform float uCloud, uRain, uWetK, uBolt, uRich;
 layout(location=0) out vec4 oCol; layout(location=1) out vec4 oGlow;
 vec4 feet(vec2 w){ return texture(uFeet, (w - uFeetAt) * 0.5 / vec2(textureSize(uFeet, 0))) * 63.75; }
@@ -116,10 +116,12 @@ float shore(ivec2 q){
 void main(){
   ivec2 q = ivec2(gl_FragCoord.xy); vec4 c = texelFetch(uCol, q, 0); if (c.a < 0.02 || float(q.x) < uSeen.x - 24.0 || float(q.y) < uSeen.y - 24.0 || float(q.x) > uSeen.z + 24.0 || float(q.y) > uSeen.w + 24.0) {   // (off the screen only its shape is needed; and a little light, for the glow)
      oCol = vec4(0); oGlow = vec4(0); return; }
-  vec3 raw = c.rgb / max(c.a, 0.001), base = lin(raw); vec4 g = texelFetch(uGeo, q, 0); vec2 w = vec2(q) + uAt; float dith = bayer(q + ivec2(mod(uAt, 8.0)));
+  vec3 raw = c.rgb / max(c.a, 0.001); vec4 g = texelFetch(uGeo, q, 0); float coal = 0.0;
+  if (uLowK > 0.0 && g.a < 0.9) { vec4 d = texelFetch(uLow, q, 0); raw = raw * (1.0 - d.a) + d.rgb; coal = d.a * smoothstep(0.75, 0.95, max(d.r, d.b)) * smoothstep(0.45, 0.65, 1.0 - min(d.r, min(d.g, d.b))); }      // what lies on the ground; coals in it still glow
+  vec3 base = lin(raw); vec2 w = vec2(q) + uAt; float dith = bayer(q + ivec2(mod(uAt, 8.0)));
   int kind = uOver == 1 ? 1 : int(g.b * 255.0 / 32.0 + 0.5); int nn = int(g.r * 255.0 + 0.5); vec3 N = vec3(float(nn >> 4) / 7.5 - 1.0, float(nn & 15) / 7.5 - 1.0, 0.0);
   float h = g.g * 255.0; float mx = max(raw.r, max(raw.g, raw.b)), mn = min(raw.r, min(raw.g, raw.b)), sat = mx > 0.0 ? (mx - mn) / mx : 0.0;
-  float self = 0.0;
+  float self = coal * 0.8;
   if (uOver == 1) { self = smoothstep(0.42, 0.72, sat) * smoothstep(0.55, 0.9, mx); self = max(self, smoothstep(0.93, 1.0, mx) * 0.9); if (raw.g > raw.r * 1.02 && raw.g > raw.b * 1.2 && mx < 0.7) self = 0.0; N = vec3(0, 0.35, 0); h = 12.0; }
   else if (g.a < 0.5 || kind == 0) { // bare ground: its own light and dark marks catch the light a little
     kind = 0; h = 0.0; ivec2 z = textureSize(uCol, 0) - 1; vec3 k = vec3(0.3, 0.59, 0.11); float a = dot(texelFetch(uCol, min(q + ivec2(1,0), z), 0).rgb - texelFetch(uCol, max(q - ivec2(1,0), ivec2(0)), 0).rgb, k), b = dot(texelFetch(uCol, min(q + ivec2(0,1), z), 0).rgb - texelFetch(uCol, max(q - ivec2(0,1), ivec2(0)), 0).rgb, k); N = vec3(-a, -b, 0.0) * 1.7; }

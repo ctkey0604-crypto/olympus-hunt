@@ -10,6 +10,7 @@ import { drawWeaponNow } from './render.js';
 import { mechSprite, mkCanvas, ellipse, INK } from './art.js';
 import { bodyFrames, place } from './body.js';
 import { drawComet, drawWard, drawSpell, drawSpellGround } from './spells.js';
+import { burstPic, BURSTS } from './blaze.js';
 import { play, unlockAudio } from './audio.js';
 
 const $ = id => document.getElementById(id);
@@ -72,8 +73,7 @@ export function drawSkin(x, k, i, t, w, h) {
   x.globalAlpha = 1;
 }
 function bloom(x, X, Y, r, k, F) {
-  if (k >= 1) return; const o = 1 - (1 - k) ** 3;
-  for (let j = 0; j < 7; j++) { const a = j * 0.9 + 1, d = r * 0.7 * o, z = r * (0.62 - 0.55 * k); [[1.15, INK], [1, F[4]], [0.82, F[3]], [0.6, F[1]], [0.35, F[0]]].forEach(([m, c]) => ellipse(x, X + Math.cos(a) * d, Y + Math.sin(a) * d * 0.7, z * m, z * m * 0.9, c)); }
+  if (k >= 1) return; const c = burstPic(r, Math.min(BURSTS - 1, Math.floor(k * BURSTS)), F); x.drawImage(c, Math.round(X) - (c.width >> 1), Math.round(Y) - (c.height >> 1));
 }
 const PICS = new Map(), PIC_T = { golem: 0, fire: 0.3, magic: 1.98, aura: 0.21, trail: 0.36 };
 function still(k, i) {                                            // one moment of it, for the tiles
