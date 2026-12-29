@@ -82,11 +82,12 @@ const favicon = read('page/favicon.txt').trim();   // made by tools/make_icons.m
 const TITLE = 'Hearthenfell · InspiraPixel';
 const SEARCH = 'Hearthenfell: colors v colors. A pixel-art team battle for phones and the web. Chop trees, build a fort round your Hearth, forge weapons at your Armory, then raid the other colors and put out their fire. First team to 100 points wins. Plays with touch, mouse or keyboard.';
 const page = `<!doctype html>
-<html lang="en">
+<html lang="en" class="early">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#130d0b">
+<meta name="color-scheme" content="dark">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -120,9 +121,9 @@ writeFileSync(join(HERE, 'dist', 'desktop', 'index.html'), deskPage);
 mkdirSync(join(HERE, 'public', 'windows'), { recursive: true });
 const packed = brotliCompressSync(Buffer.from(deskPage), { params: { [constants.BROTLI_PARAM_QUALITY]: 9, [constants.BROTLI_PARAM_LGWIN]: 22 } }), sha = createHash('sha256').update(packed).digest('hex'), noteAt = join(HERE, 'public', 'windows', 'latest.json'); let was = {}; try { was = JSON.parse(readFileSync(noteAt, 'utf8')); } catch (e) { /* the first one */ }
 if (was.sha !== sha) { writeFileSync(join(HERE, 'public', 'windows', 'game.bin'), packed); writeFileSync(noteAt, JSON.stringify({ version: VERSION, sha, bytes: packed.length, at: Math.floor(Date.now() / 1000) }) + '\n'); }
-// The itch.io version: full screen only, online over the live server (src/client/itch.js). Zip dist/itch and upload it.
+// The itch.io version: full screen only, online over the live server (src/client/itch.js). Zip dist/itch and upload it. (All of them: the sound worker brings the same line along, and comes first. With only that one changed the file stayed on itch.io, with bots: test/start_check.mjs.)
 mkdirSync(join(HERE, 'dist', 'itch'), { recursive: true });
-writeFileSync(join(HERE, 'dist', 'itch', 'index.html'), page.replace('LINKS\n', '').replace('<html lang="en">', '<html lang="en" class="itch">').replace('const ARENA_ITCH = false;', 'const ARENA_ITCH = true;'));
+writeFileSync(join(HERE, 'dist', 'itch', 'index.html'), page.replace('LINKS\n', '').replace('<html lang="en" class="early">', '<html lang="en" class="early itch">').replaceAll('const ARENA_ITCH = false;', 'const ARENA_ITCH = true;'));
 // The privacy policy as its own page (the Play Store asks for a link to one), in the game's colours and fonts.
 writeFileSync(join(HERE, 'public', 'privacy.html'), `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">

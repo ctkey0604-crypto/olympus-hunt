@@ -23,7 +23,7 @@ export function showStart(onStart, afterTitle, back) {
   document.body.classList.add('starting');
   el.hidden = false;
   const tap = ITCH ? 'click' : 'pointerdown';         // (a browser only allows full screen from a finished tap)
-  let phase = 'studio', t0 = performance.now(), raf = 0, done = false;
+  let phase = 'studio', t0 = performance.now(), raf = 0, done = false, last = 0;
   // whole-pixel sizes, so the pixel art stays crisp: the name about half the screen wide, the emblem a big square
   const fit = () => {
     const s = Math.max(2, Math.min(ITCH ? 18 : 8, Math.floor(Math.min(innerWidth * 0.5, ITCH ? 1200 : 520) / 68)));
@@ -35,7 +35,8 @@ export function showStart(onStart, afterTitle, back) {
   fit(); addEventListener('resize', fit);
   const tick = () => {
     if (done) return;
-    const t = (performance.now() - t0) / 1000;
+    const now = performance.now(); if (phase === 'studio') { if (!last) last = t0; if (now - last > 60) startedAt = t0 += now - last - 16; last = now; }   // (a slow moment while the game gets ready: the name waits, it doesn't skip letters)
+    const t = (now - t0) / 1000;
     if (phase === 'studio') {
       drawWordmark(brand, +brand.dataset.s, Math.floor(t * 20) + 1, t > 0.8);
       if (t > STUDIO_TIME) { studio.classList.add('out'); if (t > STUDIO_TIME + 0.35) toTitle(); }

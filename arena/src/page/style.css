@@ -546,6 +546,9 @@ body.gated #pause{visibility:hidden}   /* (the pause card waits behind it) */
 
 /* ---- your InspiraPixel account (account.js) ---- */
 .going body{visibility:hidden}
+/* Until the game has started (boot, main.js) only the start screen's dark: a browser shows a page while it still reads it, and that was the lobby without its
+   pictures, for a third of a second, over a second on a slow computer. (Should the game never start, what there is shows after all.) */
+html.early,html.going{background:#0b0706} html.early body{visibility:hidden;animation:early 0s linear 12s forwards} @keyframes early{to{visibility:visible}}
 
 button.inline{background:none;border:0;padding:0;color:var(--gold);text-decoration:underline;font:inherit}
 

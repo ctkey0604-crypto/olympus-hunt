@@ -1180,6 +1180,7 @@ function boot() {
   pointers(); $('quitBtn').addEventListener('click', () => toApp('quit'));
   const full = keepFull({ live: () => !!G.online, playing: () => G.state === 'play' && $('results').hidden, pause: () => setPause(true), resume: () => setPause(false), starting: () => document.body.classList.contains('starting') });   // (the itch.io version: full screen only)
   showStart(null, () => { if (full) full.look(); firstAccount(); }, cameBack);        // InspiraPixel, the title, "tap to start" (once, on opening)
+  document.documentElement.classList.remove('early');   // (dark till here: style.css)
   // The Windows app got a newer game, or the internet's back: the page loads again when you're on the title, or in the lobby with nothing
   // open and nobody waiting for you. (With no server, Friends and the account box only say so: those may be open.)
   const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '');
