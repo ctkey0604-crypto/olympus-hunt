@@ -13,7 +13,7 @@ handoffs below are history.**
 3. DONE (first cut sent to Connor, 25 December; `node tools/trailer.mjs trailer.mp4`, six minutes, shots in `tools/trailer/shots.js`; the film itself isn't in the repo): The cinematic trailer: real gameplay, the whole flow of a match, as an advertisement.
 4. A second look: long walks with nobody near, Outposts and Mortars wrecked within a minute, Duos' late Armory.
 
-## 0.21.0: faster on Windows, real rain (NOT live yet)
+## 0.21.0: faster on Windows, real rain (LIVE since 29 December 2026, Worker 0159c8bc-fb02-4284-bde0-a90891fa44a1; the way back is 0.20.0, Worker b11edd8e-0a96-452f-8a02-aa6e8b3ef788: `npx wrangler rollback <id>`)
 
 Connor (29 Dec): the frame rate dropped whenever it started raining; "the rain sounds like little dribbles ... make the droplets localized to each individual puddle"; "it said I have a poor connection when I don't think I have"; "make a dynamic system that gives cores depending on your PC jobs to do"; "the big black circle ... as soon as you press R".
 
@@ -23,14 +23,15 @@ Connor (29 Dec): the frame rate dropped whenever it started raining; "the rain s
 - **Red edges when hurt** are drawn by the chip (`uRed`, GRADE), footprints are stamped from kept ovals.
 - **Rain** (`airOf`, wild.js) is a rush: thousands of tiny hits a second that melt together. Single drops belong to the **puddles**: `src/desktop/puddles.js` does the chip's own sum for where water lies (`low`, `pool` in LIGHT; change both together), and `drips` (main.js) lets each drip from its place: left or right, clear at your feet, dull farther off, big ones deeper. Steps in one splash.
 - **The black circle** (online, when you let a fireball go): your own shot is a guess with a word for an id (`g12`) until the server's comes; the flicker of its light was worked out from the id, gave no number, and the chip painted that black. `lights.js` takes no light that isn't a number.
-- **People are lit smoothly**: no steps and no dots of dither on bodies.
+- **People are lit smoothly**: no steps and no dots of dither on bodies, and their own light and dark marks (eyes, trim) aren't dents any more (`mark`, geo.js): by firelight they broke faces up into odd squares.
+- To try an installed program on the LIVE update files: tests never talk to the real server (main.js, `site`), so pass `windows/latest.json` and `game.bin` through a little server on 127.0.0.1. 0.18.1 changed over in 4 s.
 - **The connection sign** (`line.js`) complained when updates came unevenly, though the game hid it. Now it counts how much of the time somebody really had to be drawn by guess (`guessed`, netplay.js).
 - **Online traffic**: it was never much (WebSockets are squeezed: 400 bytes an update, 64 kbit/s). What only a bot's own rules need isn't sent any more: 332. The server needs 1.4 ms for every 50.
 - **Bots know fire** (`dodgeFire`, bots.js): out of burning ground, round it, sometimes out from under a firebomb or fireball, after the time each needs to react; and they lead a fireball as they lead an arrow. `tools/bots_ab.mjs <older bots.js>`: half the teams old, half new. Burns down 84%, fireball hits 26%, matches won even within chance. Test: `test/bots_fire_check.mjs`.
 - **Less haze** (`uAirK`, shaders.js, GRADE): the firelight in the air added up where several fires burn in one fort, most in the rain: a grey veil over the walls. It levels off now, and goes easy on what stands in it.
 - **New store pictures**: `node tools/looks/store_shots.mjs <folder> <names> --n 6` (every green scene is there in the desert too), pick, then `node tools/looks/store_labels.mjs <out> name=picture.png ... --pair web.png windows.png`. The set for 0.20 waits for Connor in refine-pictures/itch-0.20/ (outside the repo).
 
-## 0.20.0: light, fire and sound (LIVE since 29 December 2026, Worker b11edd8e-0a96-452f-8a02-aa6e8b3ef788; the way back is 0.19.2, Worker d4fc7a09-f0d6-438e-a3f0-4434944244b8: `npx wrangler rollback <id>`)
+## 0.20.0: light, fire and sound (went live 29 December 2026, Worker b11edd8e-0a96-452f-8a02-aa6e8b3ef788; the way back is 0.19.2, Worker d4fc7a09-f0d6-438e-a3f0-4434944244b8: `npx wrangler rollback <id>`)
 
 
 On itch.io since the same day: the new `Hearthenfell-Windows.zip` (0.20.0; the same name replaces the old one and keeps its price, its Windows tick and the count) and two lines about the ray tracing. The browser file there is still 0.19.2: it goes on to the site, so it needs no upload. The page's pictures are still from before 0.20.0. (Chrome's upload tool takes 10 MB at a time: the zip went over in pieces, was joined on the page and compared by its SHA-256.)
