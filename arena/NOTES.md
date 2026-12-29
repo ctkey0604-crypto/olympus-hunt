@@ -13,6 +13,10 @@ handoffs below are history.**
 3. DONE (first cut sent to Connor, 25 December; `node tools/trailer.mjs trailer.mp4`, six minutes, shots in `tools/trailer/shots.js`; the film itself isn't in the repo): The cinematic trailer: real gameplay, the whole flow of a match, as an advertisement.
 4. A second look: long walks with nobody near, Outposts and Mortars wrecked within a minute, Duos' late Armory.
 
+## 0.18.1 (built 28 December 2026, NOT live yet: ask Connor): the letters on a phone
+
+Connor, on their phone: "weird artifacting for the shadows of the characters in the UI", most of all in the match. The dark edge round words is copies of each letter moved outward; at 2 pixels on letters whose strokes are about 1 thick it fell apart into dots and combs (41 kinds of words on a phone, 26 on a tablet, 5 or 6 tiny ones on laptops). Small words have a thinner edge now (`--edge1`, `--ow1`), and on phones and tablets every word has. New check: `node test/edge_check.mjs` (about 60 s).
+
 ## 0.18.0 (LIVE since 28 December 2026, Worker 958762d2-0c0f-46f0-b75b-118a57e5baaa; the way back is 0.17.3, Worker 1ecad37c-b0b1-467f-a3a2-ee5421bf39eb: `npx wrangler rollback <id>`)
 
 Connor: "update the itch site with the .99 cent desktop version, and push an optimized web version with all new art". The site has it. The itch.io page doesn't yet: it needs Connor's sign-in, the price and the new download (everything for it is in `itch-0.18/` in Connor's folder).

@@ -563,7 +563,9 @@ kbd{font-size:1.12em;line-height:1.05;padding:0 .4em}
 /* ================ FIRESIDE: the lobby and its pages (the look Connor and their brother picked, 27 Dec) ================
    Hardly any boxes: words and pictures stand straight on your own fort in the evening (fort.js). Laid out for 1067 by 600 and drawn bigger with the screen (sizeHud).
    Gold: what you're on, and what levels give. A little crate: what comes out of crates. Orange: the one thing to press. */
-:root{--ink:#120c10;--edge:0 var(--ow,2px) 0 var(--ink),0 calc(var(--ow,2px)*-1) 0 var(--ink),var(--ow,2px) 0 0 var(--ink),calc(var(--ow,2px)*-1) 0 0 var(--ink),var(--ow,2px) var(--ow,2px) 0 var(--ink),calc(var(--ow,2px)*-1) var(--ow,2px) 0 var(--ink),var(--ow,2px) calc(var(--ow,2px)*-1) 0 var(--ink),calc(var(--ow,2px)*-1) calc(var(--ow,2px)*-1) 0 var(--ink),0 calc(var(--ow,2px)*2) 0 var(--ink)}
+:root{--ink:#120c10;--edge:0 var(--ow,2px) 0 var(--ink),0 calc(var(--ow,2px)*-1) 0 var(--ink),var(--ow,2px) 0 0 var(--ink),calc(var(--ow,2px)*-1) 0 0 var(--ink),var(--ow,2px) var(--ow,2px) 0 var(--ink),calc(var(--ow,2px)*-1) var(--ow,2px) 0 var(--ink),var(--ow,2px) calc(var(--ow,2px)*-1) 0 var(--ink),calc(var(--ow,2px)*-1) calc(var(--ow,2px)*-1) 0 var(--ink),0 calc(var(--ow,2px)*2) 0 var(--ink);--edge1:0 var(--ow1,1px) 0 var(--ink),0 calc(var(--ow1,1px)*-1) 0 var(--ink),var(--ow1,1px) 0 0 var(--ink),calc(var(--ow1,1px)*-1) 0 0 var(--ink),var(--ow1,1px) var(--ow1,1px) 0 var(--ink),calc(var(--ow1,1px)*-1) var(--ow1,1px) 0 var(--ink),var(--ow1,1px) calc(var(--ow1,1px)*-1) 0 var(--ink),calc(var(--ow1,1px)*-1) calc(var(--ow1,1px)*-1) 0 var(--ink),0 calc(var(--ow1,1px)*2) 0 var(--ink)}
+/* --edge: the dark edge round words, copies of each letter moved outward by --ow. Never by more than the letter's strokes are thick, or it falls apart into dots (test/edge_check.mjs). So small words have a thin one, --edge1, and on phones and tablets every word has. */
+@media (pointer:coarse){:root{--edge:0 var(--ow1,1px) 0 var(--ink),0 calc(var(--ow1,1px)*-1) 0 var(--ink),var(--ow1,1px) 0 0 var(--ink),calc(var(--ow1,1px)*-1) 0 0 var(--ink),var(--ow1,1px) var(--ow1,1px) 0 var(--ink),calc(var(--ow1,1px)*-1) var(--ow1,1px) 0 var(--ink),var(--ow1,1px) calc(var(--ow1,1px)*-1) 0 var(--ink),calc(var(--ow1,1px)*-1) calc(var(--ow1,1px)*-1) 0 var(--ink),0 calc(var(--ow1,1px)*2) 0 var(--ink)}}
 #menu{position:fixed;inset:0;overflow:hidden;color:var(--bone);text-shadow:var(--edge)}
 #lobbyBg{position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;image-rendering:pixelated;transform-origin:0 0;transition:transform .55s cubic-bezier(.3,.7,.2,1)}
 #shade{position:absolute;inset:0;opacity:0;transition:opacity .35s ease-out}
@@ -725,7 +727,7 @@ kbd{border:0;padding:0;color:var(--gold)}
 #hRight{position:absolute;right:22px;top:20px;display:grid;justify-items:end;gap:14px}
 #mini{width:128px;height:128px;border-radius:50%;image-rendering:pixelated;background:#0b0806;box-shadow:0 0 0 2px var(--ink),0 0 0 5px #b97a34,0 0 0 7px var(--ink)}
 /* online, only when the internet is what's slow: three bars, the ones that are missing dark (poorLine, main.js) */
-#line{display:flex;align-items:flex-end;gap:3px;font-size:14px;line-height:1;color:var(--bone);white-space:nowrap}#line[hidden]{display:none}#line span{margin-left:5px;text-shadow:0 2px 0 #1a1210,0 0 3px #000,0 0 3px #000}
+#line{display:flex;align-items:flex-end;gap:3px;font-size:14px;line-height:1;color:var(--bone);white-space:nowrap}#line[hidden]{display:none}#line span{margin-left:5px;text-shadow:var(--edge1)}
 #line i{width:5px;height:5px;background:#e8874a;box-shadow:0 0 0 1px var(--ink)}#line i:nth-child(2){height:9px}#line i:nth-child(3){height:13px;background:#4a3f38}#line[data-on="2"] i:nth-child(2),#line[data-on="3"] i{background:#4a3f38}#line[data-on="2"] i:nth-child(1){background:#ff7a5c}
 body.touch #line{font-size:11px}
 #pauseBtn{position:absolute;left:18px;top:14px;width:38px;height:38px;padding:0;display:flex;flex-direction:column;gap:5px;align-items:center;justify-content:center;pointer-events:auto;background:none;border:0}
@@ -954,3 +956,4 @@ img.wp{image-rendering:pixelated;width:var(--w5,19px);height:var(--w5,19px)}#fee
 #touch .bi.wp{width:var(--w4,38px);height:var(--w4,38px);margin-top:-8px}
 :is(#weaponPick,#armoryPick) button img{width:var(--w3,46px)!important;height:var(--w3,46px)!important;image-rendering:pixelated}
 body.touch{--w1:var(--t1);--w2:var(--t2);--w3:var(--t3);--w5:var(--t5)}
+#ver,.ver,#startScreen p,#road span,#buildPieces b,#buildPieces .nm,#boardTeams i,#boardTeams em,#hud #perf,#hud #perf b{text-shadow:var(--edge1)}
