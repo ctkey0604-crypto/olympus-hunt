@@ -47,7 +47,7 @@ async function attach(port, site, who, inFrame = '') {
 // The app, with a saves folder of its own in `name`. site: this computer's own address only (--site).
 // keep: the saves folder of the last opening stays, as on a player's PC.
 export const tempOf = name => join(tmpdir(), 'hearthenfell-check', name);
-export async function openApp({ site, name = 'app', port = 9341, keep = false, exe = join(ARENA, 'dist', 'windows', 'Hearthenfell.exe') }) {
+export async function openApp({ site, name = 'app', port = 9341, keep = false, exe = process.env.HF_OLD || join(ARENA, 'dist', 'windows', 'Hearthenfell.exe') }) {   // (HF_OLD: the first Windows game, 1.4 MB, that people still have)
   if (!existsSync(exe)) throw new Error('No ' + exe + ': run windows/build.ps1 first');
   const temp = tempOf(name); if (!keep) rmSync(temp, { recursive: true, force: true }); mkdirSync(temp, { recursive: true });
   const copy = join(temp, 'Hearthenfell.exe'); copyFileSync(exe, copy);

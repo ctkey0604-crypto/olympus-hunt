@@ -37,7 +37,7 @@ if (part === 'party') {
   ok(await a.quit(), 'quits');
 }
 if (part === 'match') {
-  await up(); let a = await open(); await a.until(has('9.0.1'), 6000); await a.until(ONLINE); await a.start(); await sleep(8000);
+  await up(); let a = await open(); await a.until(has('9.0.1'), 6000); await a.until(ONLINE); await a.start(); await a.js("localStorage.setItem('arena.records.v2', JSON.stringify({ matches: 9, guide: 99 })); location.reload()"); await sleep(3000); await a.until(ONLINE); await a.start(); await sleep(5000);   // (somebody who has played before: a first match is the lesson, against bots)
   await a.js("document.getElementById('playBtn').click()"); ok(await a.until("ARENA.state === 'play' && ARENA.online", 30000), 'an online match starts'); await a.js(keepMark); ver = '9.0.5'; await sleep(7000); ok(await a.js(same + " && ARENA.state === 'play' && ARENA.online"), 'in a match: it waits'); await a.js("document.getElementById('pMenu').click()"); ok(await a.until(has('9.0.5') + ' && ' + LOBBY, 8000), 'back in the lobby: updated');
   ok(await a.quit(), 'quits');
 }

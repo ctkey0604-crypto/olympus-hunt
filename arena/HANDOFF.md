@@ -18,7 +18,7 @@ This repo is public. Never write anything private in it (emails, passwords, keys
    building, gathering, bots, maps, animation, sound, wording, the reasons to play again. The mechanics are open to change too.
 
 It's in free early access on itch.io, and Connor is aiming for Steam quality. A paid Steam version of the Windows game is a
-hope for later, not decided. Most of the players are on school Chromebooks, so the web version stays free and has to play
+hope for later, not decided. Most of the players are on school Chromebooks, so the web version stays free (decided; Windows costs $0.99 on itch.io) and has to play
 well on a small screen, a trackpad and a slow processor.
 
 Be honest and picky. Don't call something good to be nice.
@@ -155,7 +155,7 @@ the list, biggest difference first. For each part:
 
 - **Ask Connor before anything goes live, every time.** Every change reaches both versions.
 - In `arena/`: `node build.mjs`, then `npx wrangler deploy`. Check the live page at once. To go back: `npx wrangler rollback
-  1ecad37c-b0b1-467f-a3a2-ee5421bf39eb` (0.17.3).
+  1ecad37c-b0b1-467f-a3a2-ee5421bf39eb` (0.17.3; 0.18.0 is live since 28 December, see NOTES.md).
 - A new Windows download goes on itch.io when `windows/` or what's packed in it changes: `windows/build.ps1`, then upload
   `dist/Hearthenfell-Windows.zip` under the same name.
 - Don't open windows over the screen while Connor uses the PC. The checks in `windows/test/` use a hidden desktop.
