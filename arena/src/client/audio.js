@@ -4,7 +4,8 @@
 // each play is a touch higher or lower than the last. Sounds far from the camera are quieter, duller, and come from
 // the left or right. Everything goes through one gentle limiter, so a big fight never crackles.
 
-import { wildBuffer, keepWild, airReady, airAhead } from './wild.js';
+import { WILD, wildBuffer, keepWild, airReady, airAhead } from './wild.js';
+import { ask, helpersNow } from './helpers.js';
 import { FOLEY, made, making } from './foley.js';
 
 export const A = { ac: null, master: null, fx: null, music: null, amb: null, room: null, noiseBuf: null };   // the graph (music.js uses it too)
@@ -372,11 +373,11 @@ let recording = false;
 const later8 = fn => (typeof requestIdleCallback === 'function' ? requestIdleCallback(fn, { timeout: 3000 }) : setTimeout(fn, 30));
 const full = name => (TAKES.get(name) || []).length >= (FOLEY[name] ? 4 : 1), spare = fn => (typeof requestIdleCallback === 'function' ? requestIdleCallback(fn, { timeout: 400 }) : setTimeout(fn, 8));
 function foley(name, { y, sr } = made(name)) { const b = A.ac.createBuffer(1, y.length, sr); b.copyToChannel(y, 0); if (!full(name)) TAKES.set(name, [...(TAKES.get(name) || []), b]); return b; }
-let helper = null;                                        // the thread, while it's at it
+let helper = false;                                       // are helpers at it (helpers.js)?
 function aside() {
-  const text = typeof document !== 'undefined' && document.getElementById('foleyWorker'); if (!text || typeof Worker !== 'function' || typeof Blob !== 'function') return false;
-  const over = () => { if (helper) helper.terminate(); helper = null; for (const n in FOLEY) record(n); };   // (done, or it wouldn't start: whatever is still missing is made here)
-  try { const at = URL.createObjectURL(new Blob([text.textContent], { type: 'text/javascript' })); helper = new Worker(at); helper.onmessage = e => { if (e.data.done) { URL.revokeObjectURL(at); over(); } else if (e.data.wild) keepWild(A.ac, e.data.wild, e.data); else foley(e.data.name, e.data); }; helper.onerror = e => { if (e.preventDefault) e.preventDefault(); over(); }; return true; } catch (e) { helper = null; return false; }
+  helper = true; const L = [], put = (what, use) => L.push(ask(what).then(r => { if (r) use(r); })); for (let i = 0; i < 4; i++) for (const name in FOLEY) put({ foley: name }, r => foley(name, r));
+  for (let i = 0; i < 2; i++) for (const n of ['crickets', 'trill', 'leaves', 'gale', 'frogs', 'wolf']) if (!i || !WILD[n].loop) put({ wild: n }, r => keepWild(A.ac, n, r));
+  Promise.all(L).then(() => { helper = false; for (const n in FOLEY) record(n); });      // (whatever nobody could do is made here)
 }
 function record(name) {
   if (A.recording || (helper && FOLEY[name]) || full(name) || toRecord.includes(name) || typeof OfflineAudioContext === 'undefined') return;
@@ -407,7 +408,7 @@ async function take(name) {
   out.copyToChannel(y.subarray(0, Math.max(1, end)), 0);
   return out;
 }
-export const SOUND_TEST = { TAKES, LONG };                // (tests: how long each recording is)
+export const SOUND_TEST = { TAKES, LONG, helpers: helpersNow, airs: () => ["leaves", "gale", "rain"].map(n => (W[n] ? 1 : 0)) };                // (tests: how long each recording is)
 // Records every sound in the background, one at a time in spare moments, once sound is on (unlockAudio).
 export function recordAll() { if (!helper && !Object.keys(FOLEY).every(full)) aside(); for (const n of [...Object.keys(FOLEY), ...Object.keys(SFX)]) record(n); }   // (foley.js's first: those take a moment to work out)
 
@@ -455,10 +456,10 @@ export function ambience({ fire = 0, firePan = 0, water = 0, waterPan = 0, wind 
   const set = (l, v, pan) => { l.g.gain.setTargetAtTime(v, now, 0.25); if (l.p && pan !== undefined) l.p.pan.setTargetAtTime(Math.max(-0.7, Math.min(0.7, pan)), now, 0.2); };
   set(W.fire, fire * fire * 0.5, firePan); set(W.wind, wind * (0.055 + 0.09 * gust)); set(W.water, water * water * 0.22, waterPan);
   // the air of the land: leaves where there are trees, a hollow wind over the snow, dry sand on the move; all of it swelling with the same gusts that bend the grass
-  const bed = (name, v, pan, rate = 1, id = name) => { let l = W[id]; if (!l || l.ac !== ac) { if (v < 0.004 || (!airReady(ac, name) && !airAhead(ac, name))) return; l = W[id] = wildLoop(ac, name, pan, rate); } l.g.gain.setTargetAtTime(v, now, 0.7); };
+  const bed = (name, v, pan, rate = 1, id = name) => { let l = W[id]; if (!l || l.ac !== ac) { if (v < 0.004 || !airReady(ac, name)) { if (v >= 0.004) airAhead(ac, name); return; } l = W[id] = wildLoop(ac, name, pan, rate); } l.g.gain.setTargetAtTime(v, now, 0.7); };
   bed('leaves', land === 'green' ? (0.02 + 0.30 * trees) * (0.25 + 0.95 * gust) * wind : land === 'desert' ? 0.055 * gust * gust * wind : 0, 0.25, land === 'desert' ? 0.62 : 1); bed('gale', land === 'snow' ? (0.10 + 0.34 * gust * gust) * Math.min(1.3, wind) : 0, -0.2);
   bed('rain', rain * 0.62, -0.7); bed('rain', rain * 0.56, 0.7, 0.93, 'rain2');      // (the same rain twice, one a little slower: it's all round you, and never comes round the same)
-  if (land === 'green' && globalThis.HF_NATIVE) for (const n of ['rain', 'thunder']) if (!airReady(ac, n)) airAhead(ac, n);      // (before there's a cloud)
+  if (land === 'green' && globalThis.HF_NATIVE) for (const n of ['rain', 'thunder']) airAhead(ac, n);      // (before there's a cloud)
   if (boom && airReady(ac, 'thunder')) once(ac, 'thunder', now + 0.7 + R() * 1.4, 0.3, R() * 1.2 - 0.6, 0.8);      // (the flash first, then the sound)
   wild(ac, now, { birds, flock, land, hour, water, waterPan, flew });
 }

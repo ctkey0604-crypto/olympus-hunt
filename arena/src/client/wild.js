@@ -1,5 +1,6 @@
 // BIRDS, CRICKETS, OWLS, FROGS, WINGS: the sounds of the wild, worked out number by number (no recordings), so they're nobody else's. Each one fills
 // y (sr numbers a second) and never repeats exactly: who's singing, how high and how fast are drawn anew every time.
+import { ask } from './helpers.js';
 
 const TAU = Math.PI * 2, R = Math.random, between = (a, b) => a + R() * (b - a);
 // One whistled note. path: how the pitch goes ([when 0..1, Hz], …); warble: how much it trembles, and how fast; breath: a little air in it.
@@ -12,27 +13,29 @@ function whistle(y, sr, at, dur, vol, path, { warble = 0, rate = 28, breath = 0.
     y[a + i] += (Math.sin(ph) + over * Math.sin(2 * ph) + lp * breath) * e * vol;
   }
 }
-// THE AIR of each land, the rain and the thunder: seconds of it at a time, so never worked out in the middle of play (rain setting in held everything up for 70 ms once). All inside one function: a helper thread runs a copy of it (airAhead).
+// THE AIR of each land, the rain and the thunder: seconds of it at a time, so never worked out in the middle of play (rain setting in held everything up for 70 ms once). (airAhead)
 // Lengths that don't divide into each other (9 s of wind, 11 of leaves, 13 of gale), so together they never come round the same way. How loud each is goes by the gusts you see in the grass (audio.js).
-export function airOf(name, sr) {
+// (it stops for breath every 2000 samples, half a thousandth of a second's work, for a computer with no helper to spare)
+function* airOf(name, sr) {
   const R = Math.random, TAU = Math.PI * 2, between = (a, b) => a + R() * (b - a), secs = { leaves: 11, gale: 13, rain: 10, thunder: 6.5 }[name], y = new Float32Array(Math.floor(secs * sr));
   // noise that goes round without a seam (its end is folded into its start); a value that wanders between 0 and 1, about so many times a second; a filter that lets the low through
-  const round = f => { const n = y.length, x = Math.floor(sr * 0.6), t = new Float32Array(n + x); for (let i = 0; i < n + x; i++) t[i] = f(i); for (let i = 0; i < n; i++) y[i] = i < x ? t[i] * Math.sqrt(i / x) + t[n + i] * Math.sqrt(1 - i / x) : t[i]; };
+  const round = function* (f) { const n = y.length, x = Math.floor(sr * 0.6), t = new Float32Array(n + x); for (let i = 0; i < n + x; i++) { t[i] = f(i); if (i % 2000 === 1999) yield; } for (let i = 0; i < n; i++) y[i] = i < x ? t[i] * Math.sqrt(i / x) + t[n + i] * Math.sqrt(1 - i / x) : t[i]; };
   const drift = rate => { let a = R(), b = R(), k = 0; const d = rate / sr; return () => { k += d; if (k >= 1) { k -= 1; a = b; b = R(); } return a + (b - a) * k * k * (3 - 2 * k); }; };
   const low = hz => { const k = 1 - Math.exp(-TAU * hz / sr); let a = 0; return v => (a += (v - a) * k); };
   // leaves: a dry hiss in countless small flutters
-  if (name === 'leaves') { let a = 0, b = 0; const fl = drift(19), sway = drift(1.3), slow = drift(0.35); round(() => { a += ((R() * 2 - 1) - a) * 0.62; b += (a - b) * 0.16; const v = fl(); return (a - b) * (0.18 + v * v * 1.1) * (0.25 + 0.75 * sway()) * (0.5 + 0.5 * slow()) * 0.55; }); }
+  if (name === 'leaves') { let a = 0, b = 0; const fl = drift(19), sway = drift(1.3), slow = drift(0.35); yield* round(() => { a += ((R() * 2 - 1) - a) * 0.62; b += (a - b) * 0.16; const v = fl(); return (a - b) * (0.18 + v * v * 1.1) * (0.25 + 0.75 * sway()) * (0.5 + 0.5 * slow()) * 0.55; }); }
   // the wind over snow: a hollow note that wanders up and down
-  if (name === 'gale') { let lo = 0, bp = 0, lo2 = 0, bp2 = 0; const f1 = drift(0.45), f2 = drift(0.3), v = drift(0.5); round(() => { const w = R() * 2 - 1, F = TAU * (330 + 420 * f1()) / sr, G = TAU * (760 + 520 * f2()) / sr; lo += F * bp; bp += F * (w - lo - 0.10 * bp); lo2 += G * bp2; bp2 += G * (w - lo2 - 0.09 * bp2); return (bp * 0.075 + bp2 * 0.03) * (0.2 + 0.8 * v()); }); }
+  if (name === 'gale') { let lo = 0, bp = 0, lo2 = 0, bp2 = 0; const f1 = drift(0.45), f2 = drift(0.3), v = drift(0.5); yield* round(() => { const w = R() * 2 - 1, F = TAU * (330 + 420 * f1()) / sr, G = TAU * (760 + 520 * f2()) / sr; lo += F * bp; bp += F * (w - lo - 0.10 * bp); lo2 += G * bp2; bp2 += G * (w - lo2 - 0.09 * bp2); return (bp * 0.075 + bp2 * 0.03) * (0.2 + 0.8 * v()); }); }
   // rain: thousands of tiny hits a second, on leaves, grass and earth, that melt into one steady rush, with some weight under it. No drop stands out: single drops belong to the puddles (main.js, drips). (It was 260 plinks a second over a thin hiss: "it sounds like droplets ... make the rain sound more like rain", Connor, 29 Dec)
-  if (name === 'rain') { const top = low(9000), top2 = low(9000), cut = low(900), mid = low(2600), midCut = low(380), deep = low(210), deep2 = low(210), sw = drift(0.5), sw2 = drift(2.2); let g = 0, gk = 0.9; round(() => {
+  if (name === 'rain') { const top = low(9000), top2 = low(9000), cut = low(900), mid = low(2600), midCut = low(380), deep = low(210), deep2 = low(210), sw = drift(0.5), sw2 = drift(2.2); let g = 0, gk = 0.9; yield* round(() => {
     const w = R() * 2 - 1, h = top2(top(w)); if (R() < 2600 / sr) { g += (R() < 0.5 ? -1 : 1) * (0.10 + 0.9 * R() ** 5); gk = 0.80 + 0.14 * R(); } g *= gk;      // (h: the rush; g: the hits)
     const m = mid(w); return ((h - cut(h)) * 0.62 + (m - midCut(m)) * 0.42 + deep2(deep(R() * 2 - 1)) * 1.5) * (0.84 + 0.11 * sw() + 0.05 * sw2()) * 0.30 + g * 0.085; }); }
   // thunder a long way off: a dull crack, and the rolling that comes after it
-  if (name === 'thunder') { let a = 0, b = 0, c = 0; const roll = drift(3.2), H = Array.from({ length: 5 }, (_, i) => [0.05 + i * between(0.25, 0.75), between(0.5, 1) * 0.8 ** i]); for (let i = 0; i < y.length; i++) { const t = i / sr, w = R() * 2 - 1; a += (w - a) * 0.03; b += (a - b) * 0.03; c += (w - c) * 0.10; let e = 0; for (const [at, v] of H) if (t > at) e += v * Math.min(1, (t - at) / 0.03) * Math.exp(-(t - at) * 1.5); y[i] = (b * 9 * (0.4 + 0.6 * roll()) + c * 0.35 * Math.exp(-t * 5)) * e * Math.min(1, (6.5 - t) / 1.5); } }
+  if (name === 'thunder') { let a = 0, b = 0, c = 0; const roll = drift(3.2), H = Array.from({ length: 5 }, (_, i) => [0.05 + i * between(0.25, 0.75), between(0.5, 1) * 0.8 ** i]); for (let i = 0; i < y.length; i++) { if (i % 2000 === 1999) yield; const t = i / sr, w = R() * 2 - 1; a += (w - a) * 0.03; b += (a - b) * 0.03; c += (w - c) * 0.10; let e = 0; for (const [at, v] of H) if (t > at) e += v * Math.min(1, (t - at) / 0.03) * Math.exp(-(t - at) * 1.5); y[i] = (b * 9 * (0.4 + 0.6 * roll()) + c * 0.35 * Math.exp(-t * 5)) * e * Math.min(1, (6.5 - t) / 1.5); } }
   return y;
 }
-const air = (name, secs, loop) => ({ secs, loop, fill(y, sr) { y.set(airOf(name, sr).subarray(0, y.length)); } });
+export const airWhole = (name, sr) => { const g = airOf(name, sr); for (;;) { const r = g.next(); if (r.done) return r.value; } };
+const air = (name, secs, loop) => ({ secs, loop, fill(y, sr) { y.set(airWhole(name, sr).subarray(0, y.length)); } });
 export const WILD = {
   leaves: air('leaves', 11, true), gale: air('gale', 13, true), rain: air('rain', 10, true), thunder: air('thunder', 6.5, false),
   // a robin: short bright phrases, every one different, with a breath between
@@ -62,7 +65,7 @@ export const WILD = {
 };
 const kept = new Map();
 // A sound as the browser plays it. A few of each are kept, so it isn't the same bird every time, and nothing is worked out twice.
-// (Made ahead on the sounds' own thread where there is one, foley_worker.js: a bird worked out in the middle of a match held a school laptop up for four or five pictures.)
+// (Made ahead by a helper on another core where there is one, helpers.js: a bird worked out in the middle of a match held a school laptop up for four or five pictures.)
 export function wildSamples(name) { const W = WILD[name], sr = 32000, y = new Float32Array(Math.floor(W.secs * sr)); W.fill(y, sr); return { y, sr }; }
 const mine = (ac, name) => { const had = kept.get(name) || []; if (had.ac !== ac) { had.length = 0; had.ac = ac; had.ahead = false; kept.set(name, had); } return had; };
 export function keepWild(ac, name, { y, sr }) { const b = ac.createBuffer(1, y.length, sr), had = mine(ac, name); b.copyToChannel(y, 0); had.push(b); had.ahead = true; }
@@ -72,10 +75,11 @@ export function wildBuffer(ac, name) {
   const b = ac.createBuffer(1, Math.floor(W.secs * sr), sr); W.fill(b.getChannelData(0), sr); if (had.length >= 3) had[(R() * 3) | 0] = b; else had.push(b); return b;
 }
 
-// Made ahead by a thread of their own. ready: is there one to play? (if no thread will do it, it's made on the spot after a while)
-let maker = null; const asked = new Map();
+// Made ahead: by a helper on another core (helpers.js); where there's none, a little between pictures.
+let slow = null; const asked = new Set(), line = [];
 export const airReady = (ac, name) => mine(ac, name).length > 0;
 export function airAhead(ac, name) {
-  if (asked.has(name)) return performance.now() - asked.get(name) > 20000; asked.set(name, performance.now());
-  try { if (!maker) { maker = new Worker(URL.createObjectURL(new Blob([airOf.toString() + ';onmessage=e=>{const y=' + airOf.name + '(e.data,32000);postMessage({n:e.data,y},[y.buffer])}'], { type: 'text/javascript' }))); maker.onmessage = e => { keepWild(maker.ac, e.data.n, { y: e.data.y, sr: 32000 }); }; } maker.ac = ac; maker.postMessage(name); if (name === 'thunder') maker.postMessage(name); } catch (e) { /* on the spot, then */ } return false;
+  if (asked.has(name)) return; asked.add(name);
+  for (const n of name === 'thunder' ? [name, name] : [name]) ask({ wild: n }, true).then(r => { if (r) { keepWild(ac, n, r); return; } line.push([ac, n]); if (!slow) slow = setTimeout(bit, 30); });
 }
+function bit() { const L = line[0]; if (!L) { slow = null; return; } if (!L[2]) L[2] = airOf(L[1], 32000); const until = performance.now() + 0.8; let r; do r = L[2].next(); while (!r.done && performance.now() < until); if (r.done) { line.shift(); keepWild(L[0], L[1], { y: r.value, sr: 32000 }); } slow = setTimeout(bit, 12); }
