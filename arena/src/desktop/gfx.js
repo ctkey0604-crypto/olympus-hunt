@@ -21,10 +21,11 @@ export const STEPS = [
   { name: 'Plain', says: 'The picture the web version has.' },
   { name: 'Low', says: 'Light, glow and the time of day.', fire: 0, sun: 0, wind: 0, bits: 0.12, blur: 1 },
   { name: 'Medium', says: 'Adds real shadows, grass and trees that move, rain and puddles.', fire: 10, sun: 10, wind: 1, grass: 0.6, wet: 1, beam: 0, bits: 0.35, blur: 1, rays: 1, far: 56, stride: 2 },
-  { name: 'High', says: 'Adds sunbeams, soft shadows and light on every edge.', fire: 22, sun: 20, wind: 1, grass: 0.85, wet: 1, beam: 1, bits: 0.7, blur: 2, rays: 3, far: 96, stride: 1.25, ao: 0.32, rim: 0.35 },
-  { name: 'Ultra', says: 'Thick grass and flowers, sun through the leaves, the softest light.', fire: 40, sun: 34, wind: 1, grass: 1.55, wet: 1, beam: 1.8, bits: 1.7, blur: 5, rays: 7, far: 132, stride: 1, ao: 0.42, rim: 1.15, fleck: 1.8 },
+  { name: 'High', says: 'Adds sunbeams, soft shadows, clear water, smoke and light on every edge.', fire: 22, sun: 20, wind: 1, grass: 0.85, wet: 1, beam: 1, bits: 0.7, blur: 2, rays: 3, far: 96, stride: 1.25, ao: 0.32, rim: 0.35, rich: 1 },
+  { name: 'Ultra', says: 'Thick grass and flowers, sun through the leaves, the softest light.', fire: 40, sun: 34, wind: 1, grass: 1.55, wet: 1, beam: 1.8, bits: 1.7, blur: 5, rays: 7, far: 132, stride: 1, ao: 0.42, rim: 1.15, fleck: 1.8, rich: 1 },
 ];
-export const Gfx = { level: 3, hour: null, ok: false, why: '', lost: 0, made: Made, bits: Bits, weather: Weather };
+export const Gfx = { level: 3, hour: null, old: false,   // (old: the light as it was before 0.19, for pictures side by side)
+  ok: false, why: '', lost: 0, made: Made, bits: Bits, weather: Weather };
 
 const blank = () => { const c = document.createElement('canvas'); c.width = c.height = 1; return c; };
 const HARD = new Set([T.ROCK, T.WALL]), LEAFY = new Set([T.TREE, T.BUSH]);
@@ -100,9 +101,9 @@ Extra.make = V => {
   // ---- then the chip ----
   const upload = (x, src) => { const { gl } = S; gl.bindTexture(gl.TEXTURE_2D, x.t); if (x.w !== src.width || x.h !== src.height) { x.w = src.width; x.h = src.height; gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, src); } else gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, src); };
   const use = (P, into, w, h, texs) => { const { gl } = S; gl.useProgram(P.p); gl.bindFramebuffer(gl.FRAMEBUFFER, into); gl.viewport(0, 0, w, h); Object.entries(texs).forEach(([n, t], i) => { if (!P.u[n]) return; gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t.t); gl.uniform1i(P.u[n], i); }); gl.activeTexture(gl.TEXTURE0); return P.u; };
-  const prizes = new Float32Array(48), fires = new Float32Array(32), pushes = new Float32Array(64), shocks = new Float32Array(16);
+  const prizes = new Float32Array(48), fires = new Float32Array(32), smokes = new Float32Array(32), pushes = new Float32Array(64), shocks = new Float32Array(16);
   X.end = () => {
-    if (!F || !S) return; if (S.gl.isContextLost()) return; const { gl, P, Tx, B } = S, { m, x, y, w, h, o, own, t } = F, L = STEPS[Gfx.level], land = m.map.land || 'green';
+    if (!F || !S) return; if (S.gl.isContextLost()) return; const { gl, P, Tx, B } = S, { m, x, y, w, h, o, own, t } = F, L = Gfx.old ? { ...STEPS[Gfx.level], rich: 0 } : STEPS[Gfx.level], land = m.map.land || 'green'; o.old = Gfx.old;
     const live = m.phase === 'countdown' ? 0 : Math.max(0, m.time - m.liveT), hour = Gfx.hour !== null ? Gfx.hour : clamp(live / 270, 0, 1) * 1 + clamp((live - 270) / 420, 0, 1), H = lightOf(land, hour), wind = 0.5 + 0.5 * Math.sin(t * 0.13) * Math.sin(t * 0.31 + 1);
     const dw = Math.round(innerWidth * V.dpr), dh = Math.round(innerHeight * V.dpr); if (c.width !== dw || c.height !== dh) { c.width = dw; c.height = dh; }
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, wx = stepWeather(m, live, F.dt, calm), grey = Math.max(wx.rain, wx.wet * 0.35), dim = 1 - 0.62 * grey;      // (under rain clouds the sun goes, and everything cools)
@@ -116,6 +117,7 @@ Extra.make = V => {
     // wind and heat
     let u, nf = 0; const heat = (fx, fy, up, wide) => { if (nf < 8 && fx > x - 20 && fx < x + w + 20 && fy > y - 10 && fy < y + h + 60) fires.set([fx, fy, up, wide], nf++ * 4); };
     if (L.wind) { for (const b of piecesOf(m)) if (b.kind === 'hearth') heat(b.tx * 16 + 8, b.ty * 16 + 4, 40, 9); for (const f of m.fires) heat(f.x, f.y - 4, 44, f.r); }
+    let nk = 0; if (L.rich) for (const b of piecesOf(m)) if (b.kind === 'hearth' && nk < 8) { const X = b.tx * 16 + 8, Y = b.ty * 16 + 6; if (X > x - 60 && X < x + w + 40 && Y > y - 4 && Y < y + h + 110) smokes.set([X, Y, (0.55 + 0.45 * b.hp / b.maxHp) * (1 - 0.5 * wx.rain), b.id % 50], nk++ * 4); }
     let np = 0, ns = 0; const press = (X, Y, r, k) => { if (np < 16 && k > 0.05 && X > x - r && X < x + w + r && Y > y - r && Y < y + h + r) pushes.set([X, Y, r, k], np++ * 4); };
     if (L.grass) {       // what bends the grass: blasts, swings, then everyone's feet (only those you can see: it never gives anybody away)
       for (const b of o.fx.booms) if (b.life <= b.max && b.r > 6) press(b.x, b.y + 4, b.r * 2.4, 3 * b.life / b.max); for (const s of o.fx.slashes) press(s.x, s.y, 24 + (s.pow || 0) * 10, 2.2 * Math.max(0, 1 - s.age / 0.18));
@@ -129,7 +131,7 @@ Extra.make = V => {
     // light: the world, your fighter, what flies over them
     const light = (into, lw, lh, a, b, ax, ay, over) => {
       const u = use(P.light, into, lw, lh, { uCol: a, uGeo: b, uFeet: Tx.feet, uMineGeo: own ? Tx.mineGeo : S.none });
-      const cast = !over && into === B.world ? L.rays || 0 : 0; gl.uniform1i(u.uRays, cast); gl.uniform1i(u.uCastSteps, L.far || 0); gl.uniform1i(u.uPrizes, over ? 0 : nl); gl.uniform4fv(u.uPrize, prizes); gl.uniform1i(u.uLand, land === 'snow' ? 1 : land === 'desert' ? 2 : 0); gl.uniform1f(u.uStride, L.stride || 1); gl.uniform1f(u.uFleck, L.fleck || 0); gl.uniform1f(u.uRim, over ? 0 : (L.rim || 0) * (0.45 + 0.55 * clamp(hour, 0, 1))); gl.uniform1f(u.uAo, over ? 0 : L.ao || 0); gl.uniform3f(u.uMineAt, own ? Math.round(F.mx - MX) : 0, own ? Math.round(F.my - MY) : 0, own ? 1 : 0);
+      const cast = !over && into === B.world ? L.rays || 0 : 0; gl.uniform1i(u.uRays, cast); gl.uniform1i(u.uCastSteps, L.far || 0); gl.uniform1i(u.uPrizes, over ? 0 : nl); gl.uniform4fv(u.uPrize, prizes); gl.uniform1i(u.uLand, land === 'snow' ? 1 : land === 'desert' ? 2 : 0); gl.uniform1f(u.uStride, L.stride || 1); gl.uniform1f(u.uFleck, L.fleck || 0); gl.uniform1f(u.uRich, L.rich || 0); gl.uniform1f(u.uRim, over ? 0 : (L.rim || 0) * (0.45 + 0.55 * clamp(hour, 0, 1))); gl.uniform1f(u.uAo, over ? 0 : L.ao || 0); gl.uniform3f(u.uMineAt, own ? Math.round(F.mx - MX) : 0, own ? Math.round(F.my - MY) : 0, own ? 1 : 0);
       gl.uniform2f(u.uAt, ax, ay); gl.uniform2f(u.uFeetAt, ex - MARGIN, ey - MARGIN); gl.uniform1f(u.uT, t); gl.uniform1f(u.uSoft, 0.5); gl.uniform1i(u.uN, lights.n); gl.uniform4fv(u.uPos, lights.pos); gl.uniform4fv(u.uLit, lights.col); gl.uniform1i(u.uSteps, L.fire); gl.uniform1i(u.uSunSteps, over ? 0 : L.sun); gl.uniform1i(u.uOver, over ? 1 : 0);
       gl.uniform3fv(u.uSky, H.sky); gl.uniform3fv(u.uSun, H.sun); const n = Math.hypot(...H.dir); gl.uniform3f(u.uSunDir, H.dir[0] / n, H.dir[1] / n, H.dir[2] / n); gl.uniform3f(u.uShade, H.shade * 0.94, H.shade, H.shade * 1.1); gl.uniform1f(u.uCloud, H.cloud); gl.uniform1f(u.uRain, wx.rain); gl.uniform1f(u.uWetK, L.wet ? wx.wet : 0); gl.uniform1f(u.uBolt, wx.bolt); gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
@@ -148,7 +150,7 @@ Extra.make = V => {
     if (beam > 0.02) { S.size(Tx.beam, gw, gh, false); u = use(P.beam, B.beam, gw, gh, { uFeet: Tx.feet }); gl.uniform2f(u.uAt, x, y); gl.uniform2f(u.uFeetAt, ex - MARGIN, ey - MARGIN); const n = Math.hypot(...H.dir); gl.uniform3f(u.uSunDir, H.dir[0] / n, H.dir[1] / n, H.dir[2] / n); gl.uniform1f(u.uT, t); gl.drawArrays(gl.TRIANGLES, 0, 3); }
     // the colours of the hour: the world, then your fighter
     const grade = (into, gw2, gh2, src, ox, oy, part) => {
-      const u = use(P.grade, into, gw2, gh2, { uWorld: src, uOverT: Tx.over, uGlow: Tx.g2, uBits: Tx.bits, uBeam: Tx.beam, uGeo: sh }); gl.uniform1f(u.uRain, wx.rain); gl.uniform1f(u.uFog, wx.fog); gl.uniform1f(u.uBeamK, beam); gl.uniform3fv(u.uBeamCol, H.sun); gl.uniform3f(u.uRainCol, H.sky[0] * 1.2 + wx.bolt * 0.4, H.sky[1] * 1.25 + wx.bolt * 0.45, H.sky[2] * 1.2 + wx.bolt * 0.5); gl.uniform2f(u.uAt, x, y); gl.uniform2f(u.uSize, w, h); gl.uniform2i(u.uOff, ox, oy); gl.uniform1i(u.uPart, part); gl.uniform1f(u.uT, t);
+      const u = use(P.grade, into, gw2, gh2, { uWorld: src, uOverT: Tx.over, uGlow: Tx.g2, uBits: Tx.bits, uBeam: Tx.beam, uGeo: sh }); gl.uniform1i(u.uSmokes, nk); gl.uniform4fv(u.uSmoke, smokes); { const l = 0.30 * (H.sky[0] + H.sky[1] + H.sky[2]) / 3; gl.uniform3f(u.uSmokeCol, l + H.sky[0] * 0.24 + H.sun[0] * 0.14, l + H.sky[1] * 0.24 + H.sun[1] * 0.14, l + H.sky[2] * 0.24 + H.sun[2] * 0.14); } gl.uniform1f(u.uRain, wx.rain); gl.uniform1f(u.uFog, wx.fog); gl.uniform1f(u.uBeamK, beam); gl.uniform3fv(u.uBeamCol, H.sun); gl.uniform3f(u.uRainCol, H.sky[0] * 1.2 + wx.bolt * 0.4, H.sky[1] * 1.25 + wx.bolt * 0.45, H.sky[2] * 1.2 + wx.bolt * 0.5); gl.uniform2f(u.uAt, x, y); gl.uniform2f(u.uSize, w, h); gl.uniform2i(u.uOff, ox, oy); gl.uniform1i(u.uPart, part); gl.uniform1f(u.uT, t);
       gl.uniform1f(u.uMist, H.mist); gl.uniform3fv(u.uMistCol, H.mistCol); gl.uniform1f(u.uGlowK, H.glow); gl.uniform3fv(u.uLift, H.lift); gl.uniform3fv(u.uGain, H.gain); gl.uniform1f(u.uContrast, H.contrast); gl.uniform1f(u.uSatur, H.satur); gl.uniform1f(u.uEdge, H.edge); gl.uniform1f(u.uGrey, V.canvas.classList.contains('down') ? 1 : 0); gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
     grade(B.done, w, h, Tx.world, 0, 0, 0); if (own) grade(B.mineDone, MW, MH, Tx.mine, F.mx - MX - x, F.my - MY - y, 1);

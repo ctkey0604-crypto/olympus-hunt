@@ -57,7 +57,7 @@ void main(){
 export const LIGHT = HEAD + `
 #define MOST 28
 uniform sampler2D uCol, uGeo, uFeet; uniform vec2 uAt, uFeetAt; uniform float uT, uSoft; uniform int uN, uSteps, uSunSteps, uOver, uLand;
-uniform vec4 uPos[MOST], uLit[MOST]; uniform vec3 uSky, uSun, uSunDir, uShade; uniform float uCloud, uRain, uWetK, uBolt;
+uniform vec4 uPos[MOST], uLit[MOST]; uniform vec3 uSky, uSun, uSunDir, uShade; uniform float uCloud, uRain, uWetK, uBolt, uRich;
 layout(location=0) out vec4 oCol; layout(location=1) out vec4 oGlow;
 vec4 feet(vec2 w){ return texture(uFeet, (w - uFeetAt) * 0.5 / vec2(textureSize(uFeet, 0))) * 63.75; }
 // how much of a light at 'to' reaches 'from', past whatever stands between (0 none, 1 all)
@@ -106,6 +106,13 @@ float rings(vec2 w, float cell, float rate, float share){
   float s = 0.0; vec2 id0 = floor(w / cell); for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 id = id0 + vec2(float(i), float(j)); float n = hash(id * 1.31 + 5.7), tt = uT * rate + n * 17.0, k = fract(tt), turn = floor(tt); if (hash(id + turn * 3.7) > share) continue; vec2 c = (id + 0.15 + 0.7 * vec2(hash(id * 2.1 + turn), hash(id * 3.3 + turn * 1.7))) * cell; float d = length((w - c) * vec2(1.0, 1.7)); s = max(s, step(abs(d - k * cell * 0.62), 0.55) * (1.0 - k)); }
   return s;
 }
+// How far from the bank a spot on the water is, in pixels (16: far out). Looked for in eight directions, on the bank as it's drawn: what hangs over the water isn't a bank.
+bool bank(ivec2 s){ vec4 g = texelFetch(uGeo, s, 0); int k = int(g.b * 255.0 / 32.0 + 0.5); if (g.a < 0.5 || k == 0) return true; vec3 c = texelFetch(uCol, s, 0).rgb; return k == 3 && c.b <= c.r * 1.05; }
+float shore(ivec2 q){
+  ivec2 z = textureSize(uGeo, 0); float best = 16.0;
+  for (int i = 0; i < 8; i++) { float a = float(i) * 0.7854 + 0.2, last = 0.0; vec2 o = vec2(cos(a), sin(a)); for (int j = 1; j <= 5; j++) { float r = float(j * j) * 0.58 + 0.6; ivec2 s = q + ivec2(round(o * r)); if (r > best || s.x < 0 || s.y < 0 || s.x >= z.x || s.y >= z.y) break; if (bank(s)) { float m = (last + r) * 0.5; float lo = bank(q + ivec2(round(o * m))) ? (last + m) * 0.5 : (m + r) * 0.5; best = min(best, lo); break; } last = r; } }
+  return best;
+}
 void main(){
   ivec2 q = ivec2(gl_FragCoord.xy); vec4 c = texelFetch(uCol, q, 0); if (c.a < 0.02) { oCol = vec4(0); oGlow = vec4(0); return; }
   vec3 raw = c.rgb / max(c.a, 0.001), base = lin(raw); vec4 g = texelFetch(uGeo, q, 0); vec2 w = vec2(q) + uAt; float dith = bayer(q + ivec2(mod(uAt, 8.0)));
@@ -129,10 +136,12 @@ void main(){
   // the sun (or the moon)
   bool flat0 = kind == 0 || wet; float sun = uRays > 0 && flat0 ? sunOn(w + 0.5) : uSunSteps > 0 ? sunny(P, flat0 ? 2.0 : 10.0, uRays > 0 ? 0.5 : dith) : 1.0; if (uAo > 0.0 && flat0) sum *= 1.0 - uAo * corner(w + 0.5); float face = max(0.0, dot(N, normalize(uSunDir))); if (kind == 0) face = mix(face, normalize(uSunDir).z, 0.6);
   if (kind == 2) { sun = mix(sun, 1.0, 0.30 * smoothstep(16.0, 44.0, h)); face = face * 1.25 + 0.10; }
+  float steel = uRich > 0.0 && uOver == 0 && (kind == 4 || kind == 1) ? smoothstep(0.20, 0.08, sat) * smoothstep(0.50, 0.72, mx) : 0.0; vec3 gleams = vec3(0);      // (blades and helmets catch every light)
   float day = sun * (1.0 - cloud); sum += uSun * face * day; sum += uBolt * vec3(0.75, 0.85, 1.1) * (0.35 + 0.65 * max(0.0, dot(N, normalize(vec3(0.45, -0.2, 0.7)))));
   // the edge that looks at the sun catches it: gold round a crown at dusk
   if (uRim > 0.0 && kind != 0 && !wet && uOver == 0 && mx > 0.16) { int sx = uSunDir.x < 0.0 ? -1 : 1; ivec2 zz = textureSize(uGeo, 0); float own_ = float(q.y) + h, edge = 0.0; for (int i = 0; i < 3; i++) { ivec2 a = q + (i == 0 ? ivec2(sx * 2, 0) : i == 1 ? ivec2(sx * 2, -1) : ivec2(0, -2)); if (a.x < 0 || a.y < 0 || a.x >= zz.x || a.y >= zz.y) continue; vec4 n = texelFetch(uGeo, a, 0); if (n.a < 0.5 || n.b < 0.06 || float(a.y) + n.g * 255.0 < own_ - 5.0) edge += i == 0 ? 0.6 : 0.3; } sum += uSun * min(edge, 1.0) * uRim * sun * (1.0 - cloud) * (kind == 2 ? 0.8 : 1.0); }
   // every fire
+  if (uRich > 0.0 && kind == 2) sum += uSun * vec3(0.52, 0.72, 0.10) * pow(max(0.0, -dot(N.xy, normalize(uSunDir.xy))), 1.5) * day * 0.42;      // (the low sun comes through the leaves on the far side)
   vec3 fire = vec3(0), shine = vec3(0);
   for (int i = 0; i < uN; i++) {
     vec3 l = uPos[i].xyz; float R = uPos[i].w; vec3 d = l - P; vec2 flat_ = vec2(d.x, d.y * 1.32); float len = length(vec3(flat_, d.z * 0.8)); if (len > R) { if (!wet || abs(d.x) > 14.0 || d.y > 0.0 || -d.y > R) continue; }
@@ -142,7 +151,7 @@ void main(){
     if (uOver == 1) diff = 0.85;
     float open = uLit[i].a > 0.5 && uSteps > 0 && uOver == 0 ? reach(vec3(P.xy, P.z + 1.0), l, skip, uSteps, dith) : 1.0;
     if (wet && d.y < 2.0) { float wob = (noise(vec2(w.y * 0.5 - uT * 2.2, l.x)) - 0.5) * 7.0; float s = exp(-abs(d.x + wob) * 0.42) * max(0.0, 1.0 + d.y / (R * 0.9)); shine += uLit[i].rgb * step(dith * 0.9, s) * s * 0.55; }
-    fire += uLit[i].rgb * fall * diff * mix(0.06, 1.0, open);
+    fire += uLit[i].rgb * fall * diff * mix(0.06, 1.0, open); if (steel > 0.0) gleams += uLit[i].rgb * fall * open * pow(max(0.0, dot(N, normalize(dir + vec3(0.0, 0.0, 1.0)))), 9.0);
   }
   if (uLand == 1 && fire.r > fire.b) fire *= vec3(1.0, 1.0 + 0.55 * smoothstep(0.0, 0.5, fire.r - fire.b), 0.62);      // (on blue-white snow a red fire's light came out pink: there it's a warm orange)
   sum += fire * (kind == 4 ? 0.9 : 1.0);
@@ -150,7 +159,17 @@ void main(){
   if (kind == 4) sum = max(sum, uShade * 1.12); else sum = max(sum, uShade * 0.62);
   if (kind == 1) for (int i = 0; i < uPrizes; i++) { vec4 z = uPrize[i]; if (w.x >= z.x && w.x <= z.z && w.y >= z.y && w.y <= z.w) sum = max(sum, vec3(1.06, 1.02, 0.94)); }
   vec3 col = base * sum;
-  if (wet) { vec3 deep = base * (uSky * 0.55 + uSun * 0.18 * day); float glint = step(0.905 + dith * 0.05, noise(vec2(w.x * 0.21 + uT * 0.32, w.y * 0.75 - uT * 0.21))) * day; col = deep + base * fire * 0.35 + shine + uSun * glint * 0.42 + uSky * 0.10 * step(0.72, noise(vec2(w.x * 0.1 - uT * 0.2, w.y * 0.55 + uT * 0.12))); }
+  if (steel > 0.0) col += steel * (gleams * 0.75 + uSun * day * 0.30 * pow(max(0.0, dot(N, normalize(normalize(uSunDir) + vec3(0.0, 0.0, 1.0)))), 14.0));
+  if (uRich > 0.0) { col += fire * vec3(0.050, 0.038, 0.022) * (kind == 0 ? 1.0 : 0.6);      // (the air round a fire is warm, whatever color the ground is)
+    if (kind == 0 && uLand == 1) { float s = hash(w * 0.7311 + 3.3); if (s > 0.9955) col += (uSun * day * 1.5 + uSky * 0.35 + fire * 1.2) * pow(max(0.0, sin(uT * (0.7 + s * 90.0 - floor(s * 90.0)) + hash(w) * 40.0 + dot(uAt, vec2(0.11, 0.07)))), 10.0); } }      // snow glitters, here and there, as you go by
+  if (wet) {
+    vec3 body = base; float out_ = 16.0, foam = 0.0;
+    if (uRich > 0.0) {      // shallow and clear by the bank, deep farther out; the light in ripples on the bottom, and small waves that break along the edge
+      out_ = shore(q) + (noise(w * 0.19 + vec2(uT * 0.22, 0.0)) - 0.5) * 1.8; float low = smoothstep(15.0, 0.5, out_); vec3 clear = uLand == 1 ? vec3(0.30, 0.52, 0.62) : uLand == 2 ? vec3(0.10, 0.44, 0.40) : vec3(0.085, 0.37, 0.38);
+      body = mix(base * vec3(0.66, 0.76, 0.92), clear, floor(low * 6.0 + dith) / 6.0 * 0.78); float n1 = noise(w * vec2(0.20, 0.33) + vec2(uT * 0.34, uT * 0.20)), n2 = noise(w * vec2(0.23, 0.36) - vec2(uT * 0.27, uT * 0.31) + 9.0); body *= 1.0 + 0.55 * low * step(0.945, 1.0 - abs(n1 - n2));
+      float lap = 0.8 + 1.0 * sin(uT * 0.85 + noise(w * 0.05) * 12.0), run = 1.0 + 6.5 * (1.0 - fract(uT * 0.13 + noise(w * 0.022 + 5.0) * 1.7)); foam = max(step(out_, lap) * 0.62, step(abs(out_ - run), 0.5) * step(0.50, noise(w * vec2(0.17, 0.30) + uT * 0.08)) * 0.42 * (1.0 - run / 9.0));
+    }
+    vec3 deep = body * (uSky * 0.55 + uSun * 0.18 * day) * (1.0 + 0.35 * uRich); shine *= 1.0 + 0.4 * uRich; float glint = step(0.905 + dith * 0.05, noise(vec2(w.x * 0.21 + uT * 0.32, w.y * 0.75 - uT * 0.21))) * day; col = deep + base * fire * 0.35 + shine + uSun * glint * 0.42 + uSky * 0.10 * step(0.72, noise(vec2(w.x * 0.1 - uT * 0.2, w.y * 0.55 + uT * 0.12))); col += foam * (uSky * 0.62 + uSun * 0.40 * day + fire * 0.5); }
   if (wet || pool > 0.0) {
     float ring = uRain > 0.0 ? rings(w, 11.0, 1.5, 0.15 + 0.4 * uRain) : wet ? rings(w, 34.0, 0.32, 0.16) : 0.0; vec4 im = mirror(q, w, (noise(vec2(w.y * 0.35 - uT * 1.3, w.x * 0.05)) - 0.5) * (wet ? 3.4 : 1.6) + ring * 2.0);
     vec3 up = uSky * 0.42 + uSun * day * 0.10 + uBolt * vec3(0.5, 0.6, 0.8); vec3 lookAt = im.a > 0.5 ? im.rgb * (im.a > 1.5 ? vec3(1.3) : (uSky * 0.7 + uSun * 0.35 + fire * 0.6)) : up * vec3(0.62, 0.74, 0.86);
@@ -186,7 +205,7 @@ void main(){
 // 4. TOGETHER: the world, what flies over it, embers, glow and mist, then the colours of the hour. Still on the small picture; once for the
 // world and once for your own fighter (uPart 1), who stands at a place of their own between two of its pixels.
 export const GRADE = HEAD + `
-uniform sampler2D uWorld, uOverT, uGlow, uBits, uBeam, uGeo; uniform float uRain, uBeamK, uFog; uniform vec3 uBeamCol, uRainCol; uniform vec2 uAt, uSize; uniform ivec2 uOff; uniform int uPart; uniform float uT, uMist, uGrey, uGlowK, uSatur, uContrast, uEdge; uniform vec3 uLift, uGain, uMistCol;
+uniform sampler2D uWorld, uOverT, uGlow, uBits, uBeam, uGeo; uniform float uRain, uBeamK, uFog; uniform vec3 uBeamCol, uRainCol, uSmokeCol; uniform vec4 uSmoke[8]; uniform int uSmokes; uniform vec2 uAt, uSize; uniform ivec2 uOff; uniform int uPart; uniform float uT, uMist, uGrey, uGlowK, uSatur, uContrast, uEdge; uniform vec3 uLift, uGain, uMistCol;
 out vec4 o;
 void main(){
   ivec2 me = ivec2(gl_FragCoord.xy), q = me + uOff; vec4 m = texelFetch(uWorld, me, 0); if (m.a < 0.004) { o = vec4(0); return; } vec3 c = m.rgb / m.a; float dith = bayer(q + ivec2(mod(uAt, 8.0)));
@@ -194,6 +213,9 @@ void main(){
   float see = uPart == 1 ? 0.35 : int(texelFetch(uGeo, q, 0).b * 255.0 / 32.0 + 0.5) == 4 ? 0.35 : 1.0; bool inside = q.x >= 0 && q.y >= 0 && q.x < int(uSize.x) && q.y < int(uSize.y); vec3 gl = vec3(0);
   if (inside) { vec4 ov = texelFetch(uOverT, q, 0); c = c * (1.0 - ov.a) + ov.rgb; vec4 bits = texelFetch(uBits, q, 0); c = c * (1.0 - bits.a) + bits.rgb; vec2 gz = vec2(textureSize(uGlow, 0)) * 2.0; gl = texture(uGlow, (vec2(q) + 0.5) / gz).rgb * (uPart == 1 ? 0.5 : 1.0); c += gl * uGlowK;
     if (uBeamK > 0.0) { float b = texture(uBeam, (vec2(q) + 0.5) / (vec2(textureSize(uBeam, 0)) * 2.0)).r; b = floor(b * 9.0 + dith) / 9.0 * uBeamK; c = c * (1.0 + b * vec3(1.05, 0.80, 0.30)) + uBeamCol * b * 0.012; }
+    // smoke going up from every hearth, warm at the foot of it, torn by the wind; thin, and thinner over anybody
+    for (int i = 0; i < uSmokes; i++) { vec4 s = uSmoke[i]; vec2 w = vec2(q) + uAt; float up = s.y - w.y; if (up < 9.0 || up > 104.0) continue; float k = up / 104.0, cx = s.x + up * k * 0.42 + sin(uT * 0.6 + up * 0.05 + s.w) * k * 6.0, wide = 3.5 + up * 0.17, off = abs(w.x - cx) / wide; if (off > 1.2) continue;
+      float n = fbm(vec2((w.x - cx) * 0.105 + s.w, (w.y + uT * 19.0) * 0.068)), d = smoothstep(0.34, 0.66, n * (1.22 - off * off * 0.85)) * smoothstep(9.0, 24.0, up) * (1.0 - k) * s.z; d = floor(d * 5.0 + dith) / 5.0; c = mix(c, uSmokeCol + vec3(0.62, 0.25, 0.07) * exp(-up * 0.050) + gl * 0.7, d * 0.50 * see); }
     // rain: thin slanting streaks, two depths of them, brighter where there's firelight behind
     if (uRain > 0.0) { vec2 w = vec2(q) + uAt; for (int l = 0; l < 2; l++) { float L = float(l), wide = 7.0 + L * 4.0, x = floor(w.x + w.y * 0.22 + L * 31.0), id = floor(x / wide), n = hash(vec2(id, 7.0 + L)); if (n > 0.35 + 0.6 * uRain) continue; float col = floor(n * 977.0 - floor(n * 977.0 / wide) * wide); if (mod(x, wide) != col) continue; float per = 74.0 + n * 60.0, y = mod(w.y - uT * (330.0 + 90.0 * L) - n * 517.0, per); if (y < 7.0 + 4.0 * L) c += (uRainCol + gl * 0.7) * (0.16 + 0.05 * L) * (0.4 + y / 11.0) * see; } } }
   if (uFog > 0.0) { vec2 w = vec2(q) + uAt; float f = fbm(w * vec2(0.0052, 0.013) + vec2(uT * 0.075, 0.0)) * 0.62 + fbm(w * vec2(0.011, 0.024) - vec2(uT * 0.05, uT * 0.01)) * 0.38; f = floor(smoothstep(0.36, 0.72, f) * 8.0 + dith) / 8.0 * uFog * see; c = mix(c, uRainCol * 0.42 + gl * 0.9, f * 0.36); }

@@ -951,7 +951,7 @@ function ring() {
 // little weight and overshoot. (Once a frame: this moves it on.)
 // Sun on a blade, as it turns through the light (the Windows version).
 const SHINE = { dagger: [4, 7], sword: [4, 10], spear: [10, 13], axe: [12, 14], mace: [11, 14], scythe: [13, 15] };
-function glint(ctx, pose, p) { const v = Math.pow(Math.abs(Math.cos(pose.ang * 1.5 - 0.6)), 26); if (v < 0.25) return; const [r0, r1] = SHINE[pose.w], c = Math.cos(pose.ang), s = Math.sin(pose.ang), a0 = ctx.globalAlpha; ctx.globalAlpha = a0 * v; ctx.fillStyle = '#ffffff'; for (let r = r0; r <= r1; r++) ctx.fillRect(Math.round(p.hx + c * (r + pose.ext)), Math.round(p.hy + s * (r + pose.ext)), 1, 1); ctx.globalAlpha = a0; }
+function glint(ctx, pose, p) { if (!SHINE[pose.w]) return; const v = Math.pow(Math.abs(Math.cos(pose.ang * 1.5 - 0.6)), 26); if (v < 0.25) return; const [r0, r1] = SHINE[pose.w], c = Math.cos(pose.ang), s = Math.sin(pose.ang), a0 = ctx.globalAlpha; ctx.globalAlpha = a0 * v; ctx.fillStyle = '#ffffff'; for (let r = r0; r <= r1; r++) ctx.fillRect(Math.round(p.hx + c * (r + pose.ext)), Math.round(p.hy + s * (r + pose.ext)), 1, 1); ctx.globalAlpha = a0; }
 const TURN = 24;                                         // how quickly the body follows the aim (higher: quicker)
 function nextPose(m, f, fx, o, x, y) {
   let st = fx.pose.get(f.id);

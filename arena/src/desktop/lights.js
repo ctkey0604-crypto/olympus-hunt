@@ -25,12 +25,12 @@ export const waver = (t, s) => 0.9 + 0.055 * Math.sin(t * 7.3 + s) + 0.04 * Math
 
 const L = { n: 0, pos: new Float32Array(MOST * 4), col: new Float32Array(MOST * 4) }, all = [];
 export function findLights(m, fx, o, x0, y0, w, h, extra) {
-  all.length = 0; const t = o.time, TS = m.map.tile, cx = x0 + w / 2, cy = y0 + h / 2;
+  all.length = 0; const night = o.old ? 0 : clamp(((o.hour || 0) - 0.55) / 1.2, 0, 1), t = o.time, TS = m.map.tile, cx = x0 + w / 2, cy = y0 + h / 2;
   // x, y on the ground; up: how high it burns; r: how far it reaches; k: how strong; shade: does it throw shadows?
   const add = (x, y, up, r, col, k, shade = 1) => { if (k <= 0.01 || x + r < x0 || x - r > x0 + w || y + r < y0 || y - r > y0 + h) return; all.push({ x, y, up, r, col, k, shade, s: k * r - Math.hypot(x - cx, (y - cy) * 1.4) * 0.35 }); };
   for (const b of piecesOf(m)) {
     const sz = sizeOf(b.kind) * TS, x = b.tx * TS + sz / 2, y = b.ty * TS + sz;
-    if (b.kind === 'hearth') { const k = 0.4 + 0.6 * (b.hp / b.maxHp), hit = t - b.hitT < 0.25 ? 0.5 : 0, v = waver(t, b.id); add(x + Math.sin(t * 9 + b.id) * 0.6, y - 6, 13 + 4 * k, 78 + 74 * k, HEARTH[b.team], (1.0 + 0.75 * k) * v - hit); }
+    if (b.kind === 'hearth') { const k = 0.4 + 0.6 * (b.hp / b.maxHp), hit = t - b.hitT < 0.25 ? 0.5 : 0, v = waver(t, b.id); add(x + Math.sin(t * 9 + b.id) * 0.6, y - 6, 13 + 4 * k, (78 + 74 * k) * (1 + 0.22 * night), HEARTH[b.team], ((1.0 + 0.75 * k) * v - hit) * (1 + 0.7 * night)); }      // (the darker it gets, the more a fire is)
     else if (b.kind === 'armory') add(x + 1, y + 1, 7, 44, WARM, 0.75 * waver(t, b.id));
     else if (b.kind === 'outpost') add(x + 6, y - 4, 8, 46, HEARTH[b.team], 0.9 * waver(t * 1.3, b.id));
     else if (b.kind === 'turret') { const at = fx.lobbed.get(b.id), q = at === undefined ? 1 : clamp((t - at) / BUILDINGS.turret.every, 0, 1), wake = fx.wakes && fx.wakes.has(b.id) ? 0.7 : 0; add(x, y - 2, 40, 62 + 30 * wake, HEARTH[b.team], (0.15 + 0.7 * q * q + wake) * waver(t, b.id)); }
