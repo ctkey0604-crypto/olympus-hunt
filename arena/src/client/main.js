@@ -23,6 +23,7 @@ import { buildMenu, Settings, saveSettings, matchRules, myLevel, Dev, setDev, ho
 import { drawFolk } from './folk.js';
 import { initLobby, drawLobby, fortView, nextTip, lookChoices, playerName, drawLocker, showRoom, autoJoin, startOver, plainRules } from './lobby.js';
 import { updateGuide, guideInputs, guideOn, guideOver, Guide } from './guide.js';
+import { SAYS, newLine, lineSign } from './line.js';
 import { uiSounds, UiSaid } from './uisound.js';
 import { play, unlockAudio, setMuted, isMuted, ambience, SOUND_TEST } from './audio.js';
 import { burst as burstIn, chips, sparks, dust, smoke, embers, leaves, motes, star, stepParts, worldParts, setBudget, B as Budget, isWood, WOOD, STONE, EARTH, FIRE } from './parts.js';
@@ -276,11 +277,11 @@ function frameBody(ts) {
     if (playing) {
       const tHud = clock();
       // frames a second (counted over half a second) and, online, the ping
-      G.fpsN = (G.fpsN || 0) + 1; if (fpsMode() === 2) { const T = G.gaps || (G.gaps = []); T.push(real * 1000); if (T.length > 240) T.shift(); }
+      G.held = Math.max(G.held || 0, real); G.fpsN = (G.fpsN || 0) + 1; if (fpsMode() === 2) { const T = G.gaps || (G.gaps = []); T.push(real * 1000); if (T.length > 240) T.shift(); }
       if (G.time - (G.fpsT || 0) >= 0.5) {
         const fps = G.fps = Math.round(G.fpsN / (G.time - (G.fpsT || G.time - 0.5))); G.fpsN = 0; G.fpsT = G.time; setBudget(matchMedia('(pointer: coarse)').matches, G.paused ? 0 : fps);
         const p = Net.ping, cls = v => (v ? ` class="${v}"` : '');
-        poorLine(p);
+        poorLine();
         const T = G.gaps, low = fpsMode() === 2 && T && T.length > 20 ? T.slice().sort((a, b) => b - a)[Math.floor(T.length / 100)] : 0;
         const line = `<b${cls(fps < 30 ? 'bad' : fps < 50 ? 'weak' : '')}>${fps}</b> fps` + (low ? ` · <b>${(T.reduce((a, b) => a + b, 0) / T.length).toFixed(1)}</b> ms · slowest <b${cls(low > 34 ? 'bad' : low > 20 ? 'weak' : '')}>${low.toFixed(1)}</b>` : '') + (G.online ? ` · <b${cls(p > 200 ? 'bad' : p > 110 ? 'weak' : '')}>${p || '…'}</b> ms` : '');
         if (G.perfLine !== line) $('perf').innerHTML = G.perfLine = line;
@@ -508,12 +509,11 @@ function footsteps() {
     sfx(Land.desert && t === T.SAND ? 'stepGrass' : Land.desert && (t === T.GRASS || t === T.MEADOW || t === T.FOREST) ? 'stepSand' : Land.snow && t !== T.MARBLE && t !== T.RUBBLE ? (t === T.SAND ? 'stepStone' : t === T.DIRT ? 'stepDirt' : 'stepSnow') : STEP[t] || 'stepGrass', x, y, (mine ? 0.3 : 0.22) * (f.sprinting ? 1.4 : 1));
   }
 }
-// Online, when the connection is what's slow: a sign under the map, so nobody blames the game (or the other way round). It comes after two bad seconds and goes after four good ones.
-function poorLine(ping) {
-  const L = G.line || (G.line = { bad: 0, on: 0 }), quiet = G.online && G.play && G.play.late.length ? performance.now() / 1000 - G.play.late[G.play.late.length - 1].at : 0, late = G.online && G.play ? G.play.delay / 60 * 1000 : 0;
-  const now = !G.online || G.paused ? 0 : quiet > 0.9 ? 3 : ping > 260 || late > 185 ? 2 : ping > 170 || late > 140 ? 1 : 0;
-  L.bad = clamp(L.bad + (now ? 1 : -0.5), 0, 4); if (now === 3) L.bad = 4; if (now) L.kind = now; L.on = !G.online ? 0 : L.bad >= 4 ? L.kind : L.bad > 0 ? L.on : 0;
-  const el = $('line'); if (el.dataset.on === String(L.on)) return; el.dataset.on = L.on; el.hidden = !L.on; if (L.on) $('lineText').textContent = L.on === 3 ? 'No word from the server' : L.on === 2 ? 'Your internet is slow' : 'Your internet is uneven';
+// Online, when the connection is what's slow: a sign under the map (line.js says when).
+function poorLine() {
+  const P = G.online && !G.paused && G.play; if (!P) G.line = null; else if (!G.line) G.line = newLine();
+  const last = P && P.late.length ? P.late[P.late.length - 1].at : 0, on = P ? lineSign(G.line, { pong: Net.pong, n: Net.pongs, quiet: last ? performance.now() / 1000 - last : 0, wait: P.delay / 60 * 1000, held: G.held || 0 }) : 0; G.held = 0;
+  const el = $('line'); if (el.dataset.on === String(on)) return; el.dataset.on = on; el.hidden = !on; if (on) $('lineText').textContent = SAYS[on];
 }
 // Four times a second: what's around you, for the ears. The nearest fire, a pond, birds when it's calm, and how
 // dangerous it is for the music (only from what you can see: it never gives away someone hiding).

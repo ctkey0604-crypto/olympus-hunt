@@ -13,6 +13,10 @@ handoffs below are history.**
 3. DONE (first cut sent to Connor, 25 December; `node tools/trailer.mjs trailer.mp4`, six minutes, shots in `tools/trailer/shots.js`; the film itself isn't in the repo): The cinematic trailer: real gameplay, the whole flow of a match, as an advertisement.
 4. A second look: long walks with nobody near, Outposts and Mortars wrecked within a minute, Duos' late Armory.
 
+## 0.19.1 (built 28 December 2026, NOT live yet: it waits for Connor's yes)
+
+- **The bad connection sign is fair** (`line.js`, `node test/line_check.mjs`). Connor saw it with good internet. It came after two bad seconds, one late answer was enough, a busy computer or a server starting again counted as the internet, and it said "Your internet". Now the usual answer counts, five bad seconds, nothing while the computer itself was held up, and it says "Slow connection", "Uneven connection" or "Waiting for the server".
+
 ## 0.19.0 (LIVE since 28 December 2026, Worker 0e290f7f-756b-44e9-be14-4fe2dc2c73d0, branch `claude/hearthenfell-refine`; the way back is 0.18.2, Worker 2d04410b-508c-4d18-ba2d-1e143f31110c: `npx wrangler rollback <id>`)
 
 Connor: "autonomously finding thing to futher refine and fix on both games"; "focuse mainly on harthenfell"; "Make sure in your optimizations that you don't hinder gameplay for the desktop version. And don't be afraid to explore other ways to improve the fidelity and graphics of the desktop version".
@@ -1558,6 +1562,7 @@ scoreboard fit every screen; the team reveal and callouts feel like a real game.
 | `node test/mech_play_check.mjs` | the Golem in the real page, two phones and a laptop: pay, it stands there, walk up, get in, walk, slam, bolt, wrecked |
 | `node test/feel_check.mjs` (no browser) | landed supply crates are solid, open from beside, never plug a gap; sprinting drains slowly out of a fight, at the full rate in one |
 | `node test/party_chat_check.mjs <server>` | two friends in a party write to each other in the lobby |
+| `node test/line_check.mjs` (no browser, a moment) | the sign for a poor connection: when it shows, and that one late answer or a busy computer isn't enough |
 | `node test/lesson_check.mjs` (no browser, 30 s) | a new player's first match: enemies leave them alone, their team leaves the gap and the Armory |
 | `node test/weapon_check.mjs` (no browser) | the mace's sprint stop and splash, the scythe's reach and pull, neither in a match with an older page |
 | `node test/gather_check.mjs` (no browser) | every weapon gathers at the same speed, and a tree or rock gives exactly what it holds |
