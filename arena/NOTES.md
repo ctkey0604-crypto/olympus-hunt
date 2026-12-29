@@ -13,6 +13,11 @@ handoffs below are history.**
 3. DONE (first cut sent to Connor, 25 December; `node tools/trailer.mjs trailer.mp4`, six minutes, shots in `tools/trailer/shots.js`; the film itself isn't in the repo): The cinematic trailer: real gameplay, the whole flow of a match, as an advertisement.
 4. A second look: long walks with nobody near, Outposts and Mortars wrecked within a minute, Duos' late Armory.
 
+## In the works after 0.20.0 (NOT live)
+
+- **Less haze** (`uAirK`, shaders.js, GRADE): the firelight in the air added up where several fires burn in one fort, most in the rain: a grey veil over the walls. It levels off now, and goes easy on what stands in it.
+- **New store pictures**: `node tools/looks/store_shots.mjs <folder> <names> --n 6` (every green scene is there in the desert too), pick, then `node tools/looks/store_labels.mjs <out> name=picture.png ... --pair web.png windows.png`. The set for 0.20 waits for Connor in refine-pictures/itch-0.20/ (outside the repo).
+
 ## 0.20.0: light, fire and sound (LIVE since 29 December 2026, Worker b11edd8e-0a96-452f-8a02-aa6e8b3ef788; the way back is 0.19.2, Worker d4fc7a09-f0d6-438e-a3f0-4434944244b8: `npx wrangler rollback <id>`)
 
 
