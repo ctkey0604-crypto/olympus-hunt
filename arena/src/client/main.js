@@ -519,7 +519,7 @@ function footsteps() {
 // Online, when the connection is what's slow: a sign under the map (line.js says when).
 function poorLine() {
   const P = G.online && !G.paused && G.play; if (!P) G.line = null; else if (!G.line) G.line = newLine();
-  const last = P && P.late.length ? P.late[P.late.length - 1].at : 0, on = P ? lineSign(G.line, { pong: Net.pong, n: Net.pongs, quiet: last ? performance.now() / 1000 - last : 0, wait: P.delay / 60 * 1000, held: G.held || 0 }) : 0; G.held = 0;
+  const last = P && P.late.length ? P.late[P.late.length - 1].at : 0, on = P ? lineSign(G.line, { pong: Net.pong, n: Net.pongs, quiet: last ? performance.now() / 1000 - last : 0, ran: P.shown > 0 ? P.guessed / P.shown : 0, held: G.held || 0 }) : 0; G.held = 0; if (P) P.shown = P.guessed = 0;
   const el = $('line'); if (el.dataset.on === String(on)) return; el.dataset.on = on; el.hidden = !on; if (on) $('lineText').textContent = SAYS[on];
 }
 // Four times a second: what's around you, for the ears. The nearest fire, a pond, birds when it's calm, and how

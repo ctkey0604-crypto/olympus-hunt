@@ -7,9 +7,11 @@
 // the rules' event list (sent separately, as the "ev" of each update), and where things were last tick (px, py: each
 // phone works those out itself, to smooth movement between updates). Numbers are rounded to 1/100: plenty for drawing.
 // The map's tile grids are typed arrays; only the tiles that changed are sent.
+// Of a bot, what only the rules on the server need (how fast it's getting up to speed, when it last got tired) isn't sent either: a seventh of all there was.
 
 const SKIP_TOP = new Set(['cfg', 'map', 'events']);
 const SKIP_IN = new Set(['bot', 'prev', 'px', 'py']);
+const BOT_OWN = new Set(['wx', 'wy', 'staminaT']);         // (a person's own screen works their fighter out ahead, so a person's are sent: netplay.js)
 const GRIDS = ['tiles', 'sKind', 'sTeam', 'worn', 'prop'];   // (prop: chests and landed supply crates)
 const round = v => (typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 100) / 100 : v);
 // cooldowns count down past zero forever; below zero they all mean "ready", so they're sent as 0 (and stop changing)
@@ -21,9 +23,9 @@ function copy(v, top) {
   if (v === null || typeof v !== 'object') return round(v);
   if (ArrayBuffer.isView(v)) return undefined;                        // (grids go separately)
   if (Array.isArray(v)) return v.map(x => copy(x));
-  const o = {};
+  const o = {}, bot = v.ctrl === 'bot';
   for (const k of Object.keys(v)) {
-    if (k[0] === '_' || (top ? SKIP_TOP.has(k) : SKIP_IN.has(k))) continue;
+    if (k[0] === '_' || (top ? SKIP_TOP.has(k) : SKIP_IN.has(k)) || (bot && BOT_OWN.has(k))) continue;
     const c = k in COOL && typeof v[k] === 'number' ? Math.max(COOL[k], round(v[k])) : copy(v[k]);
     if (c !== undefined) o[k] = c;
   }

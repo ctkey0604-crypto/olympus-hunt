@@ -33,7 +33,7 @@ const clone = o => JSON.parse(JSON.stringify(o));
 export function newPlay(m, me, say) {
   const R = { m, id: me.id, say, raw: me, me: null, head: null, S: null, w: null, before: {},
     seq: 0, ack: 0, hist: [], turn: null, fresh: {}, ex: 0, ey: 0, lx: me.x, ly: me.y,
-    q: [], late: [], base: null, delay: EVERY + 0.5, T: null, t1: m.tick, at: new Map(), shots: new Map(), ghosts: [], heard: [], stuck: 0, top: undefined, early: new Map(), wide: 0 };
+    q: [], late: [], base: null, delay: EVERY + 0.5, T: null, t1: m.tick, at: new Map(), shots: new Map(), ghosts: [], heard: [], stuck: 0, top: undefined, early: new Map(), wide: 0, shown: 0, guessed: 0 };      // (shown, guessed: seconds since the sign last asked, and how many of them somebody had to be drawn where they were probably going: line.js)
   R.head = clone(strip(me)); R.S = clone(R.head);
   R.me = Object.assign({}, me);
   R.w = { cfg: m.cfg, map: m.map, phase: m.phase, time: m.time, teams: m.teams, fighters: [R.S], golems: [], drops: [], projectiles: [], fires: [], builds: {}, events: [], nextId: 1, guess: true };
@@ -179,6 +179,7 @@ export function show(R, now, dt, part) {
     const leap = R.T === null || Math.abs(want - R.T) > 30;
     if (leap) R.T = want;
     else R.T += dt * 60 + Math.max(-dt * 9, Math.min(dt * 9, want - (R.T + dt * 60)));   // (catching up or falling back, gently)
+    R.shown += dt; if (!R.q.length && R.T > R.t1 + 2) R.guessed += dt;
     const last = R.t1;
     if (R.q.length && R.T > last) {
       const was = new Map();

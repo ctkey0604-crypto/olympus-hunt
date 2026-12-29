@@ -128,7 +128,7 @@ function think(m, f) {
     }
   }
   act(m, f, b, I, dt);
-  dodgeMortar(m, f, b, I);
+  dodgeFire(m, f, b, I); dodgeMortar(m, f, b, I);
   useSpell(m, f, b, I);
   return I;
 }
@@ -182,7 +182,7 @@ function useSpell(m, f, b, I) {
     else if (hp > 0.6 && b.mode === 'raid' && b.job && b.job.kind === 'raid') { const pc = pieceAt(m, b.job.tx, b.job.ty), TS = TSZ(m), x = (b.job.tx + 0.5) * TS, y = (b.job.ty + 0.5) * TS; if (pc && pc.team !== f.team && (pc.kind === 'wall' || pc.kind === 'stone') && Math.hypot(x - f.x, y - f.y) < 60) { go = true; I.aim = angTo(f.x, f.y, x, y); } }
   }
   else if (f.spell === 'fireball') {
-    if (tgt && tgt.alive && d > 45 && d < 230 && lineClear(m.map, f.x, f.y, tgt.x, tgt.y, f.team)) { go = true; I.aim = angTo(f.x, f.y, tgt.x, tgt.y) + (rnd(m) - 0.5) * b.sk.aimErr; }
+    if (tgt && tgt.alive && d > 45 && d < 230 && lineClear(m.map, f.x, f.y, tgt.x, tgt.y, f.team)) { const T = seen(m, b, tgt), lead = (d / SPELLS.fireball.speed + SPELLS.fireball.windup) * b.sk.lead; go = true; I.aim = angTo(f.x, f.y, T.x + T.vx * lead, T.y + T.vy * lead) + (rnd(m) - 0.5) * b.sk.aimErr; }      // (where they're going, as with a bow: as well as this bot can)
     else if (b.mode === 'raid' && b.job && b.job.kind === 'raid') {
       const pc = pieceAt(m, b.job.tx, b.job.ty), TS = TSZ(m);
       if (pc && pc.team !== f.team) { const x = (b.job.tx + 0.5) * TS, y = (b.job.ty + 0.5) * TS; if (Math.hypot(x - f.x, y - f.y) < 150) { go = true; I.aim = angTo(f.x, f.y, x, y); } }
@@ -1474,6 +1474,35 @@ function dodgeMortar(m, f, b, I) {
     I.mx = Math.cos(b.outA); I.my = Math.sin(b.outA); I.sprint = f.stamina > 15; I.atk = false;
     return;
   }
+}
+// FIRE. Bots didn't know what it was: they stood in burning ground till it went out, walked into it, and watched firebombs and fireballs come. Now, as a person would: a moment after they
+// notice (better bots sooner, and more often), they get out from under what's coming; off burning ground by the shortest way that's open; and round a fire, not through it. No quicker than their eyes and hands are for everything else.
+function dodgeFire(m, f, b, I) {
+  if (f.act && f.act.type === 'man') return; const slow = b.sk.react;
+  for (const p of m.projectiles) {
+    if ((p.kind !== 'jar' && p.kind !== 'fireball') || p.team === f.team || p.s === 'ember') continue;      // (an ember only hurts Golems)
+    let x, y, reach; const falls = p.kind === 'jar' || p.high;
+    if (falls) { x = p.x + p.vx * p.life; y = p.y + p.vy * p.life; reach = (p.kind === 'jar' ? m.cfg.build.fire.radius : SPELLS.bolt.cinder.r) + f.r + 4; }
+    else { const sp = Math.hypot(p.vx, p.vy) || 1, ux = p.vx / sp, uy = p.vy / sp, on = (f.x - p.x) * ux + (f.y - p.y) * uy; if (on < 0 || on > sp * p.life + 20) continue; x = p.x + ux * on; y = p.y + uy * on; reach = f.r + 16; }      // (one that flies straight: off its line)
+    const dx = f.x - x, dy = f.y - y, d = Math.hypot(dx, dy); if (d > reach) continue;
+    if (!b.hot || b.hot.id !== p.id) b.hot = { id: p.id, t: m.time, go: rnd(m) < 0.2 + b.sk.dodge, a: d > 1.5 ? Math.atan2(dy, dx) : falls ? rnd(m) * Math.PI * 2 : Math.atan2(p.vy, p.vx) + (Math.PI / 2) * b.strafe };
+    if (!b.hot.go || m.time - b.hot.t < slow * 0.5) continue;
+    I.mx = Math.cos(b.hot.a); I.my = Math.sin(b.hot.a); I.sprint = f.stamina > 15; return;
+  }
+  let inside = false;
+  for (const fi of m.fires) {
+    if (fi.team === f.team) continue; const dx = f.x - fi.x, dy = f.y - fi.y, d = Math.hypot(dx, dy) || 0.01, edge = fi.r + f.r + 2; if (d > edge + 26) continue;
+    if (d < edge) {                                       // in it: out
+      inside = true; if (!b.burnT) b.burnT = m.time; if (m.time - b.burnT < 0.1 + slow * 0.4) continue;
+      const a0 = d > 2 ? Math.atan2(dy, dx) : b.aimA, far = edge - d + 8; let a = a0;
+      for (const o of [0, 0.7, -0.7, 1.5, -1.5, 2.4, -2.4, 3.1]) if (pathClear(m.map, f.x, f.y, f.x + Math.cos(a0 + o) * far, f.y + Math.sin(a0 + o) * far, f.r, f.team)) { a = a0 + o; break; }
+      I.mx = Math.cos(a); I.my = Math.sin(a); I.sprint = f.stamina > 15; return;
+    }
+    const l = Math.hypot(I.mx, I.my), nx = dx / d, ny = dy / d, into = I.mx * nx + I.my * ny; if (l < 0.1 || into > -0.2 * l || d + (into / l) * 26 > edge) continue;      // (beside it, and not about to walk in)
+    const side = -I.mx * ny + I.my * nx; if (b.round !== fi.id) { b.round = fi.id; b.roundS = Math.abs(side) > 0.15 * l ? Math.sign(side) : b.strafe; }
+    I.mx = (-ny * b.roundS + nx * 0.15) * l; I.my = (nx * b.roundS + ny * 0.15) * l;                   // round it, by the side it was going anyway
+  }
+  if (!inside) b.burnT = 0;
 }
 function dodgeArrows(m, f, b, I) {
   if (b.rollAt && m.time >= b.rollAt) {
