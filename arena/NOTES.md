@@ -13,6 +13,17 @@ handoffs below are history.**
 3. DONE (first cut sent to Connor, 25 December; `node tools/trailer.mjs trailer.mp4`, six minutes, shots in `tools/trailer/shots.js`; the film itself isn't in the repo): The cinematic trailer: real gameplay, the whole flow of a match, as an advertisement.
 4. A second look: long walks with nobody near, Outposts and Mortars wrecked within a minute, Duos' late Armory.
 
+## 0.19.0 (built 28 December 2026 on `claude/hearthenfell-refine`, NOT live: it waits for Connor's yes; live is 0.18.2)
+
+Connor: "autonomously finding thing to futher refine and fix on both games"; "focuse mainly on harthenfell"; "Make sure in your optimizations that you don't hinder gameplay for the desktop version. And don't be afraid to explore other ways to improve the fidelity and graphics of the desktop version".
+
+- **A first match a newcomer can follow** (`m.lesson`, set by guide.js, read by bots.js; only in a match of your own, never on the server). Played by hand it went wrong three ways: enemies with maces killed whoever was still at "Click a tree" after 80 s; "wall it in" came when teammates had long closed the fort; and "An enemy! Point and click" stayed for good once teammates had killed that enemy. Now enemies walk past the new player and leave their fort alone until the line about an enemy (270 s at most), the team leaves a gap of three tiles left of the Hearth (200 s) and the Armory (75 s: at 100 s they fell behind), the arrow points at a tree in a straight line, and the enemy is yours; if somebody else gets them another comes, three times at most. After one whole match the next is an ordinary one (`guideOver`): before, everybody played alone against bots until their team had put out a Hearth. `node test/lesson_check.mjs` (30 s): the new player fell 4 times in 8 matches before, 0 in 16 now.
+- **The 2 reads as a 2**: the digits are Brick & Coin's newer ones (`src/page/fonts/digits.css`; for Windows `node tools/fonts.mjs`).
+- **Small**: one flame in Settings (hovering looked like choosing), nothing over "Back in 5" when you fall just after a big moment, the title's words clear of the fire, the results in line, "Too far away" once and not three times.
+- **Raids on slow computers**: arm shapes are worked out once for everybody (`SHAPES`, body.js), a swinging weapon is kept as strips (`Rows`, render.js) and gets a picture only when an angle keeps coming back. 7,240 arms and weapons compared: the same to the pixel. The same staged raid, slowed six times: drawing 19.0 ms a picture before, 15.6 now (0.17.3: 9.0, with one-handed weapons). A picture at once for every angle was tried and is worse.
+- **Windows** (High and Ultra, `rich` in gfx.js): water clear by the bank and deep farther out, with small waves (`shore`, shaders.js); a Hearth lights more the darker it gets (`night`, lights.js); smoke over every Hearth; snow glitters; steel catches the light; the low sun comes through leaves. The chip takes at most 0.07 ms more. `HF_GFX.old = true` shows the light as it was. Same frame times in a raid as 0.18.2.
+- **Fixed on Windows**: the drawing broke for as long as somebody holding a bow healed or opened a chest by day (`glint` knew no bow).
+
 ## 0.18.2 (LIVE since 28 December 2026, Worker 2d04410b-508c-4d18-ba2d-1e143f31110c; the way back is 0.18.1, Worker ffed77a8-97d3-41cd-b41b-f55f347a3955: `npx wrangler rollback <id>`): it says which version you're playing
 
 Connor: "I need a way of signifying that that's a web version", and "I want the average Joe Schmo with a computer to feel really motivated to get the desktop version". In a browser the title and the lobby say Web version (`ssKind`, `ver`); on a Windows computer the lobby has one line under the challenges, "Get better graphics on Windows" (`getWin`), to the itch.io page. Not on Chromebooks, Macs or phones, which can't run it. At the top of the itch.io page since the same day: the same fort in both versions side by side (`itch-0.18/web-and-windows.png`; made with `store_shots.mjs --level 0` and without).
@@ -1546,6 +1557,7 @@ scoreboard fit every screen; the team reveal and callouts feel like a real game.
 | `node test/mech_play_check.mjs` | the Golem in the real page, two phones and a laptop: pay, it stands there, walk up, get in, walk, slam, bolt, wrecked |
 | `node test/feel_check.mjs` (no browser) | landed supply crates are solid, open from beside, never plug a gap; sprinting drains slowly out of a fight, at the full rate in one |
 | `node test/party_chat_check.mjs <server>` | two friends in a party write to each other in the lobby |
+| `node test/lesson_check.mjs` (no browser, 30 s) | a new player's first match: enemies leave them alone, their team leaves the gap and the Armory |
 | `node test/weapon_check.mjs` (no browser) | the mace's sprint stop and splash, the scythe's reach and pull, neither in a match with an older page |
 | `node test/gather_check.mjs` (no browser) | every weapon gathers at the same speed, and a tree or rock gives exactly what it holds |
 | `node test/long_check.mjs [a page]` | six minutes of a match in the real page, in 15 seconds, on a laptop and a phone: no frame may fail |
