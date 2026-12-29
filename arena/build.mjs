@@ -114,7 +114,7 @@ mkdirSync(join(HERE, 'dist'), { recursive: true });
 // artifact has only the built-in tab icon (it can't reach other files).
 writeFileSync(join(HERE, 'public', 'index.html'), page.replace('LINKS', '<link rel="manifest" href="manifest.webmanifest">\n<link rel="apple-touch-icon" href="icons/icon-180.png">'));
 writeFileSync(join(HERE, 'dist', 'artifact.html'), page.replace('LINKS\n', ''));
-const desk = `globalThis.HF_SIDE=${JSON.stringify(side).replace(/<\//g, '<\\/')};\n` + small(bundle(join(SRC, 'desktop', 'main.js'))), deskPage = page.replace('LINKS\n', '').replace(js, () => desk).replace(`<script type="text/plain" id="foleyWorker">${side}</script>\n`, '');   // the Windows version
+const desk = small(bundle(join(SRC, 'desktop', 'main.js'))) + `globalThis.HF_SIDE=${JSON.stringify(side).replace(/<\//g, '<\\/').replace(/\}\)\(\);/g, '})()\\u003b')};      // (what a helper runs: helpers.js. After the game's own code, and its end written another way, so the checks find the game's)\n`, deskPage = page.replace('LINKS\n', '').replace(js, () => desk).replace(`<script type="text/plain" id="foleyWorker">${side}</script>\n`, '');   // the Windows version
 mkdirSync(join(HERE, 'dist', 'desktop'), { recursive: true });
 writeFileSync(join(HERE, 'dist', 'desktop', 'index.html'), deskPage);
 // ... and where the Windows program finds the newest one, on the site (windows/app/update.js): packed small, with a note of which it is.

@@ -21,7 +21,7 @@ const hex = (r, g, b) => '#' + ((1 << 24) | (r << 16) | (g << 8) | b).toString(1
 const SHAPES = [0, 1, 2, 3, 4, 5, 6, 7].map(() => new WeakMap());
 export const Made = { n: 0, ms: 0, waiting: 0 };         // (for the checks: how many shapes, and how long they held up the game)
 // A picture's shape, from its pixels: how far each one is from the picture's edge says how it bulges, and its light and dark marks (bark,
-// planks, stone) press in a little. (All of it inside one function: a helper thread runs a copy of it.)
+// planks, stone) press in a little. Not on people: eyes, a mouth, the trim of a coat aren't dents, and by firelight they broke a face up into pink, grey and orange squares (Connor, 29 Dec: "artifacting for the shadowing of the characters"). (All of it inside one function: a helper thread runs a copy of it.)
 function shapePixels(px, w, h, kind, litList) {
   const lits = new Set(litList), D = new Uint8ClampedArray(w * h * 4), far = new Float32Array(w * h), lum = new Float32Array(w * h); let bottom = 0;
   const c1 = v => (v < -1 ? -1 : v > 1 ? 1 : v), pk = (nx, ny) => (Math.round((c1(nx) + 1) * 7.5) << 4) | Math.round((c1(ny) + 1) * 7.5);
@@ -29,13 +29,13 @@ function shapePixels(px, w, h, kind, litList) {
   const at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : far[y * w + x]);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (far[i]) far[i] = Math.min(far[i], at(x - 1, y) + 1, at(x, y - 1) + 1, at(x - 1, y - 1) + 1.4, at(x + 1, y - 1) + 1.4); }
   for (let y = h - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--) { const i = y * w + x; if (far[i]) far[i] = Math.min(far[i], at(x + 1, y) + 1, at(x, y + 1) + 1, at(x + 1, y + 1) + 1.4, at(x - 1, y + 1) + 1.4); }
-  const R = kind === 2 ? 11 : kind === 4 ? 5 : kind === 6 ? 7 : 3, deep = kind === 2 || kind === 6 ? 1 : 0.7;
+  const R = kind === 2 ? 11 : kind === 4 ? 5 : kind === 6 ? 7 : 3, deep = kind === 2 || kind === 6 ? 1 : 0.7, mark = kind === 4 && w * h < 1600 ? 0.12 : 1.1;
   const up = v => { const q = 1 - Math.min(v, R) / R; return R * Math.sqrt(1 - q * q); };
   const lit = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : lum[y * w + x]);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const i = y * w + x, o = i * 4; if (!far[i]) continue;
     // the slope of the bulge, then of the marks
-    let sx = (up(at(x - 1, y)) - up(at(x + 1, y))) * 0.5 * deep + (lit(x - 1, y) - lit(x + 1, y)) * 1.1, sy = (up(at(x, y - 1)) - up(at(x, y + 1))) * 0.5 * deep + (lit(x, y - 1) - lit(x, y + 1)) * 1.1;
+    let sx = (up(at(x - 1, y)) - up(at(x + 1, y))) * 0.5 * deep + (lit(x - 1, y) - lit(x + 1, y)) * mark, sy = (up(at(x, y - 1)) - up(at(x, y + 1))) * 0.5 * deep + (lit(x, y - 1) - lit(x, y + 1)) * mark;
     const n = Math.hypot(sx, sy, 1); sx /= n; sy /= n; const sz = 1 / n;
     // from the picture (which stands up, leaning back a little as you look down on it) to the ground: x across, y down the screen
     D[o] = pk(sx, sz * 0.72 + sy * 0.55); D[o + 1] = Math.min(255, bottom - y); D[o + 2] = (kind !== 7 && lits.has((px[o] << 16) | (px[o + 1] << 8) | px[o + 2]) ? 5 : kind) * 32; D[o + 3] = 255;

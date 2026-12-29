@@ -184,7 +184,7 @@ void main(){
   if (uRim > 0.0 && kind != 0 && !wet && uOver == 0 && mx > 0.16) { int sx = uSunDir.x < 0.0 ? -1 : 1; ivec2 zz = textureSize(uGeo, 0); float own_ = float(q.y) + h, edge = 0.0; for (int i = 0; i < 3; i++) { ivec2 a = q + (i == 0 ? ivec2(sx * 2, 0) : i == 1 ? ivec2(sx * 2, -1) : ivec2(0, -2)); if (a.x < 0 || a.y < 0 || a.x >= zz.x || a.y >= zz.y) continue; vec4 n = texelFetch(uGeo, a, 0); if (n.a < 0.5 || n.b < 0.06 || float(a.y) + n.g * 255.0 < own_ - 5.0) edge += i == 0 ? 0.6 : 0.3; } sum += uSun * min(edge, 1.0) * uRim * sun * (1.0 - cloud) * (kind == 2 ? 0.8 : 1.0); }
   // every fire
   if (uRich > 0.0 && kind == 2) sum += uSun * vec3(0.52, 0.72, 0.10) * pow(max(0.0, -dot(N.xy, normalize(uSunDir.xy))), 1.5) * day * 0.42;      // (the low sun comes through the leaves on the far side)
-  if (uLand == 1 && fire.r > fire.b) fire *= vec3(1.0, 1.0 + 0.55 * smoothstep(0.0, 0.5, fire.r - fire.b), 0.62);      // (on blue-white snow a red fire's light came out pink: there it's a warm orange)
+  if (uLand == 1 && fire.r > fire.b) fire *= vec3(1.0, 1.0 + 0.55 * smoothstep(0.0, 0.5, body ? (fire.r - fire.b) / max(fire.r, 0.02) : fire.r - fire.b), 0.62);      // (on blue-white snow a red fire's light came out pink: there it's a warm orange. On people by the fire's colour, not by how much of it falls on this dot: half a face went pink)
   sum += fire * (kind == 4 ? 0.9 : 1.0);
   // nobody is ever harder to see than on the web: fighters keep a floor of light under them
   if (kind == 4) sum = max(sum, uShade * 1.12); else sum = max(sum, uShade * 0.62);
