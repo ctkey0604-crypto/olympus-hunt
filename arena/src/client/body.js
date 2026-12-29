@@ -8,7 +8,7 @@
 // Each frame also says where the body's middle is (ox, for lining frames up) and where the weapon hand is.
 
 import { strideBody, armRows } from './gait.js';
-import { PAL, makeSprite, flipCanvas, solidCanvas, rotCanvas, rotPixels, spritePixels, pixelCanvas } from './art.js';
+import { PAL, makeSprite, flipCanvas, solidCanvas, rotCanvas, rotPixels, spritePixels, pixelCanvas, rgba } from './art.js';
 
 const LEGS = {
   stand: ['...ss..ss...', '...sS..sS...', '...ff..ff...'],
@@ -412,22 +412,41 @@ function cutTo(M, x, y, w, h) { const px = new Uint32Array(w * h); for (let j = 
 // An arm from the shoulder to the hand (gait.js), in this look's sleeve and skin, kept by where the elbow and hand are, in half pixels, and shared by everyone with the same sleeve and
 // skin. Its pictures: b with its dark edge, s with that edge faint (over the body), e the edge alone (under it); then the same flipped (…f) and in white for a hit (w…).
 // (Asked for four times a fighter, every frame: the key is a number, and an arm is one picture, not an edge and a filling. As text and in three goes it cost a Chromebook a third of a frame.)
-const ARMS = new Map(), CLEAR = 'rgba(0,0,0,0)';
+// (The shape of an arm is worked out once for everybody, SHAPES; who it belongs to is only colors. Each look had its own, and a raid's first minute went to working them out again.)
+const CLEAR = 'rgba(0,0,0,0)', ARMS = new Map(), SHAPES = new Map(), LETTERS = ['a', 'A', 's', 'S'];
+const css = v => '#' + [v & 255, (v >> 8) & 255, (v >> 16) & 255, v >>> 24].map(q => q.toString(16).padStart(2, '0')).join('');
+// The box it's in (x, y from the shoulder), and in it 0 nothing, 1 the edge round it, 2 and on: sleeve and skin (LETTERS); runs: the same as strips, one list for each.
+function shapeOf(ex, ey, hx, hy, far) {
+  const { rows, o } = armRows(ex, ey, hx, hy, far), w = rows[0].length + 2, h = rows.length + 2, is = new Uint8Array(w * h); let x0 = w, y0 = 1e9, x1 = 0, y1 = 0;
+  for (let j = 0; j < h - 2; j++) for (let i = 0; i < w - 2; i++) if (rows[j][i] !== '.') { const q = (j + 1) * w + i + 1; is[q] = 2 + LETTERS.indexOf(rows[j][i]); for (const n of [q - 1, q + 1, q - w, q + w]) if (!is[n]) is[n] = 1; x0 = Math.min(x0, i); y0 = Math.min(y0, j); x1 = Math.max(x1, i + 2); y1 = Math.max(y1, j + 2); }
+  const some = y1 > 0, x = some ? x0 : 0, y = some ? y0 : 0, W = some ? x1 - x + 1 : 1, H = some ? y1 - y + 1 : 1, at = new Uint8Array(W * H), runs = [[], [], [], [], [], []];
+  for (let j = 0; j < H; j++) { for (let i = 0; i < W; i++) at[j * W + i] = is[(y + j) * w + x + i]; for (let i = 0; i < W;) { const v = at[j * W + i]; let n = 1; while (i + n < W && at[j * W + i + n] === v) n++; if (v) runs[v].push(i, j, n); i += n; } }
+  return { w: W, h: H, at, runs, l: x - o - 1, lf: 2 + o - x - W, t: y - o - 1 };
+}
+// One look's arm in one shape. e, s, b, w and their flipped ones (ef ...): its pictures, made when first asked for.
+class Arm {
+  constructor(shape, look) { this.shape = shape; this.look = look; this.l = shape.l; this.lf = shape.lf; this.t = shape.t; this.wide = shape.w; this.used = {}; this.made = {}; this.pics = {}; this.drawn = {}; }
+  mix(k) { const m = this.made; return m[k] || (m[k] = this.fit(k === 's' ? 0x6b0b0d14 : k === 'w' ? 0 : 0xff0b0d14, k !== 'e')); }
+  fit(edge, fill) { const { w, h, at } = this.shape, C = this.look.px, px = new Uint32Array(w * h); for (let q = 0; q < px.length; q++) { const v = at[q]; if (v) px[q] = v === 1 ? edge : fill ? C[v] : 0; } return { w, h, px, x: 0, y: 0 }; }
+  strips(k) {
+    const had = this.drawn[k]; if (had) return had; const R = this.shape.runs, C = this.look.css, out = []; if (k !== 'w' && R[1].length) out.push([k === 's' ? '#140d0b6b' : '#140d0bff', R[1]]);
+    if (k !== 'e') for (let v = 2; v < 6; v++) if (R[v].length) out.push([k === 'w' ? '#ffffff' : C[v], R[v]]); return (this.drawn[k] = out);
+  }
+  pic(name) { const P = this.pics; return P[name] || (P[name] = timed(() => pixelCanvas(this.mix(name[0]), name.length > 1, name[0] === 'w'))); }
+}
+for (const k of ['e', 's', 'b', 'w']) for (const f of ['', 'f']) Object.defineProperty(Arm.prototype, k + f, { get() { return this.pic(k + f); } });
 function armsOf(pal) {
-  const who = pal.a + pal.A + pal.s + pal.S, P2 = { a: pal.a, A: pal.A, s: pal.s, S: pal.S }; let kept = ARMS.get(who); if (!kept) { if (ARMS.size > 90) ARMS.clear(); ARMS.set(who, kept = new Map()); }
+  const who = pal.a + pal.A + pal.s + pal.S; let kept = ARMS.get(who); if (!kept) { if (ARMS.size > 90) ARMS.clear(); ARMS.set(who, kept = new Map()); }
+  if (!kept.look) { const px = [0, 0, ...LETTERS.map(k => rgba(pal[k] || '#f0f'))]; kept.look = { px, css: px.map(css) }; }
   return (e, h, far, whole) => {                       // (whole: to the nearest whole pixel. In a swing the arm is somewhere else every picture, and to the half pixel each one was a new drawing: a raid on a school laptop ran at half the speed)
     const m = whole ? 1 : 2, ex = Math.round(e[0] * m) * 2 / m, ey = Math.round(e[1] * m) * 2 / m, hx = Math.round(h[0] * m) * 2 / m, hy = Math.round(h[1] * m) * 2 / m, key = ((((ex + 32) * 64 + ey + 32) * 64 + hx + 32) * 64 + hy + 32) * 2 + (far ? 1 : 0); let p = kept.get(key); if (p) return p; if (kept.size > 1500) kept.clear();
-    const { rows, o } = armRows(ex / 2, ey / 2, hx / 2, hy / 2, far), w = rows[0].length + 2, F = spritePixels(rows, P2, CLEAR), is = new Uint8Array(w * (rows.length + 2)), B = { x: w, y: 1e9, w: 0, h: 0 }; let x1 = 0, y1 = 0;   // (is: 1 the arm, 2 the edge round it; B: the box it's in)
-    for (let j = 0; j < rows.length; j++) for (let i = 0; i < w - 2; i++) if (rows[j][i] !== '.') { const q = (j + 1) * w + i + 1; is[q] = 1; for (const n of [q - 1, q + 1, q - w, q + w]) if (!is[n]) is[n] = 2; B.x = Math.min(B.x, i); B.y = Math.min(B.y, j); x1 = Math.max(x1, i + 2); y1 = Math.max(y1, j + 2); }
-    if (y1) { B.w = x1 - B.x + 1; B.h = y1 - B.y + 1; } else { B.x = B.y = 0; B.w = B.h = 1; }
-    const fit = (edge, fill) => { const px = new Uint32Array(B.w * B.h); for (let j = 0; j < B.h; j++) for (let i = 0; i < B.w; i++) { const q = (B.y + j) * w + B.x + i; px[j * B.w + i] = is[q] === 1 ? (fill ? F.px[q] : 0) : is[q] ? edge : 0; } return { w: B.w, h: B.h, px, x: B.x, y: B.y }; }, made = {}, drawn = {};   // (l, lf, t: where its corner goes from the shoulder, as drawn and flipped)
-    p = { l: B.x - o - 1, lf: 2 + o - B.x - B.w, t: B.y - o - 1, mix: k => made[k] || (made[k] = k === 'e' ? fit(0xff0b0d14, false) : fit(k === 's' ? 0x6b0b0d14 : 0xff0b0d14, true)), used: {}, wide: B.w,
-      strips: k => drawn[k] || (drawn[k] = stripsOf(k === 'w' ? fit(0, true) : p.mix(k), k === 'w')) }; const add = (n, edge, fill, white) => { lazy(p, n, () => pixelCanvas(fit(edge, fill), false, white), false); lazy(p, n + 'f', () => pixelCanvas(fit(edge, fill), true, white), false); }; add('b', 0xff0b0d14, true, false); add('s', 0x6b0b0d14, true, false); add('e', 0xff0b0d14, false, false); add('w', 0, true, true); kept.set(key, p); return p;
+    let S = SHAPES.get(key); if (!S) { if (SHAPES.size > 4000) SHAPES.clear(); SHAPES.set(key, S = shapeOf(ex / 2, ey / 2, hx / 2, hy / 2, far)); }
+    kept.set(key, p = new Arm(S, kept.look)); return p;
   };
 }
 // A picture as strips of one color: [color, [x, y, how long, x, y, how long, ...]], ...
 function stripsOf(M, white) { const by = new Map(); for (let y = 0; y < M.h; y++) for (let x = 0; x < M.w;) { const v = M.px[y * M.w + x]; let n = 1; while (x + n < M.w && M.px[y * M.w + x + n] === v) n++; if (v >>> 24) { const c = white ? '#ffffff' : '#' + [v & 255, (v >> 8) & 255, (v >> 16) & 255, v >>> 24].map(q => q.toString(16).padStart(2, '0')).join(''); if (!by.has(c)) by.set(c, []); by.get(c).push(x, y, n); } x += n; } return [...by]; }
-function drawStrips(ctx, strips, x, y, flip, wide) { for (const [c, L] of strips) { ctx.fillStyle = c; for (let n = 0; n < L.length; n += 3) ctx.fillRect(flip ? x + wide - L[n] - L[n + 2] : x + L[n], y + L[n + 1], L[n + 2], 1); } }
+export function drawStrips(ctx, strips, x, y, flip, wide) { for (const [c, L] of strips) { ctx.fillStyle = c; for (let n = 0; n < L.length; n += 3) ctx.fillRect(flip ? x + wide - L[n] - L[n + 2] : x + L[n], y + L[n + 1], L[n + 2], 1); } }
 // What a hand on a weapon's grip looks like over it (dress, top), at the corner x, y.
 export function putTop(ctx, u, x, y, flip) { if (Straight.on && u.used++ < 6) drawStrips(ctx, u.strips || (u.strips = stripsOf(u.M, false)), x, y, flip, u.M.w); else ctx.drawImage(flip ? u.f : u.n, x, y); }
 // Draws an arm (gait.js: elbow and hand from the shoulder B) for a fighter standing at X, Y. k: which of its pictures.
@@ -436,7 +455,7 @@ export function putTop(ctx, u, x, y, flip) { if (Straight.on && u.used++ < 6) dr
 export const Straight = { on: true };
 export function putArm(ctx, F, A, B, X, Y, flip, far, k) {
   const s = F.arm(A.e, A.h, far, true), i = Math.round(B[0]), x = flip ? X - i + s.lf : X + i + s.l, y = Y + Math.round(B[1]) + s.t, name = flip ? k + 'f' : k;
-  if (!Straight.on || (s.used[name] = (s.used[name] || 0) + 1) > 6) { ctx.drawImage(s[name], x, y); return; }
+  if (!Straight.on || (s.used[name] = (s.used[name] || 0) + 1) > 10) { ctx.drawImage(s.pic(name), x, y); return; }
   drawStrips(ctx, s.strips(k), x, y, flip, s.wide);
 }
 // Where a body bends: the rows its belt and its legs begin at. The hips go along with the chest, a pixel at most (left behind, they stuck out: Connor, 28 Dec: "with their butts sticking out").

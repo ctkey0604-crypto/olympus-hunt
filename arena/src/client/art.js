@@ -37,7 +37,7 @@ export function pixelsOf(src) {
 // A sprite's pixels, worked out in memory (one colour per character of its rows, an outline round it): far quicker than
 // a canvas call per pixel, and the picture is the same. (A fighter is about 70 frames, each also flipped and in white.)
 const RGBA = new Map(), probe = { x: null };
-function rgba(col) {
+export function rgba(col) {
   let v = RGBA.get(col);
   if (v !== undefined) return v;
   const m = /^#([0-9a-f]{6})$/i.exec(col) || /^#([0-9a-f])([0-9a-f])([0-9a-f])$/i.exec(col);

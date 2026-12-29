@@ -12,7 +12,7 @@ import { hiddenFrom, weaponOf, spellOf, manning, blinkSpot, chargeOf } from '../
 import { hearthSafe, sizeOf, isBuilding, claimOf, pieceAt } from '../shared/build.js';
 import { lerp, clamp, angDiff } from '../shared/util.js';
 import { mechSprite, mechShift, MECH_SLAM, dropSprites, spritesKept, solidCanvas, groundShadow, buildingSprite, mortarMouth, mortarFire, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, battered, PANES, hearthFlag, doorTile, doorBlock, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR, h2, pixelsOf, STARRY, mkCanvas, treeKind } from './art.js';
-import { bodyFrames, place, putArm, putTop, dress, waistOf, hipsOf, Making } from './body.js';
+import { bodyFrames, place, putArm, putTop, dress, waistOf, hipsOf, Making, Straight, drawStrips } from './body.js';
 import { Land, drawPrints, drawAir } from './land.js';
 import { B as Budget, drawParts, motes, dust, smoke, flames, bonfire, EARTH } from './parts.js';
 import { drawText, textSprite } from './font.js';
@@ -106,19 +106,24 @@ function fillPoly(ctx, pts, col) {
 // edge: which side of the handle the axe's blade is on (+1 or -1): the side it's moving toward in a swing.
 // It turns in steps of a pixel at the tip and sits on whole pixels: swaying as you walk, its edges don't crawl.
 const TURNS = 72 / (Math.PI * 2);
-// So each way it can be held (not thrust out or drawn back) is drawn once, then it's one picture instead of 15 to 60 little
-// boxes: with everyone in a fight, those were over half of all the drawing there was.
+// So each way it can be held (not drawn back) is worked out once and kept: as strips of one color, and once it has come back a few times, as one picture. (Box by box it was over half of all the
+// drawing in a fight. A picture at once, for every angle of every swing, was worse: making one costs a slow computer more than drawing the strips ten times.) What thrusts goes along by whole pixels.
 const HELD = new Map(), KIND = { dagger: 0, sword: 1, spear: 2, axe: 3, bow: 4, mace: 5, scythe: 6 };
+// Something to draw on that only remembers: rows of colors.
+class Rows { constructor(w, h) { this.w = w; this.h = h; this.fillStyle = ''; this.px = new Array(w * h).fill(''); } fillRect(x, y, w, h) { for (let j = Math.max(0, y); j < Math.min(this.h, y + h); j++) for (let i = Math.max(0, x); i < Math.min(this.w, x + w); i++) this.px[j * this.w + i] = this.fillStyle; }
+  strips() { const by = new Map(); for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w;) { const v = this.px[y * this.w + x]; let n = 1; while (x + n < this.w && this.px[y * this.w + x + n] === v) n++; if (v) { if (!by.has(v)) by.set(v, []); by.get(v).push(x, y, n); } x += n; } return [...by]; } }
 export function drawWeapon(ctx, w, r, hx, hy, a, ext, drawFrac, edge = 1) {
-  if (ext || drawFrac || ctx.globalAlpha !== 1) return drawWeaponNow(ctx, w, r, hx, hy, a, ext, drawFrac, edge);
-  const n = ((Math.round(a * TURNS) % 72) + 72) % 72, key = (KIND[w] * 8 + r) * 144 + n * 2 + (edge > 0 ? 1 : 0); let c = HELD.get(key);
+  if (drawFrac || ctx.globalAlpha !== 1) return drawWeaponNow(ctx, w, r, hx, hy, a, ext, drawFrac, edge);
+  const n = ((Math.round(a * TURNS) % 72) + 72) % 72, key = (KIND[w] * 8 + r) * 144 + n * 2 + (edge > 0 ? 1 : 0); let c = HELD.get(key); hx = Math.round(hx); hy = Math.round(hy);
   if (!c) {
-    if (HELD.size > 1200) HELD.clear();
+    if (HELD.size > 3000) HELD.clear();
     const co = Math.abs(Math.cos(n / TURNS)), si = Math.abs(Math.sin(n / TURNS)), long = w === 'scythe' ? 21 : 18, wide = w === 'scythe' ? 14 : w === 'axe' ? 10 : w === 'mace' ? 7 : 5;   // (no bigger than it has to be)
-    const W = w === 'bow' ? 11 : Math.ceil(co * long + si * wide), H = w === 'bow' ? 11 : Math.ceil(si * long + co * wide);
-    c = mkCanvas(W * 2 + 1, H * 2 + 1); drawWeaponNow(c.getContext('2d'), w, r, W, H, n / TURNS, 0, 0, edge); HELD.set(key, c);
+    const W = w === 'bow' ? 11 : Math.ceil(co * long + si * wide), H = w === 'bow' ? 11 : Math.ceil(si * long + co * wide), R = new Rows(W * 2 + 1, H * 2 + 1);
+    drawWeaponNow(R, w, r, W, H, n / TURNS, 0, 0, edge); HELD.set(key, c = { W, H, used: 0, strips: R.strips(), pic: null });
   }
-  ctx.drawImage(c, Math.round(hx) - (c.width >> 1), Math.round(hy) - (c.height >> 1));
+  if (ext && (w === 'spear' || w === 'dagger')) { hx += Math.round(Math.cos(n / TURNS) * ext); hy += Math.round(Math.sin(n / TURNS) * ext); }
+  if (Straight.on && c.used++ < 8) return drawStrips(ctx, c.strips, hx - c.W, hy - c.H, false, 0);
+  if (!c.pic) { c.pic = mkCanvas(c.W * 2 + 1, c.H * 2 + 1); drawStrips(c.pic.getContext('2d'), c.strips, 0, 0, false, 0); } ctx.drawImage(c.pic, hx - c.W, hy - c.H);
 }
 export function drawWeaponNow(ctx, w, r, hx, hy, a, ext, drawFrac, edge = 1) {
   a = Math.round(a * TURNS) / TURNS; hx = Math.round(hx); hy = Math.round(hy);
