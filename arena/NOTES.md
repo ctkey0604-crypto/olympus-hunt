@@ -13,7 +13,7 @@ handoffs below are history.**
 3. DONE (first cut sent to Connor, 25 December; `node tools/trailer.mjs trailer.mp4`, six minutes, shots in `tools/trailer/shots.js`; the film itself isn't in the repo): The cinematic trailer: real gameplay, the whole flow of a match, as an advertisement.
 4. A second look: long walks with nobody near, Outposts and Mortars wrecked within a minute, Duos' late Armory.
 
-## 0.19.1 (built 28 December 2026, NOT live yet: it waits for Connor's yes)
+## 0.19.1 (LIVE since 28 December 2026, Worker 3c07b694-ae7f-4faa-95f2-05e76c50c702; the way back is 0.19.0, Worker 0e290f7f-756b-44e9-be14-4fe2dc2c73d0: `npx wrangler rollback <id>`)
 
 - **The bad connection sign is fair** (`line.js`, `node test/line_check.mjs`). Connor saw it with good internet. It came after two bad seconds, one late answer was enough, a busy computer or a server starting again counted as the internet, and it said "Your internet". Now the usual answer counts, five bad seconds, nothing while the computer itself was held up, and it says "Slow connection", "Uneven connection" or "Waiting for the server".
 
@@ -23,7 +23,7 @@ handoffs below are history.**
   - **A blow counts where you saw them** (`sawAt`, combat.js), a fifth of a second back at most: each packet says which moment the screen was showing (`v`). `node test/hit_check.mjs`: seen 180 ms late, 32 of 32 land (16 before). A roll still saves you. Bots, your own matches and arrows are as they were.
   - Pages from before go on working with the new server. `tools/slow_line.mjs` can lose packets now (`loss`).
 
-## 0.19.0 (LIVE since 28 December 2026, Worker 0e290f7f-756b-44e9-be14-4fe2dc2c73d0, branch `claude/hearthenfell-refine`; the way back is 0.18.2, Worker 2d04410b-508c-4d18-ba2d-1e143f31110c: `npx wrangler rollback <id>`)
+## 0.19.0 (went live 28 December 2026, Worker 0e290f7f-756b-44e9-be14-4fe2dc2c73d0, branch `claude/hearthenfell-refine`; the way back is 0.18.2, Worker 2d04410b-508c-4d18-ba2d-1e143f31110c: `npx wrangler rollback <id>`)
 
 Connor: "autonomously finding thing to futher refine and fix on both games"; "focuse mainly on harthenfell"; "Make sure in your optimizations that you don't hinder gameplay for the desktop version. And don't be afraid to explore other ways to improve the fidelity and graphics of the desktop version".
 

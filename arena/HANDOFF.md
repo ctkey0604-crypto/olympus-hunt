@@ -155,7 +155,7 @@ the list, biggest difference first. For each part:
 
 - **Ask Connor before anything goes live, every time.** Every change reaches both versions.
 - In `arena/`: `node build.mjs`, then `npx wrangler deploy`. Check the live page at once. To go back: `npx wrangler rollback
-  1ecad37c-b0b1-467f-a3a2-ee5421bf39eb` (0.17.3; 0.19.0 is live since 28 December, see NOTES.md).
+  1ecad37c-b0b1-467f-a3a2-ee5421bf39eb` (0.17.3; 0.19.1 is live since 28 December, see NOTES.md).
 - A new Windows download goes on itch.io when `windows/` or what's packed in it changes: `windows/build.ps1`, then upload
   `dist/Hearthenfell-Windows.zip` under the same name.
 - Don't open windows over the screen while Connor uses the PC. The checks in `windows/test/` use a hidden desktop.
