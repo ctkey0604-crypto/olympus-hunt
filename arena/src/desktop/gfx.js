@@ -23,11 +23,11 @@ const MW = 128, MH = 112, MX = 64, MY = 84;               // (your own fighter's
 export const STEPS = [
   { name: 'Plain', says: 'The picture the web version has.' },
   { name: 'Low', says: 'Light, glow and the time of day.', fire: 0, sun: 0, wind: 0, bits: 0.12, blur: 1 },
-  { name: 'Medium', says: 'Adds real shadows, grass and trees that move, rain and puddles.', fire: 10, sun: 10, wind: 1, grass: 0.6, wet: 1, beam: 0, bits: 0.35, blur: 1, rays: 3, far: 110, stride: 1, spread: 0.055, fine: 2, fires: 1, stand: 1, rings: 1, air: 0.7, airSteps: 6 },
-  { name: 'High', says: 'Adds sunbeams, soft shadows, clear water, smoke and light on every edge.', fire: 22, sun: 20, wind: 1, grass: 0.85, wet: 1, beam: 1, bits: 0.7, blur: 2, rays: 6, far: 130, stride: 1, spread: 0.065, fine: 2, fires: 2, flame: 3.5, stand: 2, rings: 1, air: 0.85, airSteps: 10, puffs: 1, ao: 0.32, rim: 0.35, rich: 1 },
-  { name: 'Ultra', says: 'Thick grass and flowers, sun through the leaves, the softest light.', fire: 40, sun: 34, wind: 1, grass: 1.55, wet: 1, beam: 1.8, bits: 1.7, blur: 5, rays: 9, far: 132, stride: 1, spread: 0.075, fine: 2, fires: 3, flame: 4.5, stand: 4, air: 1, airSteps: 14, puffs: 1, rings: 1, ao: 0.42, rim: 1.15, fleck: 1.8, rich: 1 },
+  { name: 'Medium', says: 'Ray-traced shadows from the sun and every fire, moving grass and trees, rain and puddles.', fire: 10, sun: 10, wind: 1, grass: 0.6, wet: 1, beam: 0, bits: 0.35, blur: 1, rays: 3, far: 110, stride: 1, spread: 0.055, fine: 2, fires: 1, stand: 1, rings: 1, air: 0.7, airSteps: 6 },
+  { name: 'High', says: 'Softer shadows, sunbeams, glowing air round the fires, clear water and rolling smoke.', fire: 22, sun: 20, wind: 1, grass: 0.85, wet: 1, beam: 1, bits: 0.7, blur: 2, rays: 6, far: 130, stride: 1, spread: 0.065, fine: 2, fires: 2, flame: 3.5, stand: 2, rings: 1, air: 0.85, airSteps: 10, puffs: 1, ao: 0.32, rim: 0.35, rich: 1 },
+  { name: 'Ultra', says: 'Custom ray tracing at full strength: the softest shadows and light, thick grass, sun through the leaves.', fire: 40, sun: 34, wind: 1, grass: 1.55, wet: 1, beam: 1.8, bits: 1.7, blur: 5, rays: 9, far: 132, stride: 1, spread: 0.075, fine: 2, fires: 3, flame: 4.5, stand: 4, air: 1, airSteps: 14, puffs: 1, rings: 1, ao: 0.42, rim: 1.15, fleck: 1.8, rich: 1 },
 ];
-// What each level asks of the chip: even steps (milliseconds at 4K on an RX 6700 XT, windows/test/chip_check.mjs). Choosing by itself, the game reckons with it what the next level up would take.
+// What each level asks of the chip: even steps (milliseconds at 4K on a good card of 2021, windows/test/chip_check.mjs). Choosing by itself, the game reckons with it what the next level up would take.
 const WORK = [0, 0.8, 2.5, 4.0, 5.7];
 export const Gfx = { level: 3, hour: null, old: false,   // (old: the light as it was before 0.19, for pictures side by side)
   ok: false, why: '', lost: 0, made: Made, bits: Bits, weather: Weather };

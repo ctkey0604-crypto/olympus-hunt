@@ -100,19 +100,6 @@ float cast(vec2 w, vec3 d, float z0, float t0, float most, int steps, bool grass
   }
   return 1.0;
 }
-// the sun isn't a point: from a few places on it, so that the farther a shadow falls the softer its edge
-// (spread: how wide it is. mix_: from 0 to 1, a little different at every dot of the GROUND, so the few rays blend into one soft edge instead of steps, and it lies still as you walk)
-float sunOn(vec2 w, float mix_, float z0, float t0, int uRays){
-  vec2 f = normalize(uSunDir.xy); float up = min(uSunDir.z / length(uSunDir.xy), 1.2), sum = 0.0; up = max(up, 0.36);
-  for (int r = 0; r < uRays; r++) { float n = float(uRays), a = uRays > 1 ? ((float(r) + mix_) / n - 0.5) * 2.0 : 0.0, b = uRays > 3 ? ((float((r * 2) % uRays) + 1.0 - mix_) / n - 0.5) * 2.0 : 0.0; sum += cast(w, vec3(normalize(f + vec2(-f.y, f.x) * a * uSpread), up + b * uSpread * 0.9), z0, t0, 999.0, uCastSteps, true); }
-  return sum / float(uRays);
-}
-// THE SAME BY FIRELIGHT: whoever stands by a Hearth throws the shadow of what they are, sword and all, not a blob. A flame is wide, so close by the shadow is sharp and far off it's soft.
-float fireOn(vec2 w, vec3 l, int n, float mix_){
-  vec2 to = l.xy - w; float L = length(to); if (L < 23.0) return 1.0; vec2 side = vec2(-to.y, to.x) / L; float s = 0.0;
-  for (int r = 0; r < n; r++) { float k = n > 1 ? ((float(r) + mix_) / float(n) - 0.5) * 2.0 : 0.0; vec2 q = to + side * k * uFlame; float far = length(q); s += cast(w, vec3(q / far, (l.z + k * 1.5) / far), 0.0, 1.5, far - 21.0, int(max(0.0, far - 21.0) / uStride) + 1, false); }      // (21: the last bit is the fire's own ring of stones)
-  return s / float(n);
-}
 // where a thing meets the ground it's a little darker, all round
 float corner(vec2 w){ float s = 0.0; for (int i = 0; i < 8; i++) { float a = float(i) * 0.7854; vec2 o = vec2(cos(a), sin(a) * 0.7); vec4 n = feet(w + o * 2.5), f = feet(w + o * 5.5); s += step(6.0, n.r) * 0.6 + step(6.0, f.r) * 0.4; } return s / 8.0; }
 float sunny(vec3 from, float skip, float jit){
@@ -162,26 +149,40 @@ void main(){
   float ao = kind == 0 ? 1.0 : mix(0.82, 1.0, smoothstep(0.0, 9.0, h));
   vec3 sky = uSky * (0.80 + 0.20 * N.z) * ao; vec3 sum = sky;
   // the sun (or the moon)
-  bool flat0 = kind == 0 || wet; // (what stands gets its shadows the same way: they climb up walls and over people with the outline of whatever throws them)
-  int many = flat0 ? uRays : kind != 5 && uOver == 0 ? uStand : 0; float sun = many > 0 ? sunOn(flat0 ? w + 0.5 + sub : P.xy, dith, flat0 ? 0.0 : h, flat0 ? 1.5 : kind == 2 ? 15.0 : 10.0, many) : uSunSteps > 0 ? sunny(P, flat0 ? 2.0 : 10.0, uRays > 0 ? 0.5 : dith) : 1.0; if (uAo > 0.0 && flat0) sum *= 1.0 - uAo * corner(w + 0.5 + sub); float face = max(0.0, dot(N, normalize(uSunDir))); if (kind == 0) face = mix(face, normalize(uSunDir).z, 0.6);
-  if (kind == 2) { sun = mix(sun, 1.0, 0.30 * smoothstep(16.0, 44.0, h)); face = face * 1.25 + 0.10; }
+  bool flat0 = kind == 0 || wet;
   float steel = uRich > 0.0 && uOver == 0 && (kind == 4 || kind == 1) ? smoothstep(0.20, 0.08, sat) * smoothstep(0.50, 0.72, mx) : 0.0; vec3 gleams = vec3(0);      // (blades and helmets catch every light)
+  // ALL THE RAYS, in one place (every other place that shoots them takes the chip's compiler most of a second more, at every start). First the sun, i = -1, then every fire.
+  // Neither is a point: a few rays go to different spots of it, so the farther a shadow falls the softer its edge. Which spots differs a little from dot to dot of the GROUND (dith): the few rays blend into one soft edge, and it
+  // lies still as you walk. What stands gets its shadows the same way: they climb up walls and over people with the outline of whatever throws them. And by firelight whoever stands there throws the shadow of what they are, sword and all.
+  vec3 fire = vec3(0), shine = vec3(0); float sun = 1.0; vec2 wf = w + 0.5 + sub, sunTo = normalize(uSunDir.xy); float sunUp = max(min(uSunDir.z / length(uSunDir.xy), 1.2), 0.36); int many = flat0 ? uRays : kind != 5 && uOver == 0 ? uStand : 0;
+  for (int i = -1; i < uN; i++) {
+    bool day_ = i < 0; int j = max(i, 0); vec3 l = uPos[j].xyz; float R = uPos[j].w; vec3 d = l - P; vec2 flat_ = vec2(d.x, d.y * 1.32); float len = length(vec3(flat_, d.z * 0.8)); if (!day_ && len > R) { if (!wet || abs(d.x) > 14.0 || d.y > 0.0 || -d.y > R) continue; }
+    float fall = max(0.0, 1.0 - len / R); fall = fall * fall * (1.0 + 1.6 * exp(-len * 0.07));
+    fall = floor(fall * 15.0 + (dith - 0.5) * 0.9 + 0.5) / 15.0; if (!day_ && fall <= 0.0 && !wet) continue;
+    vec3 dir = normalize(vec3(d.xy, d.z)); float diff = kind == 0 ? 0.42 + 0.58 * max(0.0, dot(N, normalize(vec3(dir.xy, 0.75)))) : 0.12 + 0.95 * max(0.0, dot(N, dir));
+    if (uOver == 1) diff = 0.85;
+    float open = 1.0; vec2 to = l.xy - wf; float off = length(to); bool lit = !day_ && uLit[j].a > 0.5, traced = lit && uFireRays > 0 && flat0 && len > 12.0; int n = day_ ? many : traced && off >= 23.0 ? (fall * max(uLit[j].r, max(uLit[j].g, uLit[j].b)) > 0.10 ? uFireRays : 1) : 0;
+    if (n > 0) {
+      float s = 0.0, nf = float(n); vec2 side = day_ ? vec2(-sunTo.y, sunTo.x) : vec2(-to.y, to.x) / off;
+      for (int r = 0; r < n; r++) {
+        float k = n > 1 ? ((float(r) + dith) / nf - 0.5) * 2.0 : 0.0, k2 = n > 3 ? ((float((r * 2) % n) + 1.0 - dith) / nf - 0.5) * 2.0 : 0.0; vec2 q2 = day_ ? sunTo + side * k * uSpread : to + side * k * uFlame; float far = length(q2), most = day_ ? 999.0 : far - 21.0;      // (21: the last bit is the fire's own ring of stones)
+        s += cast(day_ && !flat0 ? P.xy : wf, vec3(q2 / far, day_ ? sunUp + k2 * uSpread * 0.9 : (l.z + k * 1.5) / far), day_ && !flat0 ? h : 0.0, !day_ || flat0 ? 1.5 : kind == 2 ? 15.0 : 10.0, most, day_ ? uCastSteps : int(max(0.0, most) / uStride) + 1, day_);
+      }
+      open = s / nf;
+    } else if (day_) open = uSunSteps > 0 ? sunny(P, flat0 ? 2.0 : 10.0, uRays > 0 ? 0.5 : dith) : 1.0;
+    else if (lit && !traced && uSteps > 0 && uOver == 0) open = reach(vec3(P.xy, P.z + 1.0), l, skip, uSteps, dith);
+    if (day_) { sun = open; continue; }
+    if (wet && d.y < 2.0) { float wob = (noise(vec2(w.y * 0.5 - uT * 2.2, l.x)) - 0.5) * 7.0; float s = exp(-abs(d.x + wob) * 0.42) * max(0.0, 1.0 + d.y / (R * 0.9)); shine += uLit[i].rgb * step(dith * 0.9, s) * s * 0.55; }
+    fire += uLit[i].rgb * fall * diff * mix(0.06, 1.0, open); if (steel > 0.0) gleams += uLit[i].rgb * fall * open * pow(max(0.0, dot(N, normalize(dir + vec3(0.0, 0.0, 1.0)))), 9.0);
+  }
+  // the sun (or the moon)
+   if (uAo > 0.0 && flat0) sum *= 1.0 - uAo * corner(w + 0.5 + sub); float face = max(0.0, dot(N, normalize(uSunDir))); if (kind == 0) face = mix(face, normalize(uSunDir).z, 0.6);
+  if (kind == 2) { sun = mix(sun, 1.0, 0.30 * smoothstep(16.0, 44.0, h)); face = face * 1.25 + 0.10; }
   float day = sun * (1.0 - cloud); sum += uSun * face * day; sum += uBolt * vec3(0.75, 0.85, 1.1) * (0.35 + 0.65 * max(0.0, dot(N, normalize(vec3(0.45, -0.2, 0.7)))));
   // the edge that looks at the sun catches it: gold round a crown at dusk
   if (uRim > 0.0 && kind != 0 && !wet && uOver == 0 && mx > 0.16) { int sx = uSunDir.x < 0.0 ? -1 : 1; ivec2 zz = textureSize(uGeo, 0); float own_ = float(q.y) + h, edge = 0.0; for (int i = 0; i < 3; i++) { ivec2 a = q + (i == 0 ? ivec2(sx * 2, 0) : i == 1 ? ivec2(sx * 2, -1) : ivec2(0, -2)); if (a.x < 0 || a.y < 0 || a.x >= zz.x || a.y >= zz.y) continue; vec4 n = texelFetch(uGeo, a, 0); if (n.a < 0.5 || n.b < 0.06 || float(a.y) + n.g * 255.0 < own_ - 5.0) edge += i == 0 ? 0.6 : 0.3; } sum += uSun * min(edge, 1.0) * uRim * sun * (1.0 - cloud) * (kind == 2 ? 0.8 : 1.0); }
   // every fire
   if (uRich > 0.0 && kind == 2) sum += uSun * vec3(0.52, 0.72, 0.10) * pow(max(0.0, -dot(N.xy, normalize(uSunDir.xy))), 1.5) * day * 0.42;      // (the low sun comes through the leaves on the far side)
-  vec3 fire = vec3(0), shine = vec3(0);
-  for (int i = 0; i < uN; i++) {
-    vec3 l = uPos[i].xyz; float R = uPos[i].w; vec3 d = l - P; vec2 flat_ = vec2(d.x, d.y * 1.32); float len = length(vec3(flat_, d.z * 0.8)); if (len > R) { if (!wet || abs(d.x) > 14.0 || d.y > 0.0 || -d.y > R) continue; }
-    float fall = max(0.0, 1.0 - len / R); fall = fall * fall * (1.0 + 1.6 * exp(-len * 0.07));
-    fall = floor(fall * 15.0 + (dith - 0.5) * 0.9 + 0.5) / 15.0; if (fall <= 0.0 && !wet) continue;
-    vec3 dir = normalize(vec3(d.xy, d.z)); float diff = kind == 0 ? 0.42 + 0.58 * max(0.0, dot(N, normalize(vec3(dir.xy, 0.75)))) : 0.12 + 0.95 * max(0.0, dot(N, dir));
-    if (uOver == 1) diff = 0.85;
-    float open = uLit[i].a > 0.5 && uFireRays > 0 && flat0 && len > 12.0 ? fireOn(w + 0.5 + sub, l, fall * max(uLit[i].r, max(uLit[i].g, uLit[i].b)) > 0.10 ? uFireRays : 1, dith) : uLit[i].a > 0.5 && uSteps > 0 && uOver == 0 ? reach(vec3(P.xy, P.z + 1.0), l, skip, uSteps, dith) : 1.0;
-    if (wet && d.y < 2.0) { float wob = (noise(vec2(w.y * 0.5 - uT * 2.2, l.x)) - 0.5) * 7.0; float s = exp(-abs(d.x + wob) * 0.42) * max(0.0, 1.0 + d.y / (R * 0.9)); shine += uLit[i].rgb * step(dith * 0.9, s) * s * 0.55; }
-    fire += uLit[i].rgb * fall * diff * mix(0.06, 1.0, open); if (steel > 0.0) gleams += uLit[i].rgb * fall * open * pow(max(0.0, dot(N, normalize(dir + vec3(0.0, 0.0, 1.0)))), 9.0);
-  }
   if (uLand == 1 && fire.r > fire.b) fire *= vec3(1.0, 1.0 + 0.55 * smoothstep(0.0, 0.5, fire.r - fire.b), 0.62);      // (on blue-white snow a red fire's light came out pink: there it's a warm orange)
   sum += fire * (kind == 4 ? 0.9 : 1.0);
   // nobody is ever harder to see than on the web: fighters keep a floor of light under them

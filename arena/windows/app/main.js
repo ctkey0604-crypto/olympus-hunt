@@ -32,9 +32,9 @@ const title = 'Hearthenfell';
 if (!opt('test', '') && !args.includes('--again') && !alone('Hearthenfell.InspiraPixel.Program')) { bringUp(title); process.exit(0); }   // (already open: that one comes to the front)
 const [sw, sh] = opt('size', '0x0').split('x').map(Number), W = openWindow(title, sw ? { full: false, w: sw, h: sh, bare: !!opt('test', ''), scale: opt('test', '') ? +opt('scale', 0) : 0 } : {});   // (scale: a check says how large the menus are, or they'd be as this computer's screen has them)
 const C = openChip(), S = openScreen(C, W.hwnd, W.w || 1, W.h || 1);
-try { const kept = path.join(folder, 'bin', 'chip.bin'); if (sea.isSea()) unpack(asset('chip')); else if (fs.existsSync(kept)) unpack(fs.readFileSync(kept)); } catch (e) { /* they're made again */ }
+try { const kept = path.join(folder, 'bin', 'chip.bin'); if (sea.isSea()) unpack(asset('chip')); if (fs.existsSync(kept)) unpack(fs.readFileSync(kept)); } catch (e) { /* they're made again */ }
 function unpack(b) { let p = 0; while (p < b.length) { const k = b.toString('latin1', p, p + 24), n = b.readUInt32LE(p + 24); const m = Buffer.from(new ArrayBuffer(n)); b.copy(m, 0, p + 28, p + 28 + n); Ready.map.set(k, m); p += 28 + n; } }
-const pack = () => Buffer.concat([...Ready.map].flatMap(([k, v]) => { const h = Buffer.alloc(28); h.write(k, 'latin1'); h.writeUInt32LE(v.length, 24); return [h, v]; }));
+const pack = () => Buffer.concat([...Ready.map].filter(([k]) => Ready.used.has(k)).flatMap(([k, v]) => { const h = Buffer.alloc(28); h.write(k, 'latin1'); h.writeUInt32LE(v.length, 24); return [h, v]; }));
 Fonts.list = JSON.parse(asset('fonts', path.join(HERE, 'fonts.json')).toString()); Fonts.system = borrowed; openPaint(C);
 
 const store = openStore(path.join(folder, 'save.json')); let quit = false, up = null; const again_ = path.join(folder, 'again.json');
@@ -51,7 +51,8 @@ let lw = W.w, lh = W.h, ld = W.dpr, focus = W.focus, small = W.small;
 // The game comes from the site, so it gets a page's powers and no more: it can draw, play sound and talk to the server, not touch files or start programs.
 if (sea.isSea()) for (const k of ['process', 'require', 'module', 'exports', 'global']) delete globalThis[k];   // (process is the way to files and programs. Buffer and setImmediate stay: Node's own fetch needs them, and they reach nothing)
 try { vm.runInThisContext(code, { filename: 'hearthenfell.js' }); } catch (e) { note(e); if (Update.from === 'the site') { giveUp(folder); setTimeout(beginAgain, 50); } else if (sea.isSea()) tellUser('Hearthenfell couldn’t start.\n\n' + e.message, title); }
-if (!sea.isSea() && Ready.made) { try { fs.mkdirSync(path.join(folder, 'bin'), { recursive: true }); setTimeout(() => fs.writeFileSync(path.join(folder, 'bin', 'chip.bin'), pack()), 4000); } catch (e) { /* next time, then */ } }
+// (What this start had to get ready for the chip is kept, in the finished program too: an update brings new light, and it took a second or two at every start after it, not only the first.)
+if (Ready.made) { try { fs.mkdirSync(path.join(folder, 'bin'), { recursive: true }); setTimeout(() => { try { fs.writeFileSync(path.join(folder, 'bin', 'chip.bin'), pack()); } catch (e) { /* next time, then */ } }, 4000); } catch (e) { /* next time, then */ } }
 App.pack = pack; setTimeout(() => itWorks(folder), 8000).unref();
 if (!opt('page', '')) up = keepUp({ site, folder, own, tell: m => env.tell(m), every: opt('test', '') ? 3 : 20 * 60, note });
 
