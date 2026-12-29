@@ -21,7 +21,7 @@ Connor (29 Dec): "further improve server performance on spotty internet and in g
 - Measured, before and now: line dead for good 7.8 s and loaded again, 0.8 s; cut off at once 0.5 s and loaded again, not noticeable; nothing at all for 3.3 s, 6.3 s, 3.6 s; 0.7 s of nothing, 1.5 s, 0.8 s. An old page on the new server, and a new page on an old one, do as the old did (tried).
 - **A blip slows nothing down afterwards**: what comes after a silence no longer counts as the usual lateness (`hear`, netplay.js), so others are shown 73 ms late again at once, not 207 for 8 s. A second line is opened after one uneven second, not two.
 - **The server** works out what changed in one walk (`follow`, net.js) with no copy of the whole match, and compares the map four bytes at a time: 0.89 ms for every 50, was 1.36. `net_check` holds it against the old way.
-- Test: `test/spotty_check.mjs` (needs the local server): a line on this computer that breaks on purpose, four ways. With `https://olympushunt.com` it does the same to the live server, in a match of its own. Before blaming the game or the server for a bad line, ping the router and the outside side by side.
+- Test: `test/spotty_check.mjs` (needs the local server): a line on this computer that breaks on purpose, four ways. The server's end of it, also on the live server, in a private room: `node test/freshline_check.mjs https://olympushunt.com` (passed after the deploy). Before blaming the game or the server for a bad line, ping the router and the outside side by side.
 
 ## 0.21.0: faster on Windows, real rain (went live 29 December 2026, Worker 0159c8bc-fb02-4284-bde0-a90891fa44a1; the way back is 0.20.0, Worker b11edd8e-0a96-452f-8a02-aa6e8b3ef788: `npx wrangler rollback <id>`)
 
