@@ -45,6 +45,7 @@ const itchArt = (kind) => {
     const X0 = left ? cx - 30 : Math.round(cx - w / 2), Y0 = base - y1, P = 5, img = (dx, dy, col) => { g.fillStyle = col; for (let b = y0; b <= y1; b++) { let s = -1; for (let a = 0; a <= t.width; a++) { const v = on(a, b); if (v && s < 0) s = a; if (!v && s >= 0) { g.fillRect(X0 + s + dx, Y0 + b + dy, a - s, 1); s = -1; } } } };
     for (let a = -2; a <= 2; a++) for (let b = -2; b <= 3; b++) img(a * P * 0.6, b * P * 0.6 + (b > 0 ? P : 0), '#140d0b'); img(0, P * 0.9, '#6b2412'); for (let b = y0; b <= y1; b++) { const k = (b - y0) / (y1 - y0); g.fillStyle = k < 0.14 ? '#fff3c4' : k < 0.40 ? '#ffd463' : k < 0.66 ? '#f0a24a' : k < 0.88 ? '#e07a35' : '#b9501f'; let s = -1; for (let a = 0; a <= t.width; a++) { const v = on(a, b); if (v && s < 0) s = a; if (!v && s >= 0) { g.fillRect(X0 + s, Y0 + b, a - s, 1); s = -1; } } } };
   if (kind === 'gods' || kind.startsWith('head:')) throw new Error('see itchStrip');
+  if (kind === 'scene') return out;      // (without the name, for InspiraPixel's own page)
   if (cover) { name('OLYMPUS', 176, 315, 150); name('HUNT', 176, 315, 262); } else { name('OLYMPUS', 142, 82, 130, true); name('HUNT', 142, 82, 226, true); }
   return out;
 };
