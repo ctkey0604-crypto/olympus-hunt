@@ -930,7 +930,7 @@ body:has(#setBox:not([hidden])) .lobby,body:has(#setBox:not([hidden])) #spots,bo
 #crBtns button:not(.big){box-shadow:none!important;min-height:0}
 .pause .hint{max-width:420px}
 /* the title stands over the trees, the fire burns under it */
-#startScreen.title{place-items:start center}#startScreen.title .ss-title{margin-top:7vh;height:78vh;grid-template-rows:auto auto auto minmax(0,1fr)}#startScreen .ss-tap{align-self:end;margin:0}
+#startScreen.title{place-items:start center}#startScreen.title .ss-title{margin-top:7vh;height:78vh;grid-template-rows:auto auto auto auto minmax(0,1fr)}#startScreen .ss-tap{align-self:end;margin:0;grid-row:5}
 #acBox[data-view=create]{gap:9px}#acBox[data-view=create] form{gap:8px}#acBox[data-view=create] input{padding:7px 12px}#acBox[data-view=create] .ac-msg{min-height:0}
 /* ================ the tutorial's line, under the scores ================ */
 #guide{position:absolute;left:50%;top:82px;translate:-50% 0;display:grid;justify-items:center;gap:8px;width:max-content;max-width:90vw;pointer-events:none;animation:lineIn .3s ease-out}#guide[hidden]{display:none}
@@ -957,3 +957,5 @@ img.wp{image-rendering:pixelated;width:var(--w5,19px);height:var(--w5,19px)}#fee
 :is(#weaponPick,#armoryPick) button img{width:var(--w3,46px)!important;height:var(--w3,46px)!important;image-rendering:pixelated}
 body.touch{--w1:var(--t1);--w2:var(--t2);--w3:var(--t3);--w5:var(--t5)}
 #ver,.ver,#startScreen p,#road span,#buildPieces b,#buildPieces .nm,#boardTeams i,#boardTeams em,#hud #perf,#hud #perf b{text-shadow:var(--edge1)}
+#getWin{font-size:15px;line-height:1.2;color:var(--gold);text-decoration:underline;text-underline-offset:4px;padding:4px 0;text-shadow:var(--edge1)}#getWin[hidden]{display:none}#getWin:hover{color:#fff6dc}
+.ss-kind{margin:calc(var(--u)*1.2) 0 0;font-size:clamp(17px,calc(var(--u)*2.9),52px);line-height:1;color:var(--gold)}.ss-kind[hidden]{display:none}#startScreen.leaving .ss-kind{opacity:0;transition:opacity .18s}

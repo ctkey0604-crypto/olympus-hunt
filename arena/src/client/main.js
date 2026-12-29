@@ -1023,6 +1023,11 @@ function boot() {
   buildMenu(startMatch);
   // developer mode (the Playtest panel): ?dev=1, or five quick taps on the version number
   setDev(Dev.on);
+  // In a browser it says so, on the title and in the lobby; and on a Windows computer, where to get the version with its own graphics (Connor, 28 Dec). Nowhere else: a school Chromebook can't run it.
+  if (!inApp && !globalThis.HF_NATIVE) {
+    $('ssKind').hidden = false; $('ver').textContent = 'Web version · ' + $('ver').textContent;
+    const win = $('getWin'); win.hidden = !/Windows NT/.test(navigator.userAgent); if (ITCH) win.href += '/purchase';   // (from itch.io's own page: straight to buying it, they've just seen the page)
+  }
   let verTaps = [];
   $('ver').addEventListener('click', () => {
     const now = performance.now(); verTaps = verTaps.filter(t => now - t < 2500); verTaps.push(now);

@@ -13,6 +13,10 @@ handoffs below are history.**
 3. DONE (first cut sent to Connor, 25 December; `node tools/trailer.mjs trailer.mp4`, six minutes, shots in `tools/trailer/shots.js`; the film itself isn't in the repo): The cinematic trailer: real gameplay, the whole flow of a match, as an advertisement.
 4. A second look: long walks with nobody near, Outposts and Mortars wrecked within a minute, Duos' late Armory.
 
+## 0.18.2 (built 28 December 2026, NOT live yet: ask Connor): it says which version you're playing
+
+Connor: "I need a way of signifying that that's a web version", and "I want the average Joe Schmo with a computer to feel really motivated to get the desktop version". In a browser the title and the lobby say Web version (`ssKind`, `ver`); on a Windows computer the lobby has one line under the challenges, "Get better graphics on Windows" (`getWin`), to the itch.io page. Not on Chromebooks, Macs or phones, which can't run it. The itch.io page opens with the same fort in both versions side by side (`itch-0.18/web-and-windows.png`; made with `store_shots.mjs --level 0` and without).
+
 ## 0.18.1 (LIVE since 28 December 2026, Worker ffed77a8-97d3-41cd-b41b-f55f347a3955; the way back is 0.18.0, Worker 958762d2-0c0f-46f0-b75b-118a57e5baaa: `npx wrangler rollback <id>`): the letters on a phone
 
 Connor, on their phone: "weird artifacting for the shadows of the characters in the UI", most of all in the match. The dark edge round words is copies of each letter moved outward; at 2 pixels on letters whose strokes are about 1 thick it fell apart into dots and combs (41 kinds of words on a phone, 26 on a tablet, 5 or 6 tiny ones on laptops). Small words have a thinner edge now (`--edge1`, `--ow1`), and on phones and tablets every word has. New check: `node test/edge_check.mjs` (about 60 s).
