@@ -389,7 +389,7 @@ function framesOf(look) {
     h: look.hair[0], H: look.hair[1], s: look.skin[0], S: look.skin[1], a: look.tunic[0], A: look.tunic[1], t: look.trim || '#5a3a22', f: '#7a5232', k: look.eyes || '#1a1210',
     u: hp.u || own[0], U: hp.U || own[1], v: hp.v || own[0], V: own[1], q: hp.q || '#ffffff',
   });
-  const out = { arm: armsOf(pal), skin: [pal.s, pal.S], hand: spritePixels(['S'], pal, CLEAR).px[4] };
+  const out = { arm: armsOf(pal), skin: [pal.s, pal.S], cloth: [pal.a, pal.A], hand: spritePixels(['S'], pal, CLEAR).px[4] };
   for (const [name, D] of [['side', SIDE], ['front', FRONT], ['back', BACK], ['fdiag', FDIAG], ['bdiag', BDIAG]]) {
     out[name] = {};
     for (const [k, def] of Object.entries(D)) out[name][k] = frame(styled(def, name, look.style, look.body, hat), pal, name, !/^(walk|run|pant)/.test(k));
@@ -439,7 +439,7 @@ function armsOf(pal) {
   const who = pal.a + pal.A + pal.s + pal.S; let kept = ARMS.get(who); if (!kept) { if (ARMS.size > 90) ARMS.clear(); ARMS.set(who, kept = new Map()); }
   if (!kept.look) { const px = [0, 0, ...LETTERS.map(k => rgba(pal[k] || '#f0f'))]; kept.look = { px, css: px.map(css) }; }
   return (e, h, far, whole) => {                       // (whole: to the nearest whole pixel. In a swing the arm is somewhere else every picture, and to the half pixel each one was a new drawing: a raid on a school laptop ran at half the speed)
-    const m = whole ? 1 : 2, ex = Math.round(e[0] * m) * 2 / m, ey = Math.round(e[1] * m) * 2 / m, hx = Math.round(h[0] * m) * 2 / m, hy = Math.round(h[1] * m) * 2 / m, key = ((((ex + 32) * 64 + ey + 32) * 64 + hx + 32) * 64 + hy + 32) * 2 + (far ? 1 : 0); let p = kept.get(key); if (p) return p; if (kept.size > 1500) kept.clear();
+    const m = whole ? 1 : 2, ex = Math.round(e[0] * m) * 2 / m, ey = Math.round(e[1] * m) * 2 / m, hx = Math.round(h[0] * m) * 2 / m, hy = Math.round(h[1] * m) * 2 / m, key = ((((ex + 32) * 64 + ey + 32) * 64 + hx + 32) * 64 + hy + 32) * 8 + (+far || 0); let p = kept.get(key); if (p) return p; if (kept.size > 1500) kept.clear();
     let S = SHAPES.get(key); if (!S) { if (SHAPES.size > 4000) SHAPES.clear(); SHAPES.set(key, S = shapeOf(ex / 2, ey / 2, hx / 2, hy / 2, far)); }
     kept.set(key, p = new Arm(S, kept.look)); return p;
   };

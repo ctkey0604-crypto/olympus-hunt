@@ -29,7 +29,7 @@ const OWN = new Set(['roll', 'swing', 'swap', 'draw', 'shoot', 'throw', 'cast', 
 
 const clone = o => JSON.parse(JSON.stringify(o));
 
-// A match the server just sent. say(e): something happened. me: your fighter in it.
+// A match the server just sent. say(e, late): something happened (late: a while ago, and you missed it). me: your fighter in it.
 export function newPlay(m, me, say) {
   const R = { m, id: me.id, say, raw: me, me: null, head: null, S: null, w: null, before: {},
     seq: 0, ack: 0, hist: [], turn: null, fresh: {}, ex: 0, ey: 0, lx: me.x, ly: me.y,
@@ -59,7 +59,7 @@ export function hear(R, d, now) {
   // How late is it, next to the quickest of the last few seconds? Nearly all of them should be in time to be shown.
   const a = now * 60 - d.tick;
   // What comes after a silence is late once, not as a habit: no delay we'd allow could hide it, so it doesn't count (one blip of 0.7 s used to show everybody a fifth of a second late for the next 8 s). Unless it stays that way.
-  if (R.late.length && (a - R.base > 20 || (a - R.base > 3 && now - (R.burst || -9) < 0.15))) { if (a - R.base > 20) R.burst = now; if (!R.odd) R.odd = now; if (now - R.odd < 1.5) { R.q.push(d); while (R.q.length > 40) play(R, R.q.shift()); return; } R.late.length = 0; } R.odd = 0;
+  if (R.late.length && (a - R.base > 20 || (a - R.base > 3 && now - (R.burst || -9) < 0.15))) { if (a - R.base > 20) R.burst = now; if (!R.odd) R.odd = now; if (now - R.odd < 1.5) { R.q.push(d); while (R.q.length > 40) play(R, R.q.shift(), now * 60 - R.base - R.delay); return; } R.late.length = 0; } R.odd = 0;
   R.late.push({ at: now, a });
   while (R.late.length && now - R.late[0].at > 8) R.late.shift();
   const all = R.late.map(l => l.a).sort((x, y) => x - y);
@@ -67,7 +67,7 @@ export function hear(R, d, now) {
   const want = EVERY + 0.4 + Math.min(LATE_MAX, all[Math.floor((all.length - 1) * 0.95)] - all[0]);
   R.delay += (want - R.delay) * (want > R.delay ? 0.5 : 0.03);   // (more at once, less slowly)
   R.q.push(d);
-  while (R.q.length > 40) play(R, R.q.shift());                // (a tab in the background: nothing is drawn, so nothing waits)
+  while (R.q.length > 40) play(R, R.q.shift(), now * 60 - R.base - R.delay);                // (a tab in the background: nothing is drawn, so nothing waits)
   // Your own fighter: the newest there is, with the buttons the server hasn't got to yet played again on top.
   for (const op of d.ops) if (op[0][0] === 'fighters' && op[0][1] === '#' + R.id) apply(R, [[['head', ...op[0].slice(2)], ...clone(op.slice(1))]]);
   const ack = d.acks ? d.acks[R.id] : undefined;
@@ -131,8 +131,11 @@ export function press(R, read, send) {
 export function rest(R, send) { R.seq += 2; R.turn = null; send({ t: 'in', i: { mx: 0, my: 0, atk: false, use: false, sprint: false }, s: R.seq, n: 2 }); }
 
 // ---- the match moves on to the next update ----
-function play(R, d) {
-  const m = R.m;
+// now: the moment everybody is shown at. What happened longer before it than LATE was missed (the internet was gone, or the page was in the background): say is told, so it changes what it changes, but
+// isn't played as if it happened now. (After 3 s of nothing up to 38 swings, bursts and falling trees went off in one picture, some 2.4 s old, where nobody was any more: Connor, 30 Dec, "random effects appearing".)
+const LATE = 20;
+function play(R, d, now = R.T) {
+  const m = R.m, late = now !== null && now - d.tick > LATE;
   swap(R, R.me, R.raw);                                        // (updates change the server's copy, never yours)
   apply(m, d.ops); applyGrids(m, d.g);
   R.raw = m.fighters.find(f => f.id === R.id) || R.raw;
@@ -159,7 +162,7 @@ function play(R, d) {
   R.heard = R.heard.filter(h => R.w.time - h.T < 2);
   for (const e of m.events) {
     if (e.id === R.id && OWN.has(e.type)) { const i = R.heard.findIndex(h => h.type === e.type); if (i >= 0) { R.heard.splice(i, 1); continue; } }
-    R.say(e);
+    R.say(e, late);
   }
 }
 // Where someone is at tick T, going by the last two updates.

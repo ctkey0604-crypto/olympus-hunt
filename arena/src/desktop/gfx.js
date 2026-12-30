@@ -133,7 +133,7 @@ Extra.make = V => {
     let np = 0, ns = 0; const press = (X, Y, r, k) => { if (np < 16 && k > 0.05 && X > x - r && X < x + w + r && Y > y - r && Y < y + h + r) pushes.set([X, Y, r, k], np++ * 4); };
     if (L.grass) {       // what bends the grass: blasts, swings, then everyone's feet (only those you can see: it never gives anybody away)
       for (const b of o.fx.booms) if (b.life <= b.max && b.r > 6) press(b.x, b.y + 4, b.r * 2.4, 3 * b.life / b.max); for (const s of o.fx.slashes) press(s.x, s.y, 24 + (s.pow || 0) * 10, 2.2 * Math.max(0, 1 - s.age / 0.18));
-      for (const f of m.fighters) if (f.alive && !f.inBush && !(o.viewer && hiddenFrom(m, f, o.viewer))) { const st = o.fx.pose.get(f.id); press(st && st.x !== undefined ? st.x : f.x, st && st.y !== undefined ? st.y : f.y, f.mech ? 17 : 9, f.rollT > 0 ? 2.6 : 1.7); }
+      for (const f of m.fighters) if (f.alive && !f.inBush && !(o.viewer && hiddenFrom(m, f, o.viewer))) { const st = o.fx.pose.get(f.id); const on = st && st.on === o.time; press(on ? st.x : f.x, on ? st.y : f.y, f.mech ? 17 : 9, f.rollT > 0 ? 2.6 : 1.7); }
     }
     if (!calm) for (const s of o.fx.shocks) if (ns < 4) { const k = 1 - s.life / s.max; shocks.set([s.x, s.y, s.r * (1 - (1 - k) * (1 - k)), 2.6 * (1 - k)], ns++ * 4); }
     // chests and supply crates: always as bright as on the web, in any shade, at any hour

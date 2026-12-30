@@ -5,7 +5,7 @@
 import { piecesOf } from './pieces.js';
 import { WEAPONS, RARITY, ITEMS, TEAMS, PIECES, BUILD_MENU, BUILDINGS, SPELLS, OLD_FOR } from '../shared/data.js';
 import { weaponOf, spellOf } from '../shared/combat.js';
-import { useTarget, shipCost, ownDrop, timeLeft } from '../shared/match.js';
+import { useTarget, shipCost, ownDrop, timeLeft, noBetter } from '../shared/match.js';
 import { buildCheck, countOf, sizeOf, pieceAt } from '../shared/build.js';
 import { ITCH } from './itch.js';
 import { cap } from './keys.js';
@@ -216,6 +216,8 @@ export function updateHud(m, me, o) {
   set('tAtkLabel', 'html', o.building ? 'Place' : `<img src="${weaponURL(inHand ? inHand.w : 'fists')}" alt="">`);   // what a tap swings
   const hint = m.phase === 'live' && me.alive && !ME && !o.building && me.built === 0 && m.time - m.liveT < m.cfg.match.safeTime;   // nudge: go build
   cls('itBuild', 'hint', hint); cls('tBuild', 'hint', hint);
+  const hurt = me.alive && !ME && me.hp < me.maxHp * 0.45 && !(me.act && me.act.type === 'use'); cls('itHerb', 'hint', hurt); cls('itElixir', 'hint', hurt && !me.items.herb); cls('tHeal', 'hint', hurt && !!(me.items.herb || me.items.elixir));      // (badly hurt with a heal on you: its key glows)
+  cls('hud', 'down', !me.alive);
 
   // coming back after a fall
   const dead = !me.alive && m.phase === 'live';
@@ -232,7 +234,7 @@ export function updateHud(m, me, o) {
     if (cache.weaponPick !== wkey) {
       cache.weaponPick = wkey;
       const r = a ? BUILDINGS.armory.levels[(a.level || 1) - 1].r : 0;
-      $('weaponPick').innerHTML = a ? weaponsIn(m).map(w => `<button type="button" data-w="${w}" class="${o.pick === w ? 'on' : ''}"><img src="${weaponURL(w)}" alt=""><span>${WEAPONS[w].name}</span></button>`).join('') : '';
+      $('weaponPick').innerHTML = a ? weaponsIn(m).map((w, i) => `<button type="button" data-w="${w}" class="${o.pick === w ? 'on' : ''}"><kbd>${i + 1}</kbd><img src="${weaponURL(w)}" alt=""><span>${WEAPONS[w].name}</span></button>`).join('') : '';
     }
     // where to come back: the Hearth or one of your outposts
     const outs = piecesOf(m).filter(b => b.team === me.team && b.kind === 'outpost'), fo = m.map.forts[me.team];
@@ -264,7 +266,7 @@ export function updateHud(m, me, o) {
     else if (t && t.kind === 'armory') {
       const lv = t.o.level || 1, L = BUILDINGS.armory.levels[lv], cost = L ? Object.entries(L.cost).map(([r, n]) => `${n} ${r}`).join(' + ') : '';
       const can = L && Object.entries(L.cost).every(([r, n]) => (me[r] || 0) >= n);
-      p = `${o.touch ? 'Tap a weapon to take it' : `Pick a weapon, or ${key.trim() ? key : ''}take a ${weaponName(t.item).toLowerCase()}`}` + (L ? ` <span class="${can ? '' : 'dim'}">· ${o.touch ? '' : '<kbd>U</kbd> '}Upgrade to level ${lv + 1}: ${cost}</span>` : ' · <span class="dim">armory at its best</span>');
+      p = `${o.touch ? 'Tap a weapon to take it' : noBetter(me, t.item) ? 'Pick a weapon' : `Pick a weapon, or ${key.trim() ? key : ''}take a ${weaponName(t.item).toLowerCase()}`}` + (L ? ` <span class="${can ? '' : 'dim'}">· ${o.touch ? '' : '<kbd>U</kbd> '}Upgrade to level ${lv + 1}: ${cost}</span>` : ' · <span class="dim">armory at its best</span>');
       atArmory = t;
       useLabel = 'Take'; upLabel = L ? (can ? 'Upgrade' : '') : '';
     }

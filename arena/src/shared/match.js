@@ -347,6 +347,8 @@ export function useTarget(m, f) {
   return best || later;
 }
 
+// Would the armory only take away what you hold for the same thing, no better? (Both hands full, and what's in your hand is that weapon already.)
+export const noBetter = (f, item) => { const old = f.weapons[f.slot]; return !!(old && item && f.weapons[f.slot ^ 1] && old.w === item.w && old.r >= item.r); };
 function interact(m, f, I, dt) {
   const a = f.act;
   if (a && a.type === 'open') {
@@ -368,8 +370,9 @@ function interact(m, f, I, dt) {
     emit(m, 'pickup', { id: f.id, item: l.item });
   } else if (tgt.kind === 'armory') {                 // into an empty hand if there is one, else in place of what you hold
     if (m.time < (f.armoryT || 0)) return;
-    f.armoryT = m.time + BUILDINGS.armory.takeEvery;
     const slot = !f.weapons[f.slot] ? f.slot : !f.weapons[f.slot ^ 1] ? f.slot ^ 1 : f.slot;
+    if (noBetter(f, tgt.item)) return;                // (it used to take a Fine sword off you for a Common one)
+    f.armoryT = m.time + BUILDINGS.armory.takeEvery;
     f.weapons[slot] = { ...tgt.item }; f.slot = slot;
     emit(m, 'pickup', { id: f.id, item: { k: 'weapon', ...tgt.item }, armory: true });
   } else if (tgt.kind === 'golem') {

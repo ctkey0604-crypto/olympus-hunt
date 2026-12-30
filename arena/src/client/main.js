@@ -126,7 +126,7 @@ function beginMatch(m, meId) {
   G.me = meId ? G.m.fighters.find(f => f.id === meId) : G.m.fighters.find(f => f.ctrl === 'human'); G.viewer = G.me;
   G.say = []; Input.lag = 0;
   G.play = null;
-  if (meId) { G.play = newPlay(m, G.me, onEvent); G.me = G.viewer = G.play.me; G.byId.set(meId, G.me); }   // (online: netplay.js)
+  if (meId) { G.play = newPlay(m, G.me, told); G.me = G.viewer = G.play.me; G.byId.set(meId, G.me); }   // (online: netplay.js)
   resetChat();
   G.mini = G.terrain.minimap(); setMiniMap(G.mini);
   G.state = 'play'; G.paused = false; G.recorded = false; G.resultsAt = 0; G.ghost = null; G.boardTap = false; G.calls = null; G.moment = null; $('callout').hidden = true;
@@ -134,7 +134,7 @@ function beginMatch(m, meId) {
   $('menu').hidden = true; $('results').hidden = true; $('pause').hidden = true; $('hud').hidden = false;
   Input.spawn = 0; Input.pick = Settings.pick || 'sword';
   initHud(G.m, G.me, piece => { setBuild(true, piece); play('click', 0.6); }, id => { Input.spawn = id; play('click', 0.6); },
-    w => { Input.pick = w; Settings.pick = w; saveSettings(); play('click', 0.6); },
+    Input.pickWeapon = w => { Input.pick = w; Settings.pick = w; saveSettings(); play('click', 0.6); },
     (k, tx, ty) => { Input.build.pending = { kind: k, tx, ty }; play('click', 0.6); },
     w => { Input.pick = w; Settings.pick = w; saveSettings(); Input.press('use'); });   // take a weapon at the armory
   snapCam();
@@ -563,7 +563,7 @@ function where(x, y) {
 function walled(v, x, y) { const M = G.m && G.m.map; if (!M || !M.sKind) return false; const n = Math.min(10, Math.ceil(Math.hypot(x - v.x, y - v.y) / 15)); for (let i = 1; i < n; i++) { const tx = Math.floor((v.x + (x - v.x) * i / n) / M.tile), ty = Math.floor((v.y + (y - v.y) * i / n) / M.tile); if (tx < 0 || ty < 0 || tx >= M.n || ty >= M.n) continue; const k = M.sKind[ty * M.n + tx]; if ((k >= 1 && k <= 3) || M.tiles[ty * M.n + tx] === T.WALL) return true; } return false; }
 // A sound out there, as you'd hear it from where you stand: right beside you sharp and loud; the farther off, the quieter, the duller and the more of the open air on it (play in audio.js).
 const sfx = (name, x, y, vol = 1, min = 0) => {
-  if (quiet()) return; const v = G.viewer && G.viewer.alive && !G.viewer.fixed ? G.viewer : { x: G.cam.x + V.w / 2, y: G.cam.y + V.h / 2 }, d = Math.hypot(x - v.x, y - v.y), wall = d > 40 && walled(v, x, y), far = clamp((d - 34) / (V.w * 0.92) + (wall ? 0.22 : 0), 0, 1);      // (from behind a wall it comes duller, as if from farther off)
+  if (quiet() || G.late) return; const v = G.viewer && G.viewer.alive && !G.viewer.fixed ? G.viewer : { x: G.cam.x + V.w / 2, y: G.cam.y + V.h / 2 }, d = Math.hypot(x - v.x, y - v.y), wall = d > 40 && walled(v, x, y), far = clamp((d - 34) / (V.w * 0.92) + (wall ? 0.22 : 0), 0, 1);      // (from behind a wall it comes duller, as if from farther off)
   play(name, Math.max(min, (1 - far) ** 2.2) * vol, clamp((x - v.x) / (V.w * 0.55), -1, 1), far);
 };
 const wIcon = w => (w === 'mortar' ? `<img src="${iconURL('mortar')}" alt="mortar">` : WEAPONS[w] ? `<img class="wp" src="${weaponURL(w)}" alt="${w}">` : w === 'fire' || w === 'bolt' || w === 'ember' ? `<img src="${iconURL('fire')}" alt="fire">` : '');
@@ -571,8 +571,16 @@ const wIcon = w => (w === 'mortar' ? `<img src="${iconURL('mortar')}" alt="morta
 const bite = (id, how) => { const st = G.fx.pose.get(id); if (st) st.bite = how; };
 const clash = (f, x, y) => { if (f && where(x, y)[0] > 0.05 && !G.fx.clash.some(q => q.by === f.id && q.life > q.max - 0.1)) G.fx.clash.push({ by: f.id, x, y, a: Math.atan2(f.y - y, f.x - x), life: 0.16, max: 0.16 }); };
 const dot = team => `<i style="--c:${TEAMS[team].color}"></i>`;
+// Something you missed while the internet was gone (netplay.js, LATE): what it says and changes, but none of its flashes, bits, slashes, shakes and sounds: they'd go off now, where it was then.
+const Knows = new Set();                                 // (buildings you've put up since the game opened: what each does is told the first time)
+const LOUD = new Set(['win', 'start', 'safeOver', 'hearthDown', 'death', 'respawn']), playNow = play, hush1 = () => {}, SHORT = ['parts', 'booms', 'rings', 'spells', 'slashes', 'shocks', 'clash', 'nums', 'falls', 'crumbles', 'hops'];
+function told(e, late) {
+  if (!late) { onEvent(e); return; }
+  const fx = G.fx, had = SHORT.map(k => fx[k].length), { shake, hitstop } = G, hurt = fx.hurt; G.late = true; try { onEvent(e); } finally { G.late = false; } if (G.fx !== fx) return;
+  SHORT.forEach((k, i) => { fx[k].length = Math.min(fx[k].length, had[i]); }); G.shake = shake; G.hitstop = hitstop; if (e.type !== 'death') fx.hurt = hurt; fx.flashes.delete(e.id); fx.pulse.delete(e.id); fx.pulse.delete(e.b); if (e.pid) fx.born.delete(e.pid); if (e.tx !== undefined && G.m) fx.wobble.delete(e.ty * G.m.map.n + e.tx);
+}
 function onEvent(e) {
-  const fx = G.fx, me = G.me, isMe = id => me && id === me.id;
+  const fx = G.fx, me = G.me, isMe = id => me && id === me.id, play = G.late && !LOUD.has(e.type) ? hush1 : playNow;
   switch (e.type) {
     case 'count': if (!quiet()) play('count', 0.8); break;
     case 'chat': chatEvent(e, F, me); break;
@@ -838,7 +846,7 @@ function onEvent(e) {
       const big = !!(PIECES[e.kind] && PIECES[e.kind].size);
       if (e.pid) fx.born.set(e.pid, G.time);             // it rises out of the ground (render.js)
       dust(fx.parts, e.x, e.y + (big ? 14 : 7), big ? 14 : 5, big ? 48 : 26, EARTH, big ? 5 : 3); chips(fx.parts, e.x, e.y + (big ? 10 : 4), 4, big ? 8 : 3, isWood(e.kind) ? WOOD : STONE, 0, 7, 45); sfx(e.kind === 'stone' || e.kind === 'quarry' || e.kind === 'armory' ? 'placeStone' : 'place', e.x, e.y, big ? 1 : 0.8);
-      if (big && !quiet() && me && e.team === me.team) { if (isMe(e.id)) toast(`${PIECES[e.kind].name} built. ${PIECES[e.kind].blurb}`, 'gold'); else feed(`${dot(e.team)}${esc(F(e.id).name)} built ${PIECES[e.kind].name === 'Armory' ? 'an' : 'a'} ${PIECES[e.kind].name.toLowerCase()}`); }
+      if (big && !quiet() && me && e.team === me.team) { if (isMe(e.id)) { const first = !Knows.has(e.kind); Knows.add(e.kind); toast(`${PIECES[e.kind].name} built${first ? '. ' + PIECES[e.kind].blurb : ''}`, 'gold'); } else feed(`${dot(e.team)}${esc(F(e.id).name)} built ${PIECES[e.kind].name === 'Armory' ? 'an' : 'a'} ${PIECES[e.kind].name.toLowerCase()}`); }
       break;
     }
     case 'armoryUp': {
@@ -971,7 +979,7 @@ function fsLabels() {
   for (const id of ['fsBtn', 'lobbyFs']) $(id).setAttribute('aria-label', isFs() ? 'Exit full screen' : 'Full screen');
 }
 // A short buzz on phones that can (Settings: Vibration): hit, a takedown, a fall.
-function buzz(ms) { if (Settings.buzz !== false && Input.mode === 'touch' && G.state === 'play') try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* not on this phone */ } }
+function buzz(ms) { if (!G.late && Settings.buzz !== false && Input.mode === 'touch' && G.state === 'play') try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* not on this phone */ } }
 // M: everything off, or back the way it was. (The buttons are for one of the two.)
 let hushed = null;
 function hush() {
@@ -1012,6 +1020,7 @@ function boot() {
     }
     if (Keys.by[e.code] === 'build' && G.state === 'play') { setBuild(!Input.build.on); return true; }
     const digit = e.code === 'Minus' && Input.build.on ? ['', 11] : /^Digit([0-9])$/.exec(e.code);
+    if (digit && G.state === 'play' && !G.me.alive) { const b = $('weaponPick').children[+digit[1] - 1]; if (b && !$('respawn').hidden) Input.pickWeapon(b.dataset.w); return true; }   // (down: 1 to 7 pick what you come back with)
     if (digit && G.state === 'play' && G.me.alive) {
       const i = +digit[1] === 11 ? 10 : (+digit[1] + 9) % 10;   // (0 is the tenth, - the eleventh)
       if (Input.build.on) {

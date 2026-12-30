@@ -13,6 +13,7 @@ import { hearthSafe, sizeOf, isBuilding, claimOf, pieceAt } from '../shared/buil
 import { lerp, clamp, angDiff } from '../shared/util.js';
 import { mechSprite, mechShift, MECH_SLAM, dropSprites, spritesKept, solidCanvas, groundShadow, buildingSprite, mortarMouth, mortarFire, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, battered, PANES, hearthFlag, doorTile, doorBlock, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR, h2, pixelsOf, STARRY, mkCanvas, treeKind } from './art.js';
 import { bodyFrames, place, putArm, putTop, dress, waistOf, hipsOf, Making, Straight, drawStrips } from './body.js';
+import { ARCHER, posePixels } from './archer.js';
 import { Land, drawPrints, drawAir } from './land.js';
 import { B as Budget, drawParts, motes, dust, smoke, flames, bonfire, EARTH } from './parts.js';
 import { drawText, textSprite } from './font.js';
@@ -237,8 +238,6 @@ function poseOf(m, f, t, st) {
   st.oct = eighth(st.oct, look);
   let [dir, flip] = OCT[st.oct];
   const a = f.act, W = weaponOf(f), D = WEAPONS[W.w];
-  // A drawn bow turns to the nearest straight view (it's drawn side on, toward you and away).
-  if (((a && a.type === 'draw') || (st.up > 0.3 && W.w === 'bow' && !(a && a.type === 'swing'))) && (dir === 'fdiag' || dir === 'bdiag')) { if (Math.abs(s) > 0.8) { dir = s > 0 ? 'front' : 'back'; flip = false; } else { dir = 'side'; flip = c < 0; } }
   const sway = f.moving ? Math.sin((st.walk || 0) * 6.2832) * (f.sprinting ? 0.26 : 0.13) * (0.6 + 0.8 * (HEFT[W.w] || 0)) : Math.sin(t * 2 + f.id) * 0.04;   // (in time with your steps)
   const out = { dir, flip, frame: 'idle', w: W.w, r: W.r, ang: carryAngle(W.w, look, dir, flip) + sway, ext: 0, draw: 0, roll: -1, k: STIFF[W.w] || 200, edge: 0, how: -1, step: 0, go: false, run: false, rel: 0 };
   // A roll: how far through it (0 to 1), on the screen's own clock so it's smooth between rules ticks (and between
@@ -651,6 +650,7 @@ function drawOver(ctx, m, fx, o, see) {
       ctx.drawImage(s, Math.round(x - s.width / 2), Math.round(y - lift - s.height / 2));
       continue;
     }
+    const by = p.t === undefined || p.t < 0.15 ? m.fighters.find(f => f.id === p.owner) : null; if (by && Math.hypot(x - lerp(by.px, by.x, alpha), y - lerp(by.py, by.y, alpha)) < 17) continue;      // (still on the bow: it flies from there, not out of the middle of whoever shot it)
     const a = Math.atan2(p.vy, p.vx), yy = y - 7, trail = WORN.trail.get(p.owner); if (trail) drawStreak(ctx, trail, x, yy, a, t);
     seg(ctx, x, yy, a, -7, 0, '#c09a63', 1);
     seg(ctx, x, yy, a, 0, 2, p.full ? '#ffe28a' : '#d5dbe5', 1, false);
@@ -666,7 +666,7 @@ function drawOver(ctx, m, fx, o, see) {
     for (const [x, y, i] of F.at) if (see(x, y, 14)) flames(ctx, x, y + 2, 7 - (i % 3), (8 + (i * 5) % 6) * k, t + i, flameCols(fireSkin(fi.owner)), i * 3 + fi.id);
   }
   // ---- swing trails, sparks, numbers ----
-  for (const s of fx.slashes) { const st = s.id !== undefined && s.age < 0.12 ? fx.pose.get(s.id) : null; if (st && st.x !== undefined) { s.x = st.x; s.y = st.y; const P = st.pose; if (P && P.atX !== undefined) { const c = Math.cos(s.aim), n = Math.sin(s.aim), off = (P.atY + 7) * c - P.atX * n; s.ox = -n * off; s.oy = c * off; } } if (see(s.x, s.y, 60)) drawSlash(ctx, s, o.lit ? 0.66 : 0.92); }   // (it goes with whoever swings)
+  for (const s of fx.slashes) { const st = s.id !== undefined && s.age < 0.12 ? fx.pose.get(s.id) : null; if (st && st.on === t) { s.x = st.x; s.y = st.y; const P = st.pose; if (P && P.atX !== undefined) { const c = Math.cos(s.aim), n = Math.sin(s.aim), off = (P.atY + 7) * c - P.atX * n; s.ox = -n * off; s.oy = c * off; } } if (see(s.x, s.y, 60)) drawSlash(ctx, s, o.lit ? 0.66 : 0.92); }   // (it goes with whoever swings, if they're in the picture. It used to go where they were LAST drawn: somebody who fell beside you and chopped a tree back at their Hearth left slashes in the air next to you. Connor, 30 Dec: "random effects appearing")
   drawParts(ctx, fx.parts, see);
   for (const b of fx.booms) if (b.life <= b.max && see(b.x, b.y, b.r + 8)) {     // (longer to live than it lasts: not yet)
     const c = burstPic(b.r, Math.min(BURSTS - 1, Math.floor((1 - b.life / b.max) * BURSTS)), (b.cols && b.cols(t)) || (b.arcane ? ARCANE : FLARE)); ctx.drawImage(c, Math.round(b.x) - (c.width >> 1), Math.round(b.y) - (c.height >> 1)); }
@@ -970,7 +970,7 @@ function nextPose(m, f, fx, o, x, y) {
   // How far the feet have come (gait.js; two steps a stride, heard as they land: main.js, footsteps).
   if (st.x !== undefined) { const d = Math.hypot(x - st.x, y - st.y); if (d < 12) st.walk = ((st.walk || 0) + d / (f.sprinting ? STRIDE.run : STRIDE.walk)) % 1; }
   const vx = st.x === undefined || dt <= 0 ? 0 : clamp((x - st.x) / dt, -260, 260), vy = st.x === undefined || dt <= 0 ? 0 : clamp((y - st.y) / dt, -260, 260);
-  st.x = x; st.y = y;
+  st.x = x; st.y = y; st.on = o.time;                     // (on: drawn there in this picture. What goes with somebody asks for it: see fx.slashes)
   const pose = poseOf(m, f, o.time, st); weight(m, f, st, pose, vx, vy, dt, o.time);
   st.dir = pose.dir; st.flip = pose.flip;
   const H = HEFT[pose.w] || 0, L = st.lean; if (st.held !== pose.w) { if (st.held !== undefined && st.ang !== null) { st.ang = pose.ang + (pose.flip ? -1 : 1) * 1.3; st.vel = 0; } st.held = pose.w; }   // (a weapon just taken out comes up from the hip)
@@ -989,28 +989,26 @@ function nextPose(m, f, fx, o, x, y) {
 }
 // Out of breath: bent over, hands on the knees (a picture of its own).
 function drawPant(ctx, F, pose, x, y, white) { const fr = F[pose.dir].pant, p = place(fr, Math.round(x), Math.round(y), pose.flip); ctx.drawImage(white ? (pose.flip ? fr.wf : fr.wn) : pose.flip ? fr.f : fr.n, p.dx, p.dy); pose.atX = p.hx - Math.round(x); pose.atY = p.hy - Math.round(y); return p; }
-// Someone with a bow. The bow itself, its angles and where it's held are as they always were (Connor, 28 Dec: "revert back to the original"); the arms are new: one holds it (side on, the
-// far one), the other swings as you go, then takes the string, draws it back with the elbow behind, and lets go (Connor: "use both arms that require it... especially the bow").
+// Someone with a bow. Carried, the bow itself, its angles and where it's held are as they always were (Connor, 28 Dec: "revert back to the original"). Shooting it, every pose is drawn whole, by hand: archer.js.
 const away = view => view === 'back' || view === 'bdiag', lerp2 = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+const archerPic = (F, view, n, over, r, flip, white) => { const kept = F.archer || (F.archer = new Map()), key = [view, n, over, r, flip, white].join(); let q = kept.get(key); if (q !== undefined) return q; const M = posePixels(ARCHER[view][n][over ? 'o' : 'u']); q = null;
+  if (M) { const c = mkCanvas(M.w, M.h), g = c.getContext('2d'), C = { K: INK, a: F.cloth[0], A: F.cloth[1], s: F.skin[0], w: '#f3e9d4', v: '#cdb9a0', t: '#a5733c', T: '#e8eef6', b: '#8a5a34', r: RARITY[r].color }; M.px.forEach((v, j) => { if (v === '.') return; g.fillStyle = white ? '#ffffff' : C[v]; const x = j % M.w; g.fillRect(flip ? M.w - 1 - x : x, Math.floor(j / M.w), 1, 1); }); q = { c, x: flip ? 1 - M.x - M.w : M.x, y: M.y }; }
+  kept.set(key, q); return q; };
 function drawArcher(ctx, F, f, pose, st, x, y, white) {
-  const X = Math.round(x), Y = Math.round(y), view = pose.dir, flip = pose.flip, fl = flip ? -1 : 1, V = VIEW[view], up = pose.up || 0, still = !pose.go, side = view === 'side', uy = pose.uy || 0, ux = clamp((pose.ux || 0) * fl + (side ? Math.round(up) : 0), -2, 2);
-  const fr = bodyOf(F, st, view, { still, wide: still && up > 0.3, run: pose.run, rel: pose.rel, step: pose.step }), p = place(fr, X, Y, flip), ang = flip ? Math.PI - pose.ang : pose.ang, ca = Math.cos(ang), sa = Math.sin(ang), hit = (F[view].hit || F.side.hit), lean = fr.lean, rise = fr.rise;
+  const X = Math.round(x), Y = Math.round(y), view = pose.dir, flip = pose.flip, fl = flip ? -1 : 1, V = VIEW[view], up = pose.up || 0, still = !pose.go, side = view === 'side', uy = pose.uy || 0, ux = clamp((pose.ux || 0) * fl, -2, 2);
+  const fr = bodyOf(F, st, view, { still, wide: still && up > 0, run: pose.run, rel: pose.rel, step: pose.step }), p = place(fr, X, Y, flip), ang = flip ? Math.PI - pose.ang : pose.ang, ca = Math.cos(ang), sa = Math.sin(ang), hit = (F[view].hit || F.side.hit), lean = fr.lean, rise = fr.rise;
   const bs = side ? -1 : V.arm, S = s => { const q = shoulderAt(view, s, lean, rise); return [q[0] + ux, q[1] + uy]; }, A = S(bs), B = S(-bs), low = [fr.hand[0] - fr.ox + ux, fr.hand[1] - fr.foot + uy], high = [hit.hand[0] - hit.ox + lean + (pose.ux || 0) * fl, hit.hand[1] - hit.foot - rise + uy], H = up ? lerp2(low, high, up) : low;
   p.hx = X + fl * H[0]; p.hy = Y + H[1]; pose.atX = p.hx - X; pose.atY = p.hy - Y;
-  const reach = 1.2 * (1 - up), behind = view === 'back' || ((side || view === 'fdiag') && sa < -0.35) || (view === 'bdiag' && sa < 0.3), bow = () => drawWeapon(ctx, 'bow', pose.r, p.hx + fl * ca * reach, p.hy + sa * reach, pose.ang, 0, Math.max(0, pose.draw), sa < 0 ? -1 : 1);
-  const holding = reachArm(H[0] - A[0], H[1] - A[1], 1, 7.5), rest = swingArm(view, -bs, { p: still ? 0 : (pose.step + 0.5) / 8, run: pose.run, rel: pose.rel * Math.PI / 4, still });
+  const reach = 1.2 * (1 - up), behind = view === 'back' || ((side || view === 'fdiag') && sa < -0.35) || (view === 'bdiag' && sa < 0.3), bow = () => drawWeapon(ctx, 'bow', pose.r, p.hx + fl * ca * reach, p.hy + sa * reach, pose.ang, 0, pose.draw || 0, sa < 0 ? -1 : 1);
+  const holding = reachArm(H[0] - A[0], H[1] - A[1], 1, 8), rest = swingArm(view, -bs, { p: still ? 0 : (pose.step + 0.5) / 8, run: pose.run, rel: pose.rel * Math.PI / 4, still });
   if (!up && !white) {                                    // carrying it: body and arms are one picture, made once a step
     const n = bowKey(ux, uy); let R = fr.dressed[n];
-    if (!R) { const mine = [holding, A, side], theirs = [rest, B, view === 'bdiag'], under = [], over = []; for (const m of [mine, theirs]) { (m[2] ? under : over).push([...m, m[2] ? 'b' : 's']); if (!m[2]) under.push([...m, 'e']); } R = fr.dressed[n] = { pic: dress(F, fr, under, over, ux, uy) }; }
+    if (!R) { const mine = [holding, A, side ? 4 : 3, side], theirs = [rest, B, 3, view === 'bdiag'], under = [], over = []; for (const [arm, at, how, hid] of [mine, theirs]) { (hid ? under : over).push([arm, at, how, hid ? 'b' : 's']); if (!hid) under.push([arm, at, how, 'e']); } R = fr.dressed[n] = { pic: dress(F, fr, under, over, ux, uy) }; }
     if (behind) bow(); ctx.drawImage(flip ? R.pic.f : R.pic.n, X + (flip ? R.pic.xf : R.pic.x), Y + R.pic.y); if (!behind) bow(); return p;
   }
-  // the hand on the string: with it as it's drawn; let go, it springs back past the cheek; then down to your side
-  const drawn = Math.max(0, pose.draw), gone = pose.loose, k = gone || drawn, nock = [H[0] + ca * (0.6 - drawn * 3.5) - B[0], H[1] + sa * (0.6 - drawn * 3.5) - B[1]], elbow = side ? [-ca * (0.8 + 3.2 * k), -sa * (0.8 + 2 * k) - 0.4 * k] : [Math.sign(B[0]) * (0.7 + 1.3 * k), away(view) ? -0.7 * k : 0.6]; if (view === 'front') nock[1] = Math.max(nock[1], -0.3);
-  const flung = [side ? -ca * 2.6 * gone : Math.sign(B[0]) * 1.6 * gone, -1.6], to = gone ? { e: elbow, h: flung } : { e: elbow, h: nock }, pull = { e: lerp2(rest.e, to.e, up), h: lerp2(rest.h, to.h, up) }, top = white ? 'w' : 's', hidden = away(view);
-  const put = (arm, at, k) => putArm(ctx, F, arm, at, X, Y, flip, false, k);
-  if (behind) bow(); put(pull, B, hidden ? (white ? 'w' : 'b') : 'e'); put(holding, A, side ? (white ? 'w' : 'b') : 'e');
-  drawBody(ctx, white ? (flip ? fr.wf : fr.wn) : flip ? fr.f : fr.n, p.dx, p.dy, fr, ux * fl, uy);
-  if (!side) put(holding, A, top); if (!behind) bow(); if (!hidden) put(pull, B, top); return p;
+  // shooting: an arrow on the string, half drawn, fully drawn, just let go
+  const n = pose.loose ? 3 : pose.draw < 0.3 ? 0 : pose.draw < 0.78 ? 1 : 2, ox = X + fl * (lean + ux), oy = Y - rise + uy, layer = over => { const q = archerPic(F, view, n, over, pose.r, flip, white); if (q) ctx.drawImage(q.c, ox + q.x, oy + q.y); };
+  layer(false); drawBody(ctx, white ? (flip ? fr.wf : fr.wn) : flip ? fr.f : fr.n, p.dx, p.dy, fr, ux * fl, uy); layer(true); return p;
 }
 // Two hands on a heavy weapon, carried and all the way through its blow: held across you, a hand at the end of the handle and one farther up. (HOLD: where, from the spot between your feet.)
 const BOTH = { axe: 2.8, mace: 2.2, scythe: 4, spear: 4.2 }, NTH = { axe: 0, mace: 1, scythe: 2, spear: 3 }, FIFTEEN = Math.PI / 12;  // (how far apart the hands are)
