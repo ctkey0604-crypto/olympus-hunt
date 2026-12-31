@@ -456,8 +456,9 @@ export function ambience({ fire = 0, firePan = 0, water = 0, waterPan = 0, wind 
   const set = (l, v, pan) => { l.g.gain.setTargetAtTime(v, now, 0.25); if (l.p && pan !== undefined) l.p.pan.setTargetAtTime(Math.max(-0.7, Math.min(0.7, pan)), now, 0.2); };
   set(W.fire, fire * fire * 0.5, firePan); set(W.wind, wind * (0.055 + 0.09 * gust)); set(W.water, water * water * 0.22, waterPan);
   // the air of the land: leaves where there are trees, a hollow wind over the snow, dry sand on the move; all of it swelling with the same gusts that bend the grass
+  // (leaves: far under everything else. Standing still in a wood there's nothing over them, and at three times this they were "too much": Connor, 31 Dec)
   const bed = (name, v, pan, rate = 1, id = name) => { let l = W[id]; if (!l || l.ac !== ac) { if (v < 0.004 || !airReady(ac, name)) { if (v >= 0.004) airAhead(ac, name); return; } l = W[id] = wildLoop(ac, name, pan, rate); } l.g.gain.setTargetAtTime(v, now, 0.7); };
-  bed('leaves', land === 'green' ? (0.02 + 0.30 * trees) * (0.25 + 0.95 * gust) * wind : land === 'desert' ? 0.055 * gust * gust * wind : 0, 0.25, land === 'desert' ? 0.62 : 1); bed('gale', land === 'snow' ? (0.10 + 0.34 * gust * gust) * Math.min(1.3, wind) : 0, -0.2);
+  bed('leaves', land === 'green' ? (0.008 + 0.10 * trees) * (0.4 + 0.7 * gust) * wind : land === 'desert' ? 0.022 * gust * gust * wind : 0, 0.25, land === 'desert' ? 0.62 : 1); bed('gale', land === 'snow' ? (0.10 + 0.34 * gust * gust) * Math.min(1.3, wind) : 0, -0.2);
   bed('rain', rain * 0.62, -0.7); bed('rain', rain * 0.56, 0.7, 0.93, 'rain2');      // (the same rain twice, one a little slower: it's all round you, and never comes round the same)
   if (land === 'green' && globalThis.HF_NATIVE) for (const n of ['rain', 'thunder']) airAhead(ac, n);      // (before there's a cloud)
   if (boom && airReady(ac, 'thunder')) once(ac, 'thunder', now + 0.7 + R() * 1.4, 0.3, R() * 1.2 - 0.6, 0.8);      // (the flash first, then the sound)

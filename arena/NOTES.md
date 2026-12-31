@@ -13,7 +13,21 @@ handoffs below are history.**
 3. DONE (first cut sent to Connor, 25 December; `node tools/trailer.mjs trailer.mp4`, six minutes, shots in `tools/trailer/shots.js`; the film itself isn't in the repo): The cinematic trailer: real gameplay, the whole flow of a match, as an advertisement.
 4. A second look: long walks with nobody near, Outposts and Mortars wrecked within a minute, Duos' late Armory.
 
-## Next version (source only, 31 December 2026): the dark edge round words
+## Next version (source only, 31 December 2026): the ping on Windows, quieter leaves, the dark edge round words
+
+**The ping that climbed to 27000 on Windows** (Connor: "i swear my internet isn't this bad"; 1100, 5000, 27000). He was right: it was the program.
+
+- It has one thread for everything: a picture, then ONE turn for the internet (`breathe`, windows/app/main.js). One compressed message takes several turns, so it read slower than the server sends, and everything came later and later. The same loop here, on the live server, which itself answered in 15 ms: at 137 pictures a second 60 to 90 ms and steady; at 61, 2000 after 50 s; at 30, 25000; at 20, 27000 after 40 s. So the slower the computer, the worse.
+- Now `src/client/wire.js` (`openLine`) holds the lines in a helper on another core, which the program has had since 0.21. Same loop: 16, 33 and 100 ms at 60, 30 and 10 pictures a second, steady. If the helper can't, the page opens the line itself as before. It's in the page, so it reaches everybody's program by itself; programs older than 0.21 have no helper and need the new download.
+- Tried and no good: more turns a picture (6 at 30 a second still climbed), and taking the compression out of the request in the Worker (Cloudflare's runtime agrees to it anyway).
+- **The web version never had it**: a browser reads beside the page. In a real one, slowed down 6 and 20 times (46 and 7 pictures a second): at most 49 and 338 ms, not climbing.
+- `test/wire_check.mjs` (local server) runs the program's own loop and helper; `--plain` shows the fault. NOT tried in the real .exe: this was made on Linux. Before release, on Windows: `windows/test/online_smooth.mjs` and `crossplay_check.mjs`.
+
+**Leaves** (Connor: "the grass brushing sound when siting still is too much"): that was the wind in the leaves (`bed('leaves'`, audio.js), always on and loud near trees. A third of what it was; the desert's sand too.
+
+Passed on a page built to try it: edge, sound, play, net, lag, line, stray, long, chat; with the local server: wire, online, mm, friends, rejoin, party_chat, spotty.
+
+### The dark edge round words
 
 Connor: "the text outline still look odd and jaged", "it's almost artifacting". Three causes:
 

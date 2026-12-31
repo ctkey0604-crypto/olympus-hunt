@@ -6,6 +6,7 @@
 
 import { clock, tookMessage } from './perf.js';
 import { PAGE } from '../shared/data.js';
+import { openLine } from './wire.js';
 import { HOME, partyCode } from './itch.js';
 
 export const Net = {
@@ -61,7 +62,7 @@ export function joinRoom(code, hello) {
   leaveRoom();
   code = String(code || '').toUpperCase().replace(/[^A-Z]/g, '');
   const u = wsURL('ws'); u.search = '?room=' + code;
-  const ws = new WebSocket(u.href);
+  const ws = openLine(u.href);
   Net.ws = ws; Net.code = code; Net.lastCode = code; Net.room = null; Net.you = 0; Net.ping = 0; Net.spares = 0; Net.pongs = 0;
   ws.onopen = () => send({ t: 'hello', lv: Net.lv || 1, sid: SID, pg: PAGE, ...hello });
   // every 2 s: how long a message takes there and back (the ping); it also keeps a quiet connection from being dropped
@@ -103,7 +104,7 @@ export function findMatch(size, on) {
   const u = wsURL('mm'); u.search = '?size=' + size;
   let ws, done = false, heard = false;
   const fail = () => { if (done) return; done = true; cancelFind(); on.fail(); };
-  try { ws = new WebSocket(u.href); } catch (e) { fail(); return; }
+  try { ws = openLine(u.href); } catch (e) { fail(); return; }
   MMS.ws = ws;
   const t = setTimeout(() => { if (!heard) fail(); }, 4000);   // no answer: don't keep anyone waiting
   ws.onmessage = e => {
@@ -151,7 +152,7 @@ function swap() {
 }
 export function spareLine(from) {
   const main = Net.ws; if (!main || Net.spare || !Net.room || !Net.room.two || !SID || (from === undefined && (Net.spares || 0) >= 3)) return; if (from === undefined) Net.spares = (Net.spares || 0) + 1;
-  const u = wsURL('ws'); u.search = '?room=' + Net.code + '&spare=' + SID + '&nth=' + (Net.nth = (Net.nth || 0) + 1) + (from === undefined ? '' : '&from=' + from); let ws; try { ws = new WebSocket(u.href); } catch (e) { return; } Net.spare = ws; Net.kept = []; ws.fresh = from !== undefined; ws.asked = ws.openAt = performance.now(); ws.onopen = () => { ws.openAt = performance.now(); };
+  const u = wsURL('ws'); u.search = '?room=' + Net.code + '&spare=' + SID + '&nth=' + (Net.nth = (Net.nth || 0) + 1) + (from === undefined ? '' : '&from=' + from); let ws; try { ws = openLine(u.href); } catch (e) { return; } Net.spare = ws; Net.kept = []; ws.fresh = from !== undefined; ws.asked = ws.openAt = performance.now(); ws.onopen = () => { ws.openAt = performance.now(); };
   ws.onmessage = e => later(() => { if (Net.spare !== ws) { if (Net.ws !== ws) ws.close(); return; } let msg; try { msg = JSON.parse(e.data); } catch (err) { return; } if (msg.t === 'lost') lost(); else if (msg.t === 'd' && Net.on.delta) { ws.heard = performance.now(); Net.on.delta(msg); } });
   ws.onclose = e => { if (Net.spare !== ws) return; Net.spare = null; if (Net.ws && Net.ws.readyState > 1 && e.code === 1000) lost(); };      // (the server has already given the seat away: in again the long way)
 }
@@ -201,7 +202,7 @@ export async function startAccount(look) {
 function connectHub() {
   if (Acct.hub || !Acct.token) return;
   const u = wsURL('hub'); u.search = '?token=' + encodeURIComponent(Acct.token);
-  const ws = new WebSocket(u.href); Acct.hub = ws;
+  const ws = openLine(u.href); Acct.hub = ws;
   ws.onopen = () => hubRoom(Net.code);
   const beat = setInterval(() => { if (ws.readyState === 1) ws.send('{"t":"beat"}'); else if (ws.readyState > 1) clearInterval(beat); }, 25000);
   ws.onmessage = e => later(() => {
