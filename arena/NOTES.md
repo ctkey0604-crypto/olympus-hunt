@@ -13,6 +13,17 @@ handoffs below are history.**
 3. DONE (first cut sent to Connor, 25 December; `node tools/trailer.mjs trailer.mp4`, six minutes, shots in `tools/trailer/shots.js`; the film itself isn't in the repo): The cinematic trailer: real gameplay, the whole flow of a match, as an advertisement.
 4. A second look: long walks with nobody near, Outposts and Mortars wrecked within a minute, Duos' late Armory.
 
+## Next version (source only, 31 December 2026): the dark edge round words
+
+Connor: "the text outline still look odd and jaged", "it's almost artifacting". Three causes:
+
+- **Names over heads** (`textSprite`, font.js): the edge had no corners, so it was a row of teeth. Now all eight ways. Damage numbers too.
+- **Menus and the HUD** (`--edge`, `--edge1`, style.css): the extra row below was only as wide as the letters, so each leg had a tooth under it. Now it's as wide as the rest.
+- **Phones and scaled screens** (`edge`, hud.js): how thick it is was a whole number of page pixels, not of the screen's own, so it was fuzzy. Now it counts `devicePixelRatio`.
+- Tried and left: a real stroke (thinner and greyer at these sizes), and every word set to a size that fits the screen's dots (sharpest, but at 1366 by 768 only 11 and 22 dots high fit, so 14 px words would grow by a quarter).
+- Passed on a page built to try it: edge, hud, play, touch, panel, long. Not looked at in the Windows program: it reads the same style.css, but draws its own letters.
+- The connection sign (Connor: "i swear my internet isn't this bad"): `line_check` passes and rooms are made near the first player. Nothing changed; it needs the numbers from his screen (tap fps, Copy).
+
 ## 0.22.0: no stray effects, the bow drawn by hand, a clearer screen (LIVE since 30 December 2026, Worker 433ac79f-7f30-4333-a17b-96d7e548c6aa; the way back is 0.21.1, Worker 9086fc9d-c88d-4ce4-99f2-bb525d74e624: `npx wrangler rollback <id>`)
 
 Connor (30 Dec 2026): "random effects appearing"; "make sure the rarity of the weapon shows up in the HUD as well. Maybe as color, like a fade"; "when you're building just the fist shows for some reason, be sure to have B in there to back out"; "further refine the look of the sprite with a two-handed bow", then "that looks terrible, look online for references on sprites for bow draws", then "The arrow still is clipping and doesn't look natural".

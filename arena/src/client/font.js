@@ -34,7 +34,7 @@ export function textSprite(str, col, outline = '#140d0b') {
       for (let k = 0; k < 15; k++) if (g[k] === '1') x.fillRect(1 + i * 4 + (k % 3) + ox, 1 + Math.floor(k / 3) + oy, 1, 1);
     });
   };
-  if (outline) for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) plot(outline, ox, oy);
+  if (outline) for (let oy = -1; oy < 2; oy++) for (let ox = -1; ox < 2; ox++) if (ox || oy) plot(outline, ox, oy);   // (corners too: without them the edge is a row of teeth)
   plot(col, 0, 0);
   CACHE.set(key, c);
   return c;
