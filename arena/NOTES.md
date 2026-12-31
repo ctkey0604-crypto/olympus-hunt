@@ -13,7 +13,7 @@ handoffs below are history.**
 3. DONE (first cut sent to Connor, 25 December; `node tools/trailer.mjs trailer.mp4`, six minutes, shots in `tools/trailer/shots.js`; the film itself isn't in the repo): The cinematic trailer: real gameplay, the whole flow of a match, as an advertisement.
 4. A second look: long walks with nobody near, Outposts and Mortars wrecked within a minute, Duos' late Armory.
 
-## 0.22.1 (built 31 December 2026, NOT live yet: wants the two Windows checks below first; the way back is 0.22.0, Worker 433ac79f-7f30-4333-a17b-96d7e548c6aa: `npx wrangler rollback <id>`): the ping on Windows, quieter leaves, the dark edge round words
+## 0.22.1: the ping on Windows, quieter leaves, the dark edge round words (LIVE since 30 December 2026, Worker d8aad515-f754-45b8-b5d5-cba8baa057bf, branch `claude/pensive-lamport-hycwyu`; the way back is 0.22.0, Worker 433ac79f-7f30-4333-a17b-96d7e548c6aa: `npx wrangler rollback <id>`)
 
 **The ping that climbed to 27000 on Windows** (Connor: "i swear my internet isn't this bad"; 1100, 5000, 27000). He was right: it was the program.
 
@@ -21,7 +21,9 @@ handoffs below are history.**
 - Now `src/client/wire.js` (`openLine`) holds the lines in a helper on another core, which the program has had since 0.21. Same loop: 16, 33 and 100 ms at 60, 30 and 10 pictures a second, steady. If the helper can't, the page opens the line itself as before. It's in the page, so it reaches everybody's program by itself; programs older than 0.21 have no helper and need the new download.
 - Tried and no good: more turns a picture (6 at 30 a second still climbed), and taking the compression out of the request in the Worker (Cloudflare's runtime agrees to it anyway).
 - **The web version never had it**: a browser reads beside the page. In a real one, slowed down 6 and 20 times (46 and 7 pictures a second): at most 49 and 338 ms, not climbing.
-- `test/wire_check.mjs` (local server) runs the program's own loop and helper; `--plain` shows the fault. NOT tried in the real .exe: this was made on Linux. Before release, on Windows, with the local server on 8789, one after the other: `windows/test/ping_watch.mjs` (new: a minute online at full speed and slowed to 30 pictures a second, 0.22.0 against this one; online_smooth plays for ten seconds, too short to see it climb), `together_check.mjs` and `online_smooth.mjs`. Not `crossplay_check.mjs`: that opens the first, browser-based Windows game.
+- `test/wire_check.mjs` (local server) runs the program's own loop and helper; `--plain` shows the fault. It compares with what a bare line gets (20 updates a second, 16 from a server on Windows).
+- **Tried in the real .exe** (Node 26.13.1), two minutes each, local server: `node windows/test/ping_long.mjs <exe> [0 | 30 | busy] [seconds]` also counts who holds the line. 0.22.1: at most 10 ms at full speed, 34 held to 30 a second; the helper held every line and the page opened none. 0.22.0 held to 30: 25594 after a minute. After the deploy, over the real internet on the live server: 35 to 50, and 43 to 68 with slow pictures. A line cut off or gone silent is back in 0.7 s. `ping_watch.mjs` (a minute each, 0.22.0 against this one) wasn't run: ping_long does the same for longer. Also passed: online_smooth, together_check, and crossplay_check (with HF_OLD, the first, browser-based Windows game).
+- **A program from before 0.21 isn't cured by this**: it has no helper, and 0.18.1's own code playing 0.22.1 still climbed to 22933 in 45 s. It needs the new download (itch.io has had 0.21.0 since 29 December, and that one is cured). On the hidden desktop an old program looks fine: nobody sees it, so it rests 8 ms after each picture, and the internet gets turns it doesn't have on a screen.
 
 **Leaves** (Connor: "the grass brushing sound when siting still is too much"): that was the wind in the leaves (`bed('leaves'`, audio.js), always on and loud near trees. A third of what it was; the desert's sand too.
 
@@ -35,7 +37,7 @@ Connor: "the text outline still look odd and jaged", "it's almost artifacting". 
 - **Menus and the HUD** (`--edge`, `--edge1`, style.css): the extra row below was only as wide as the letters, so each leg had a tooth under it. Now it's as wide as the rest.
 - **Phones and scaled screens** (`edge`, hud.js): how thick it is was a whole number of page pixels, not of the screen's own, so it was fuzzy. Now it counts `devicePixelRatio`.
 - Tried and left: a real stroke (thinner and greyer at these sizes), and every word set to a size that fits the screen's dots (sharpest, but at 1366 by 768 only 11 and 22 dots high fit, so 14 px words would grow by a quarter).
-- Passed on a page built to try it: edge, hud, play, touch, panel, long. Not looked at in the Windows program: it reads the same style.css, but draws its own letters.
+- Passed on a page built to try it: edge, hud, play, touch, panel, long. Looked at in the Windows program too (lobby, match): no teeth.
 - The connection sign (Connor: "i swear my internet isn't this bad"): `line_check` passes and rooms are made near the first player. Nothing changed; it needs the numbers from his screen (tap fps, Copy).
 
 ## 0.22.0: no stray effects, the bow drawn by hand, a clearer screen (LIVE since 30 December 2026, Worker 433ac79f-7f30-4333-a17b-96d7e548c6aa; the way back is 0.21.1, Worker 9086fc9d-c88d-4ce4-99f2-bb525d74e624: `npx wrangler rollback <id>`)
