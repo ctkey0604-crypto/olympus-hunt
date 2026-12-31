@@ -13,7 +13,7 @@ handoffs below are history.**
 3. DONE (first cut sent to Connor, 25 December; `node tools/trailer.mjs trailer.mp4`, six minutes, shots in `tools/trailer/shots.js`; the film itself isn't in the repo): The cinematic trailer: real gameplay, the whole flow of a match, as an advertisement.
 4. A second look: long walks with nobody near, Outposts and Mortars wrecked within a minute, Duos' late Armory.
 
-## Next version (source only, 31 December 2026): the ping on Windows, quieter leaves, the dark edge round words
+## 0.22.1 (built 31 December 2026, NOT live yet: wants the two Windows checks below first; the way back is 0.22.0, Worker 433ac79f-7f30-4333-a17b-96d7e548c6aa: `npx wrangler rollback <id>`): the ping on Windows, quieter leaves, the dark edge round words
 
 **The ping that climbed to 27000 on Windows** (Connor: "i swear my internet isn't this bad"; 1100, 5000, 27000). He was right: it was the program.
 
